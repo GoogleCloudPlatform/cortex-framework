@@ -49,13 +49,13 @@ When writing instructions for `.agents/skills/<skill_name>/custom/`:
 
 ## 4. Registering Skills Across the Ecosystem
 
-When adding a new standalone skill to the repository, register it in three places:
+When adding a new standalone skill, register it in these places (paths relative to the project root):
 
-1. **`external-skills/.agents/AGENTS.md`**:
-   Add an entry under **Lifecycle Slash Commands** mapping the slash command to the skill file.
+1. **`.agents/AGENTS.md`**:
+   Add an entry under **Lifecycle Slash Commands** mapping the slash command to the skill file (relative link `skills/<skill_name>/SKILL.md`). The command is the skill name in kebab-case (`create_skill` -> `/create-skill`); `validate_skills.py` enforces this.
 
-2. **`external-skills/.agents/skills/using_cortex_skills/SKILL.md`**:
+2. **`.agents/skills/using_cortex_skills/SKILL.md`**:
    Add the skill to the decision tree under **Skill Discovery**.
 
-3. **`external-skills/README.md`**:
-   Add the skill to the **Commands** table and the **Skills** list.
+3. **Skills repository README (framework contributors only)**:
+   If you are contributing the skill upstream, also add it to the **Commands** table and the **Skills** list in the skills repository `README.md`.

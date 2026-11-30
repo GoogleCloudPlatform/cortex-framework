@@ -19,7 +19,6 @@ description: This data product includes information about SAP general ledger acc
   operational definitions. Critical for financial consolidation, it ensures strict
   compliance auditing, trial balance reporting, and unified general ledger analytics.
 category: source_aligned_product
-type: general_ledger_accounts
 dependencies:
   sapModule:
     supportedVersions:
@@ -31,3 +30,6 @@ dependencies:
       - skat
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module: sap_fi

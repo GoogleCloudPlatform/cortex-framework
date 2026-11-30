@@ -1,0 +1,149 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud and Service Cloud modules
+  in the Sales and Service domains and provides Events (`Event`) activity data, including
+  scheduled calendar appointments, customer meetings, start and end timestamps, duration
+  in minutes, polymorphic contact/lead (`who_id`) and related record (`what_id`) references
+  with resolved object types, display names, and typed foreign keys (`contact_id`,
+  `lead_id`, `opportunity_id`, `case_id`, `campaign_id`), rolled-up parent account
+  linkage and resolved account name, resolved event owner details, classic and Lightning
+  recurrence series rules, reminder settings, and audit metadata. The data is captured
+  at the granularity of Event Identifier (`event_id`), ensuring a unique audit trail
+  for every record.
+fields:
+  - name: event_id
+    description: 'Unique 18-Character Salesforce Event Record Identifier'
+  - name: who_id
+    description: 'Polymorphic Identifier of the Associated Contact or Lead Record'
+  - name: who_type
+    description: 'Resolved Salesforce Object Type of the Associated Contact or Lead Record'
+  - name: who_name
+    description: 'Resolved Full Display Name of the Associated Contact or Lead Record'
+  - name: contact_id
+    description: 'Resolved Identifier of the Associated Contact Record'
+  - name: lead_id
+    description: 'Resolved Identifier of the Associated Lead Record'
+  - name: what_id
+    description: 'Polymorphic Identifier of the Related Account, Opportunity, Case, Campaign, or Custom Record'
+  - name: what_type
+    description: 'Resolved Salesforce Object Type of the Related Account, Opportunity, Case, Campaign, or Custom Record'
+  - name: what_name
+    description: 'Resolved Display Name or Subject of the Related Account, Opportunity, Case, or Campaign Record'
+  - name: opportunity_id
+    description: 'Resolved Identifier of the Related Opportunity Record'
+  - name: case_id
+    description: 'Resolved Identifier of the Related Case Record'
+  - name: campaign_id
+    description: 'Resolved Identifier of the Related Campaign Record'
+  - name: subject
+    description: 'Subject Line of the Scheduled Event or Meeting'
+  - name: location
+    description: 'Physical or Virtual Location of the Event'
+  - name: is_all_day_event
+    description: 'Indicator: Event Spans a Full 24-Hour Day'
+  - name: activity_date_time
+    description: 'Start Date and Time of the Scheduled Event Activity'
+  - name: activity_date
+    description: 'Calendar Date of the Scheduled Event Activity'
+  - name: duration_in_minutes
+    description: 'Scheduled Duration of the Event in Minutes'
+  - name: start_date_time
+    description: 'Start Date and Time Timestamp of the Event'
+  - name: end_date_time
+    description: 'End Date and Time Timestamp of the Event'
+  - name: end_date
+    description: 'End Calendar Date of the Event'
+  - name: description
+    description: 'Detailed Text Description and Agenda Notes of the Event'
+  - name: account_id
+    description: 'Identifier of the Rolled-Up Parent Account Associated with the Event'
+  - name: account_name
+    description: 'Name of the Rolled-Up Parent Account Associated with the Event'
+  - name: owner_id
+    description: 'Identifier of the User or Calendar Assigned to the Event'
+  - name: owner_name
+    description: 'Full Display Name of the User Assigned to the Event'
+  - name: owner_username
+    description: 'Login Username of the User Assigned to the Event'
+  - name: currency_iso_code
+    description: 'Three-Letter ISO 4217 Currency Code Associated with the Event Record'
+  - name: is_private
+    description: 'Indicator: Only the Event Owner Can View Details of the Event'
+  - name: show_as
+    description: 'Calendar Availability Status Displayed During the Event'
+  - name: is_deleted
+    description: 'Indicator: Event Record Has Been Soft-Deleted'
+  - name: is_child
+    description: 'Indicator: Event Record Is an Attendee Child Copy of Another Event'
+  - name: is_group_event
+    description: 'Indicator: Event Includes Multiple Invitees'
+  - name: group_event_type
+    description: 'Group Event Classification Type'
+  - name: created_date
+    description: 'Date and Time When the Event Record Was Created'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Event Record'
+  - name: last_modified_date
+    description: 'Date and Time When the Event Record Was Last Modified'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified the Event Record'
+  - name: is_archived
+    description: 'Indicator: Event Activity Record Has Been Archived'
+  - name: recurrence_activity_id
+    description: 'Identifier of the Main Recurrence Series Event Record'
+  - name: is_recurrence
+    description: 'Indicator: Event Is Part of a Classic Recurring Series'
+  - name: recurrence_start_date_time
+    description: 'Start Date and Time of the Classic Recurring Event Series'
+  - name: recurrence_end_date_only
+    description: 'End Calendar Date of the Classic Recurring Event Series'
+  - name: recurrence_time_zone_sid_key
+    description: 'Time Zone Identifier Associated with the Classic Recurring Event Series'
+  - name: recurrence_type
+    description: 'Frequency Pattern Type of the Classic Recurring Event Series'
+  - name: recurrence_interval
+    description: 'Interval Between Occurrences in the Classic Recurring Event Series'
+  - name: recurrence_day_of_week_mask
+    description: 'Bitmask Representing Days of the Week for the Classic Recurring Event Series'
+  - name: recurrence_day_of_month
+    description: 'Day of the Month on Which the Classic Recurring Event Occurs'
+  - name: recurrence_instance
+    description: 'Ordinal Instance Within the Month for the Classic Recurring Event Series'
+  - name: recurrence_month_of_year
+    description: 'Month of the Year in Which the Classic Recurring Event Occurs'
+  - name: reminder_date_time
+    description: 'Date and Time When the Event Reminder Is Scheduled to Fire'
+  - name: is_reminder_set
+    description: 'Indicator: Reminder Notification Is Enabled for the Event'
+  - name: event_subtype
+    description: 'Activity Subtype Classification of the Event'
+  - name: is_recurrence2_exclusion
+    description: 'Indicator: Historical Event Instance Excluded from the Lightning Recurrence Series'
+  - name: recurrence2_pattern_text
+    description: 'Recurrence Rule Pattern Expression for the Lightning Recurring Event Series'
+  - name: recurrence2_pattern_version
+    description: 'Pattern Version of the Lightning Recurring Event Series'
+  - name: is_recurrence2
+    description: 'Indicator: Event Is Part of a Lightning Recurring Series'
+  - name: is_recurrence2_exception
+    description: 'Indicator: Event Instance Is a Modified Exception Within a Lightning Recurring Series'
+  - name: recurrence2_pattern_start_date
+    description: 'Start Timestamp of the Lightning Recurrence Pattern Series'
+  - name: recurrence2_pattern_time_zone
+    description: 'Time Zone Reference for the Lightning Recurrence Pattern Series'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

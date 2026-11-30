@@ -15,13 +15,13 @@
 description: 'Controlling Object: Line Items (By Period)'
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: controlling_area_kokrs
-    description: Controlling Area, PK
+    description: Controlling Area
   - name: document_number_belnr
-    description: Document Number, PK
+    description: Document Number
   - name: posting_row_buzei
-    description: Posting Row, PK
+    description: Posting Row
   - name: period_perio
     description: Period
   - name: value_transaction_currency_wtgbtr

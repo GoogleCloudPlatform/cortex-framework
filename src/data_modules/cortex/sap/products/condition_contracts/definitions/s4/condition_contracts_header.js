@@ -23,6 +23,7 @@ const currency = require("includes/currency.js");
 const date = require("includes/date.js");
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -37,7 +38,7 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 WITH
   date_dimension AS (

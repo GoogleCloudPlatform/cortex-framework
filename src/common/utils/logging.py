@@ -17,6 +17,7 @@ import logging
 import os
 import sys
 import tempfile
+from typing import TextIO
 
 
 class ColoredFormatter(logging.Formatter):
@@ -49,11 +50,12 @@ class ColoredFormatter(logging.Formatter):
         return formatted
 
 
-def setup_logging(level=logging.INFO):
-    handlers = []
+def setup_logging(level: int = logging.INFO, *, stream: TextIO | None = None) -> None:
+    target_stream = sys.stdout if stream is None else stream
+    handlers: list[logging.Handler] = []
 
-    # Stream Handler (stdout)
-    stream_handler = logging.StreamHandler(sys.stdout)
+    # Stream Handler (defaults to stdout; machine-readable CLIs can pass sys.stderr)
+    stream_handler = logging.StreamHandler(target_stream)
     # Use \033[22m to reset dimness without resetting color
     fmt = "\033[2m%(asctime)s\033[22m - %(levelname)s - \033[2m%(name)s\033[22m - %(message)s"
     stream_handler.setFormatter(ColoredFormatter(fmt))
@@ -73,5 +75,6 @@ def setup_logging(level=logging.INFO):
 
     print(
         f"Tools log are also stored in the following file for troubleshooting and support"
-        f" purposes: {log_filepath}"
+        f" purposes: {log_filepath}",
+        file=target_stream,
     )

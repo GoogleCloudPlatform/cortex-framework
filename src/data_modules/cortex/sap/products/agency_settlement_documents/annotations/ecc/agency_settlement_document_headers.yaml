@@ -19,9 +19,9 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   (System) and Agency Document Number, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: settlement_document_wbeln
-    description: Document Number, PK
+    description: Document Number
   - name: billing_type_lfart
     description: Billing Type
   - name: billing_category_lftyp

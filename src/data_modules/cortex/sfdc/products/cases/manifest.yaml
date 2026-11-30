@@ -1,0 +1,41 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+displayName: Salesforce Cases
+description: This data product includes information about Salesforce cases (`Case`),
+  case comments (`CaseComment`), case field audit history (`CaseHistory`), and case-related
+  email messages (`EmailMessage`) from the Service Cloud module in the Service domain
+  in Salesforce. It provides a standardized catalog of customer support tickets, service
+  requests, issue classifications, priority and escalation states, closure lifecycle
+  timestamps, web-to-case supplied contact attributes, parent account and contact
+  relationships with resolved display names, resolved case owner attributes, calendar
+  date dimensions, internal and external support comments, field modification audit
+  trails, and inbound and outbound email communications with resolved parent case
+  numbers for enterprise service analytics and CRM reporting.
+category: source_aligned_product
+dependencies:
+  sfdcModule:
+    modulePath: cortex.sfdc.foundations.sfdc
+    tables:
+    - account
+    - case
+    - case_comment
+    - case_history
+    - contact
+    - email_message
+    - user
+builder: sfdc_product
+labels:
+  line_of_business: service
+  salesforce_module: service_cloud

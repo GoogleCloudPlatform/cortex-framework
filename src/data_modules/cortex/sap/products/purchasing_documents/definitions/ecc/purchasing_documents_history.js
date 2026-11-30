@@ -22,6 +22,7 @@ const materializationType = tableConfig.materializationType || "incremental";
 const currency = require("includes/currency.js");
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -40,7 +41,7 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 WITH currency_decimal AS (
   ${currency.currencyDecimalShift(ctx.ref(moduleConfig.sources.sapModule.datasetId, "tcurx"))}
@@ -122,13 +123,9 @@ SELECT
   ekbe.vbeln_st AS delivery_vbeln_st,
   ekbe.vbelp_st AS item_vbelp_st,
   ekbe.sgt_scat AS stock_segment_sgt_scat,
-  ekbe.logsy AS logical_system_logsy,
+  ekbe.logsy AS logical_system_logsys,
   ekbe.et_upd AS slqupd_et_upd,
   ekbe.j_sc_die_comp_f AS die_complete_flag_j_sc_die_comp_f,
-  ekbe.fsh_season_year AS season_year_fsh_season_year,
-  ekbe.fsh_season AS season_fsh_season,
-  ekbe.fsh_collection AS collection_fsh_collection,
-  ekbe.fsh_theme AS theme_fsh_theme,
   ekbe.wrf_charstc1 AS characteristic_value_1_wrf_charstc1,
   ekbe.wrf_charstc2 AS characteristic_value_2_wrf_charstc2,
   ekbe.wrf_charstc3 AS characteristic_value_3_wrf_charstc3,

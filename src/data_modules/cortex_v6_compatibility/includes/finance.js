@@ -16,18 +16,27 @@
 
 /**
  * Helper to generate the SQL expression for Net Due Date Calculation.
- * Implements the legacy NetDueDateCalc UDF.
+ * Implements the legacy NetDueDateCalc UDF, aligned with SAP function module
+ * DETERMINE_DUE_DATE (SAPLFREP): the day fields are evaluated in the SAP
+ * standard order ZBD3T -> ZBD2T -> ZBD1T, a day field (DEC 3) is "initial"
+ * when 0 (not only when NULL), and REBZG (CHAR 10) is initial when blank.
+ * Net-only payment terms (e.g. 60 days net) are stored as ZBD1T = 60,
+ * ZBD2T = 0, ZBD3T = 0, so treating 0 as a value would return the baseline
+ * date instead of baseline + 60 days.
+ * The date arithmetic uses SAFE.DATE_ADD: placeholder baseline dates near
+ * 9999-12-31 (ZFBDT/BLDAT are DATS, the day fields DEC 3) would otherwise fail
+ * the whole query with "Overflow in DATE + INT64"; such rows get a NULL date.
  */
 function netDueDate(koart, zfbdt, bldat, shkzg, rebzg, zbd3t, zbd2t, zbd1t) {
   return `
-    DATE_ADD(
-      IF(${koart} = 'D' AND ${zfbdt} IS NULL, ${bldat}, ${zfbdt}),
+    SAFE.DATE_ADD(
+      ${dueDateBaseline(koart, zfbdt, bldat)},
       INTERVAL CAST(
-        IF(${koart} = 'D' AND ${shkzg} = 'H' AND ${rebzg} IS NULL, 0,
+        IF(${isUnreferencedCreditMemo(koart, shkzg, rebzg)}, 0,
           CASE
-            WHEN ${koart} = 'D' AND ${zbd3t} IS NOT NULL THEN ${zbd3t}
-            WHEN ${koart} = 'D' AND ${zbd2t} IS NOT NULL THEN ${zbd2t}
-            WHEN ${koart} = 'D' AND ${zbd1t} IS NOT NULL THEN ${zbd1t}
+            WHEN ${koart} = 'D' AND COALESCE(${zbd3t}, 0) <> 0 THEN ${zbd3t}
+            WHEN ${koart} = 'D' AND COALESCE(${zbd2t}, 0) <> 0 THEN ${zbd2t}
+            WHEN ${koart} = 'D' THEN COALESCE(${zbd1t}, 0)
             WHEN ${zbd1t} IS NULL THEN 0
           END
         ) AS INT64
@@ -37,13 +46,37 @@ function netDueDate(koart, zfbdt, bldat, shkzg, rebzg, zbd3t, zbd2t, zbd1t) {
 }
 
 /**
+ * Baseline date used by all due-date helpers: ZFBDT, or BLDAT when ZFBDT is
+ * initial (DETERMINE_DUE_DATE). Applied to customer items (KOART 'D') only,
+ * like the legacy NetDueDateCalc UDF.
+ */
+function dueDateBaseline(koart, zfbdt, bldat) {
+  return `IF(${koart} = 'D' AND ${zfbdt} IS NULL, ${bldat}, ${zfbdt})`;
+}
+
+/**
+ * Unreferenced customer credit memo (KOART 'D', SHKZG 'H', REBZG initial):
+ * SAP DETERMINE_DUE_DATE makes it due immediately and sets SK1DT = SK2DT = NETDT.
+ */
+function isUnreferencedCreditMemo(koart, shkzg, rebzg) {
+  return `(${koart} = 'D' AND ${shkzg} = 'H' AND COALESCE(TRIM(${rebzg}), '') = '')`;
+}
+
+/**
  * Helper to generate the SQL expression for Cash Discount 1 Due Date.
- * Implements the legacy DueDateForCashDiscount1 UDF.
+ * Implements the legacy DueDateForCashDiscount1 UDF with the SAP
+ * DETERMINE_DUE_DATE rules and the same guards as netDueDate: SK1DT =
+ * baseline + ZBD1T when ZBD1T or ZBD2T is not initial (non-zero), otherwise
+ * the net due date; unreferenced credit memos and non-customer items use the
+ * net due date.
  */
 function dueDateForCashDiscount1(koart, zfbdt, bldat, shkzg, rebzg, zbd3t, zbd2t, zbd1t) {
   return `
     CASE
-      WHEN ${zbd1t} IS NOT NULL OR ${zbd2t} IS NOT NULL THEN DATE_ADD(${zfbdt}, INTERVAL CAST(${zbd1t} AS INT64) DAY)
+      WHEN ${isUnreferencedCreditMemo(koart, shkzg, rebzg)}
+        THEN ${netDueDate(koart, zfbdt, bldat, shkzg, rebzg, zbd3t, zbd2t, zbd1t)}
+      WHEN ${koart} = 'D' AND (COALESCE(${zbd1t}, 0) <> 0 OR COALESCE(${zbd2t}, 0) <> 0)
+        THEN SAFE.DATE_ADD(${dueDateBaseline(koart, zfbdt, bldat)}, INTERVAL CAST(COALESCE(${zbd1t}, 0) AS INT64) DAY)
       ELSE ${netDueDate(koart, zfbdt, bldat, shkzg, rebzg, zbd3t, zbd2t, zbd1t)}
     END
   `;
@@ -51,12 +84,18 @@ function dueDateForCashDiscount1(koart, zfbdt, bldat, shkzg, rebzg, zbd3t, zbd2t
 
 /**
  * Helper to generate the SQL expression for Cash Discount 2 Due Date.
- * Implements the legacy DueDateForCashDiscount2 UDF.
+ * Implements the legacy DueDateForCashDiscount2 UDF with the SAP
+ * DETERMINE_DUE_DATE rules and the same guards as netDueDate: SK2DT =
+ * baseline + ZBD2T when ZBD2T is not initial (non-zero), otherwise the net due
+ * date; unreferenced credit memos and non-customer items use the net due date.
  */
 function dueDateForCashDiscount2(koart, zfbdt, bldat, shkzg, rebzg, zbd3t, zbd2t, zbd1t) {
   return `
     CASE
-      WHEN ${zbd2t} IS NOT NULL THEN DATE_ADD(${zfbdt}, INTERVAL CAST(COALESCE(${zbd2t}, 0) AS INT64) DAY)
+      WHEN ${isUnreferencedCreditMemo(koart, shkzg, rebzg)}
+        THEN ${netDueDate(koart, zfbdt, bldat, shkzg, rebzg, zbd3t, zbd2t, zbd1t)}
+      WHEN ${koart} = 'D' AND COALESCE(${zbd2t}, 0) <> 0
+        THEN SAFE.DATE_ADD(${dueDateBaseline(koart, zfbdt, bldat)}, INTERVAL CAST(${zbd2t} AS INT64) DAY)
       ELSE ${netDueDate(koart, zfbdt, bldat, shkzg, rebzg, zbd3t, zbd2t, zbd1t)}
     END
   `;
@@ -968,7 +1007,226 @@ LEFT JOIN ${ctx.ref(targetDatasetId, 'calendar_date_dim')} AS CalendarDateDimens
   )`;
 }
 
+/**
+ * SAP ALPHA conversion (CONVERSION_EXIT_ALPHA_INPUT) for 10-character account numbers:
+ * purely numeric values are left-padded with zeros, alphanumeric values stay as they are.
+ * SKA1-SAKNR and FAGL_011ZC-VONKT/BISKT are stored in this format in SAP; replicated data
+ * may lose the padding, so account intervals are compared on the normalized values.
+ */
+function normalizeAlpha10(expr) {
+  return `CASE
+      WHEN REGEXP_CONTAINS(TRIM(${expr}), r'^[0-9]+$') THEN LPAD(TRIM(${expr}), 10, '0')
+      ELSE TRIM(${expr})
+    END`;
+}
+
+/**
+ * CTEs (to be placed in a `WITH RECURSIVE` clause) that flatten SAP financial statement
+ * versions (FAGL_011PC / FAGL_011ZC) and end in `fsv_account_nodes`: one row per
+ * (mandt, ktopl, versn, saknr, node) for the FS item an account is assigned to
+ * (isleafnode) and every ancestor item up to the root.
+ *
+ * - FAGL_011PC-ID / PARENT are internal node ids, the FS item key is ERGSL (SAP
+ *   I_FinancialStatementItem); versn and node are returned trimmed.
+ * - FAGL_011PC can store the same item (ERGSL) at several node ids, also for folders with
+ *   different subtrees. The node rows are first reduced to one canonical row per
+ *   (mandt, versn, ergsl) with the parent resolved to the parent's ERGSL; the recursion then
+ *   walks ERGSL -> parent ERGSL, so every item has exactly one ancestor chain. Ranking: root
+ *   rows first, then rows that are a valid child of a different item (STUFE = parent STUFE + 1;
+ *   duplicated rows often point to a same-level sibling instead), then rows whose parent is
+ *   another item, then the lowest node id.
+ * - Roots are TYPE 'R' nodes or nodes without parent; the recursion stops on cycles and
+ *   after 25 levels. Nodes whose parent row is missing are not promoted to roots.
+ * - is_debit_relevant / is_credit_relevant: OR of FAGL_011ZC-XSOLL / XHABN over the
+ *   assignments that reach the node (an assignment with neither flag counts for both).
+ * - has_debit_assignment / has_credit_assignment: the same per account and version; contra
+ *   handling applies only when an account has assignments for both balance sides.
+ * @param {object} ctx Dataform context.
+ * @param {string} sapDatasetId SAP foundation dataset id.
+ * @returns {string} Comma-separated CTE definitions (no leading WITH, no trailing comma).
+ */
+function getFsvAccountNodesCtes(ctx, sapDatasetId) {
+  return `
+  fsv_raw_nodes AS (
+    SELECT
+      mandt,
+      TRIM(versn) AS versn,
+      TRIM(ergsl) AS ergsl,
+      COALESCE(TRIM(type), '') AS node_type,
+      LTRIM(TRIM(CAST(id AS STRING)), '0') AS node_id,
+      COALESCE(LTRIM(TRIM(CAST(parent AS STRING)), '0'), '') AS parent_node_id,
+      SAFE_CAST(TRIM(CAST(stufe AS STRING)) AS INT64) AS stufe_level
+    FROM
+      ${ctx.ref(sapDatasetId, 'fagl_011pc')}
+    WHERE
+      COALESCE(TRIM(ergsl), '') != ''
+  ),
+
+  fsv_nodes AS (
+    SELECT
+      mandt,
+      versn,
+      ergsl,
+      is_root,
+      parent_ergsl
+    FROM (
+      SELECT
+        n.mandt,
+        n.versn,
+        n.ergsl,
+        (n.node_type = 'R' OR n.parent_node_id = '' OR n.parent_node_id = n.node_id) AS is_root,
+        p.ergsl AS parent_ergsl,
+        ROW_NUMBER() OVER (
+          PARTITION BY n.mandt, n.versn, n.ergsl
+          ORDER BY
+            IF(n.node_type = 'R' OR n.parent_node_id = '' OR n.parent_node_id = n.node_id, 0, 1) ASC,
+            IF(
+              p.node_id IS NOT NULL AND p.ergsl != n.ergsl AND n.stufe_level = p.stufe_level + 1, 0, 1
+            ) ASC,
+            IF(p.node_id IS NOT NULL AND p.ergsl != n.ergsl, 0, 1) ASC,
+            LPAD(n.node_id, 6, '0') ASC
+        ) AS node_rank
+      FROM
+        fsv_raw_nodes AS n
+      LEFT JOIN
+        fsv_raw_nodes AS p
+        ON n.mandt = p.mandt
+          AND n.versn = p.versn
+          AND n.parent_node_id = p.node_id
+    )
+    WHERE
+      node_rank = 1
+  ),
+
+  fsv_hierarchy AS (
+    SELECT
+      mandt,
+      versn,
+      ergsl,
+      1 AS level,
+      [ergsl] AS visited_ergsls,
+      [STRUCT(ergsl AS node, CAST(NULL AS STRING) AS parent_node, 1 AS level)] AS path
+    FROM
+      fsv_nodes
+    WHERE
+      is_root
+
+    UNION ALL
+
+    SELECT
+      child.mandt,
+      child.versn,
+      child.ergsl,
+      h.level + 1 AS level,
+      ARRAY_CONCAT(h.visited_ergsls, [child.ergsl]) AS visited_ergsls,
+      ARRAY_CONCAT(
+        h.path,
+        [STRUCT(child.ergsl AS node, h.ergsl AS parent_node, h.level + 1 AS level)]
+      ) AS path
+    FROM
+      fsv_nodes AS child
+    INNER JOIN
+      fsv_hierarchy AS h
+      ON child.mandt = h.mandt
+        AND child.versn = h.versn
+        AND child.parent_ergsl = h.ergsl
+    WHERE
+      NOT child.is_root
+      AND child.ergsl != h.ergsl
+      AND child.ergsl NOT IN UNNEST(h.visited_ergsls)
+      AND h.level < 25
+  ),
+
+  fsv_leaf_assignments AS (
+    SELECT
+      ska1.MANDT AS mandt,
+      ska1.KTOPL AS ktopl,
+      TRIM(zc.VERSN) AS versn,
+      ska1.SAKNR AS saknr,
+      TRIM(zc.ERGSL) AS ergsl,
+      LOGICAL_OR(
+        COALESCE(TRIM(zc.XSOLL), '') = 'X'
+        OR (COALESCE(TRIM(zc.XSOLL), '') = '' AND COALESCE(TRIM(zc.XHABN), '') = '')
+      ) AS is_debit_relevant,
+      LOGICAL_OR(
+        COALESCE(TRIM(zc.XHABN), '') = 'X'
+        OR (COALESCE(TRIM(zc.XSOLL), '') = '' AND COALESCE(TRIM(zc.XHABN), '') = '')
+      ) AS is_credit_relevant
+    FROM
+      ${ctx.ref(sapDatasetId, 'ska1')} AS ska1
+    INNER JOIN
+      ${ctx.ref(sapDatasetId, 'fagl_011zc')} AS zc
+      ON ska1.MANDT = zc.MANDT
+        AND ska1.KTOPL = zc.KTOPL
+    WHERE
+      ${normalizeAlpha10('ska1.SAKNR')}
+        BETWEEN ${normalizeAlpha10('zc.VONKT')} AND ${normalizeAlpha10('zc.BISKT')}
+    GROUP BY
+      ska1.MANDT,
+      ska1.KTOPL,
+      TRIM(zc.VERSN),
+      ska1.SAKNR,
+      TRIM(zc.ERGSL)
+  ),
+
+  fsv_account_node_paths AS (
+    SELECT
+      la.mandt,
+      la.ktopl,
+      la.versn,
+      la.saknr,
+      path_node.node,
+      ARRAY_AGG(
+        STRUCT(path_node.parent_node AS parent, path_node.level AS level)
+        ORDER BY path_node.level ASC, path_node.parent_node ASC
+        LIMIT 1
+      )[OFFSET(0)] AS position,
+      LOGICAL_OR(path_node.level = h.level) AS isleafnode,
+      LOGICAL_OR(la.is_debit_relevant) AS is_debit_relevant,
+      LOGICAL_OR(la.is_credit_relevant) AS is_credit_relevant
+    FROM
+      fsv_leaf_assignments AS la
+    INNER JOIN
+      fsv_hierarchy AS h
+      ON la.mandt = h.mandt
+        AND la.versn = h.versn
+        AND la.ergsl = h.ergsl
+    CROSS JOIN
+      UNNEST(h.path) AS path_node
+    GROUP BY
+      la.mandt,
+      la.ktopl,
+      la.versn,
+      la.saknr,
+      path_node.node
+  ),
+
+  fsv_account_nodes AS (
+    SELECT
+      mandt,
+      ktopl,
+      versn,
+      saknr,
+      node,
+      position.parent AS parent,
+      position.level AS level,
+      isleafnode,
+      is_debit_relevant,
+      is_credit_relevant,
+      LOGICAL_OR(is_debit_relevant) OVER (
+        PARTITION BY mandt, ktopl, versn, saknr
+      ) AS has_debit_assignment,
+      LOGICAL_OR(is_credit_relevant) OVER (
+        PARTITION BY mandt, ktopl, versn, saknr
+      ) AS has_credit_assignment
+    FROM
+      fsv_account_node_paths
+  )`;
+}
+
 module.exports = {
+  normalizeAlpha10,
+  getFsvAccountNodesCtes,
   isLeapYear,
   netDueDate,
   dueDateForCashDiscount1,

@@ -1,0 +1,146 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This view is based on the SAP ECC Financial Accounting (FI) module in the Finance domain and provides Classic General Ledger Account Master Record Transaction Figures (GLT0) with period balances (TSLVT, TSL01-16, HSLVT, HSL01-16, KSLVT, KSL01-16) and decimal-shifted transaction and local currency amounts. The data is captured at the granularity of Client, Ledger, Record Type, Version, Company Code, Fiscal Year, Account Number, Business Area, Currency Key, Debit/Credit Indicator, and Period.
+fields:
+  - name: client_rclnt
+    description: Client
+  - name: ledger_rldnr
+    description: Ledger
+  - name: record_type_rrcty
+    description: Record Type
+  - name: version_rvers
+    description: Version
+  - name: company_code_bukrs
+    description: Company Code
+  - name: fiscal_year_ryear
+    description: Fiscal Year
+  - name: account_number_racct
+    description: Account Number
+  - name: business_area_rbusa
+    description: Business Area
+  - name: transaction_currency_rtcur
+    description: Currency Key
+  - name: debit_credit_indicator_drcrk
+    description: Debit/Credit Indicator
+  - name: period_rpmax
+    description: Period
+  - name: balance_carried_forward_in_transaction_currency_tslvt
+    description: Balance Carried Forward in Transaction Currency
+  - name: total_transactions_in_period_in_transaction_currency_tsl01
+    description: Total of Transactions of Period 01 in Transaction Currency
+  - name: total_transactions_in_period_in_transaction_currency_tsl02
+    description: Total of Transactions of Period 02 in Transaction Currency
+  - name: total_transactions_in_period_in_transaction_currency_tsl03
+    description: Total of Transactions of Period 03 in Transaction Currency
+  - name: total_transactions_in_period_in_transaction_currency_tsl04
+    description: Total of Transactions of Period 04 in Transaction Currency
+  - name: total_transactions_in_period_in_transaction_currency_tsl05
+    description: Total of Transactions of Period 05 in Transaction Currency
+  - name: total_transactions_in_period_in_transaction_currency_tsl06
+    description: Total of Transactions of Period 06 in Transaction Currency
+  - name: total_transactions_in_period_in_transaction_currency_tsl07
+    description: Total of Transactions of Period 07 in Transaction Currency
+  - name: total_transactions_in_period_in_transaction_currency_tsl08
+    description: Total of Transactions of Period 08 in Transaction Currency
+  - name: total_transactions_in_period_in_transaction_currency_tsl09
+    description: Total of Transactions of Period 09 in Transaction Currency
+  - name: total_transactions_in_period_in_transaction_currency_tsl10
+    description: Total of Transactions of Period 10 in Transaction Currency
+  - name: total_transactions_in_period_in_transaction_currency_tsl11
+    description: Total of Transactions of Period 11 in Transaction Currency
+  - name: total_transactions_in_period_in_transaction_currency_tsl12
+    description: Total of Transactions of Period 12 in Transaction Currency
+  - name: total_transactions_in_period_in_transaction_currency_tsl13
+    description: Total of Transactions of Period 13 in Transaction Currency
+  - name: total_transactions_in_period_in_transaction_currency_tsl14
+    description: Total of Transactions of Period 14 in Transaction Currency
+  - name: total_transactions_in_period_in_transaction_currency_tsl15
+    description: Total of Transactions of Period 15 in Transaction Currency
+  - name: total_transactions_in_period_in_transaction_currency_tsl16
+    description: Total of Transactions of Period 16 in Transaction Currency
+  - name: balance_carried_forward_in_local_currency_hslvt
+    description: Balance Carried Forward in Local Currency
+  - name: total_transactions_in_period_in_local_currency_hsl01
+    description: Total of Transactions of Period 01 in Local Currency
+  - name: total_transactions_in_period_in_local_currency_hsl02
+    description: Total of Transactions of Period 02 in Local Currency
+  - name: total_transactions_in_period_in_local_currency_hsl03
+    description: Total of Transactions of Period 03 in Local Currency
+  - name: total_transactions_in_period_in_local_currency_hsl04
+    description: Total of Transactions of Period 04 in Local Currency
+  - name: total_transactions_in_period_in_local_currency_hsl05
+    description: Total of Transactions of Period 05 in Local Currency
+  - name: total_transactions_in_period_in_local_currency_hsl06
+    description: Total of Transactions of Period 06 in Local Currency
+  - name: total_transactions_in_period_in_local_currency_hsl07
+    description: Total of Transactions of Period 07 in Local Currency
+  - name: total_transactions_in_period_in_local_currency_hsl08
+    description: Total of Transactions of Period 08 in Local Currency
+  - name: total_transactions_in_period_in_local_currency_hsl09
+    description: Total of Transactions of Period 09 in Local Currency
+  - name: total_transactions_in_period_in_local_currency_hsl10
+    description: Total of Transactions of Period 10 in Local Currency
+  - name: total_transactions_in_period_in_local_currency_hsl11
+    description: Total of Transactions of Period 11 in Local Currency
+  - name: total_transactions_in_period_in_local_currency_hsl12
+    description: Total of Transactions of Period 12 in Local Currency
+  - name: total_transactions_in_period_in_local_currency_hsl13
+    description: Total of Transactions of Period 13 in Local Currency
+  - name: total_transactions_in_period_in_local_currency_hsl14
+    description: Total of Transactions of Period 14 in Local Currency
+  - name: total_transactions_in_period_in_local_currency_hsl15
+    description: Total of Transactions of Period 15 in Local Currency
+  - name: total_transactions_in_period_in_local_currency_hsl16
+    description: Total of Transactions of Period 16 in Local Currency
+  - name: distribution_key_currency_cspred
+    description: Distribution Key Currency
+  - name: balance_carried_forward_in_group_currency_kslvt
+    description: Balance Carried Forward in Group Currency
+  - name: total_transactions_in_period_in_group_currency_ksl01
+    description: Total of Transactions of Period 01 in Group Currency
+  - name: total_transactions_in_period_in_group_currency_ksl02
+    description: Total of Transactions of Period 02 in Group Currency
+  - name: total_transactions_in_period_in_group_currency_ksl03
+    description: Total of Transactions of Period 03 in Group Currency
+  - name: total_transactions_in_period_in_group_currency_ksl04
+    description: Total of Transactions of Period 04 in Group Currency
+  - name: total_transactions_in_period_in_group_currency_ksl05
+    description: Total of Transactions of Period 05 in Group Currency
+  - name: total_transactions_in_period_in_group_currency_ksl06
+    description: Total of Transactions of Period 06 in Group Currency
+  - name: total_transactions_in_period_in_group_currency_ksl07
+    description: Total of Transactions of Period 07 in Group Currency
+  - name: total_transactions_in_period_in_group_currency_ksl08
+    description: Total of Transactions of Period 08 in Group Currency
+  - name: total_transactions_in_period_in_group_currency_ksl09
+    description: Total of Transactions of Period 09 in Group Currency
+  - name: total_transactions_in_period_in_group_currency_ksl10
+    description: Total of Transactions of Period 10 in Group Currency
+  - name: total_transactions_in_period_in_group_currency_ksl11
+    description: Total of Transactions of Period 11 in Group Currency
+  - name: total_transactions_in_period_in_group_currency_ksl12
+    description: Total of Transactions of Period 12 in Group Currency
+  - name: total_transactions_in_period_in_group_currency_ksl13
+    description: Total of Transactions of Period 13 in Group Currency
+  - name: total_transactions_in_period_in_group_currency_ksl14
+    description: Total of Transactions of Period 14 in Group Currency
+  - name: total_transactions_in_period_in_group_currency_ksl15
+    description: Total of Transactions of Period 15 in Group Currency
+  - name: total_transactions_in_period_in_group_currency_ksl16
+    description: Total of Transactions of Period 16 in Group Currency
+  - name: source_last_updated_at
+    description: Source Last Updated At
+  - name: bq_loaded_at
+    description: BigQuery Loaded At

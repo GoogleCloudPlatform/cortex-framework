@@ -23,6 +23,7 @@ const currency = require("includes/currency.js");
 const date = require("includes/date.js");
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -36,7 +37,7 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 WITH date_dimension AS (
   ${date.getDateDimension()}
@@ -141,11 +142,6 @@ SELECT
   afpo.techs_copy AS standard_variant_techs_copy,
   afpo.sgt_scat AS stock_segment_sgt_scat,
   afpo.kunnr2 AS customer_kunnr2,
-  afpo.fsh_season_year AS season_year_fsh_season_year,
-  afpo.fsh_season AS season_fsh_season,
-  afpo.fsh_collection AS collection_fsh_collection,
-  afpo.fsh_theme AS theme_fsh_theme,
-  afpo.fsh_salloc_qty AS allocated_stock_quantity_fsh_salloc_qty,
   afpo.mill_oc_aufnr_u AS number_of_original_order_mill_oc_aufnr_u,
   afpo.mill_oc_rumng AS confirmed_quantity_mill_oc_rumng,
   afpo.mill_oc_sort AS sequence_mill_oc_sort,

@@ -20,7 +20,6 @@ description: This data product includes information about SAP sales organization
   performance analyses, multi-channel revenue distribution tracking, and sales operations
   planning.
 category: source_aligned_product
-type: sales_organizational_structure
 dependencies:
   sapModule:
     supportedVersions:
@@ -36,3 +35,6 @@ dependencies:
       - tspat
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: sales
+  sap_module: sap_sd

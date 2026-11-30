@@ -18,11 +18,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: document_number_belnr
-    description: Document Number, PK
+    description: Document Number
   - name: posting_row_buzei
-    description: Posting Row, PK
+    description: Posting Row
   - name: total_value_transaction_currency_wtges
     description: Total Value in Transaction Currency
   - name: total_value_local_currency_wlges

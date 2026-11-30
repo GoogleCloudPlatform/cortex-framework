@@ -1,0 +1,268 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+displayName: "Financial Analysis Agent"
+description: >
+  Enables conversational financial intelligence across the SAP Balance Sheet,
+  Profit & Loss (P&L), Accounts Payable (AP) Insights, and Accounts Receivable (AR)
+  Insights consumption data products, with drill-down to Cost & Profit Centers and
+  Budget Allocations. Delivers insights into financial statement variances, working
+  capital optimization (DPO, DSO, AP/AR Turnover), cash collection velocity,
+  early-payment cash discount defense, parked or blocked invoice bottlenecks, and
+  cost center spend control.
+
+labels:
+  line_of_business: "finance"
+  sap_module: "sap_co-sap_fi-sap_mm"
+  source_system: "sap"
+
+dataProducts:
+  - id: financial_statements
+    includeTables:
+      - balance_sheet
+      - profit_and_loss
+  - id: accounts_payable_insights
+    includeTables:
+      - accounts_payable_insights
+      - accounts_payable_aging_by_vendor
+      - accounts_payable_turnover_by_fiscal_period
+      - cash_discount_utilization_by_fiscal_period
+      - days_payable_outstanding_by_fiscal_period
+  - id: accounts_receivable_insights
+    includeTables:
+      - accounts_receivable_insights
+      - accounts_receivable_aging_by_customer
+      - billing_and_collections_by_fiscal_period
+      - days_sales_outstanding_by_fiscal_period
+      - fiscal_periods_by_company_code
+  - id: cost_and_profit_centers
+    includeTables:
+      - cost_centers
+      - profit_centers
+  - id: budget_allocations
+    includeTables:
+      - budget_balances
+      - budget_documents
+
+systemInstruction: "system_instruction.md"
+
+schemaRelationships:
+  # 1. Profit & Loss <-> Cost Centers (filter valid_to_datbi >= CURRENT_DATE() and language_spras = 'E')
+  - leftTable:
+      dataProduct: financial_statements
+      table: profit_and_loss
+      columns: ["client_mandt", "company_code_bukrs", "cost_center_kostl"]
+    rightTable:
+      dataProduct: cost_and_profit_centers
+      table: cost_centers
+      columns: ["client_mandt", "company_code_bukrs", "cost_center_kostl"]
+    confidenceScore: 1.0
+
+  # 2. Profit & Loss <-> Profit Centers (filter valid_to_date_datbi >= CURRENT_DATE() and language_spras = 'E')
+  - leftTable:
+      dataProduct: financial_statements
+      table: profit_and_loss
+      columns: ["client_mandt", "company_code_bukrs", "profit_center_prctr"]
+    rightTable:
+      dataProduct: cost_and_profit_centers
+      table: profit_centers
+      columns: ["client_mandt", "company_code_bukrs", "profit_center_prctr"]
+    confidenceScore: 1.0
+
+  # 3. Cost Centers <-> Budget Balances (via Controlling Object Number OBJNR)
+  - leftTable:
+      dataProduct: cost_and_profit_centers
+      table: cost_centers
+      columns: ["client_mandt", "object_number_objnr"]
+    rightTable:
+      dataProduct: budget_allocations
+      table: budget_balances
+      columns: ["client_mandt", "object_number_objnr"]
+    confidenceScore: 1.0
+
+  # 4. Cost Centers <-> Budget Documents (via Controlling Object Number OBJNR)
+  - leftTable:
+      dataProduct: cost_and_profit_centers
+      table: cost_centers
+      columns: ["client_mandt", "object_number_objnr"]
+    rightTable:
+      dataProduct: budget_allocations
+      table: budget_documents
+      columns: ["client_mandt", "object_number_objnr"]
+    confidenceScore: 1.0
+
+  # 5. Accounts Payable Line Items <-> AP Aging by Vendor
+  - leftTable:
+      dataProduct: accounts_payable_insights
+      table: accounts_payable_insights
+      columns: ["client_mandt", "company_code_bukrs", "vendor_lifnr", "target_currency"]
+    rightTable:
+      dataProduct: accounts_payable_insights
+      table: accounts_payable_aging_by_vendor
+      columns: ["client_mandt", "company_code_bukrs", "vendor_lifnr", "target_currency"]
+    confidenceScore: 1.0
+
+  # 6. Days Payable Outstanding <-> AP Turnover by Fiscal Period
+  - leftTable:
+      dataProduct: accounts_payable_insights
+      table: days_payable_outstanding_by_fiscal_period
+      columns: ["client_mandt", "company_code_bukrs", "vendor_lifnr", "fiscal_year_period", "target_currency"]
+    rightTable:
+      dataProduct: accounts_payable_insights
+      table: accounts_payable_turnover_by_fiscal_period
+      columns: ["client_mandt", "company_code_bukrs", "vendor_lifnr", "fiscal_year_period", "target_currency"]
+    confidenceScore: 1.0
+
+  # 7. Days Payable Outstanding <-> Cash Discount Utilization by Fiscal Period
+  - leftTable:
+      dataProduct: accounts_payable_insights
+      table: days_payable_outstanding_by_fiscal_period
+      columns: ["client_mandt", "company_code_bukrs", "vendor_lifnr", "fiscal_year_period", "target_currency"]
+    rightTable:
+      dataProduct: accounts_payable_insights
+      table: cash_discount_utilization_by_fiscal_period
+      columns: ["client_mandt", "company_code_bukrs", "vendor_lifnr", "fiscal_year_period", "target_currency"]
+    confidenceScore: 1.0
+
+  # 8. Accounts Receivable Line Items <-> AR Aging by Customer
+  - leftTable:
+      dataProduct: accounts_receivable_insights
+      table: accounts_receivable_insights
+      columns: ["client_mandt", "company_code_bukrs", "customer_payer_kunnr", "target_currency"]
+    rightTable:
+      dataProduct: accounts_receivable_insights
+      table: accounts_receivable_aging_by_customer
+      columns: ["client_mandt", "company_code_bukrs", "customer_payer_kunnr", "target_currency"]
+    confidenceScore: 1.0
+
+  # 9. Days Sales Outstanding <-> Billing and Collections by Fiscal Period
+  - leftTable:
+      dataProduct: accounts_receivable_insights
+      table: days_sales_outstanding_by_fiscal_period
+      columns: ["client_mandt", "company_code_bukrs", "customer_payer_kunnr", "fiscal_year_period", "target_currency"]
+    rightTable:
+      dataProduct: accounts_receivable_insights
+      table: billing_and_collections_by_fiscal_period
+      columns: ["client_mandt", "company_code_bukrs", "customer_payer_kunnr", "fiscal_year_period", "target_currency"]
+    confidenceScore: 1.0
+
+  # 10. Days Sales Outstanding <-> Fiscal Periods by Company Code
+  - leftTable:
+      dataProduct: accounts_receivable_insights
+      table: days_sales_outstanding_by_fiscal_period
+      columns: ["client_mandt", "company_code_bukrs", "fiscal_year_period"]
+    rightTable:
+      dataProduct: accounts_receivable_insights
+      table: fiscal_periods_by_company_code
+      columns: ["client_mandt", "company_code_bukrs", "fiscal_year_period"]
+    confidenceScore: 1.0
+
+glossaryTerms:
+  - displayName: "Financial Statement Version (FSV) Anti-Double-Counting Filter"
+    description: >
+      `balance_sheet` and `profit_and_loss` flatten parent and leaf FSV hierarchy levels across languages and target currencies.
+      Always filter `target_currency` to the requested reporting currency (e.g., `'USD'`, `'EUR'`), `language_key_spras = 'E'`, and `is_leaf_node = TRUE`
+      (or filter to a single `level` / `hierarchy_node_text`) so parent and child FSV nodes are never summed together.
+    labels: ["fsv", "balance_sheet", "profit_and_loss", "sap_fi"]
+
+  - displayName: "Balance Sheet Point-in-Time vs. P&L YTD Semantics"
+    description: >
+      On `balance_sheet`, use `display_cumulative_amount_in_target_currency` (or `cumulative_amount_in_target_currency`) for a single
+      `(fiscal_year_gjahr, posting_period_poper)` to capture the full ending balance including Period `'000'` carry-forward—never sum
+      cumulative Balance Sheet balances across multiple periods. On `profit_and_loss` (which resets annually), use
+      `display_period_net_amount_in_target_currency` for single-period movements and `SUM(display_period_net_amount_in_target_currency)`
+      within `fiscal_year_gjahr` (or `display_cumulative_amount_in_target_currency` at the latest `posting_period_poper`) for YTD P&L.
+    labels: ["balance_sheet", "pnl", "ytd", "sap_fi"]
+
+  - displayName: "Early-Payment Cash Discount Defense (AP)"
+    description: >
+      Open, unblocked credit-side vendor invoices in `accounts_payable_insights` (`COALESCE(is_open_as_of_reference_date, FALSE)`,
+      `clearing_date_augdt IS NULL`, `debit_credit_indicator_shkzg = 'H'`, `sales_related_xumsw = 'X'`, `NOT COALESCE(is_blocked_invoice, FALSE)`) with
+      `COALESCE(cash_discount_percentage_1_zbd1p, 0) > 0` and `COALESCE(open_payable_amount_target_currency, 0) > 0` whose
+      `cash_discount_date_1` falls within the next 7–14 days. Compute potential Term-1 cash discount at risk from
+      `ROUND(COALESCE(NULLIF(cash_discount_eligible_amount_target_currency, 0), open_payable_amount_target_currency) * cash_discount_percentage_1_zbd1p / 100.0, 2)`
+      (note: `cash_discount_available_amount_target_currency` is populated on cleared items). Historical discount capture efficiency
+      (`cash_discount_utilization_percentage`, `total_cash_discount_taken_amount_target_currency`,
+      `total_cash_discount_lost_amount_target_currency`) is tracked in `cash_discount_utilization_by_fiscal_period` and `accounts_payable_aging_by_vendor`.
+    labels: ["ap", "cash_discount", "working_capital"]
+
+  - displayName: "Parked & Payment-Blocked AP Invoices"
+    description: >
+      Working capital bottlenecks in `accounts_payable_insights` and `accounts_payable_aging_by_vendor` identified by
+      `is_parked_invoice = TRUE` (`parked_invoice_amount_target_currency`, `record_source_type = 'MM_PARKED_INVOICE'`) and
+      `is_blocked_invoice = TRUE` (`blocked_invoice_amount_target_currency`, reason code `payment_block_key_zlspr`).
+    labels: ["ap", "blocked_invoices", "parked_invoices"]
+
+  - displayName: "Days Payable Outstanding (DPO) & AP Turnover"
+    description: >
+      Tracked by fiscal period (`fiscal_year_period`) and `target_currency` in `days_payable_outstanding_by_fiscal_period`
+      (`days_payable_outstanding`, `average_days_to_pay`, `total_settled_invoice_amount_target_currency`) and
+      `accounts_payable_turnover_by_fiscal_period` (`accounts_payable_turnover_ratio`, `net_vendor_credit_purchases_amount_target_currency`).
+    labels: ["dpo", "ap_turnover", "working_capital"]
+
+  - displayName: "Accounts Receivable Aging & Doubtful Receivables"
+    description: >
+      Customer receivables in `accounts_receivable_aging_by_customer` (`total_receivables_amount`, `open_not_yet_due_amount`,
+      `overdue_receivables_amount`, `doubtful_receivables_amount`, `aging_bucket_1_amount` through `aging_bucket_4_amount` with labels
+      `aging_bucket_1_label`..`aging_bucket_4_label`) and line-item `accounts_receivable_insights` (`open_receivables_amount_target_currency`,
+      `overdue_receivables_amount_target_currency`, `doubtful_receivables_amount_target_currency`, `days_in_arrear`).
+    labels: ["ar", "aging", "doubtful_receivables", "collections"]
+
+  - displayName: "Days Sales Outstanding (DSO) & AR Turnover"
+    description: >
+      Tracked by `fiscal_year_period` and `target_currency` in `days_sales_outstanding_by_fiscal_period`
+      (`avg_collection_dso_days`, `weighted_avg_collection_dso_days`, `balance_to_sales_dso_days`, `accounts_receivable_turnover`),
+      paired with period billings vs. cash collections in `billing_and_collections_by_fiscal_period`
+      (`sales_billing_amount_target_currency`, `cash_collection_amount_target_currency`).
+    labels: ["dso", "ar_turnover", "collections", "working_capital"]
+
+goldenQueries:
+  - question: "Show our Year-to-Date P&L statement comparison versus last year by major financial category in {target_currency}, and explain the key drivers for operating expense variances."
+    sql: "golden_queries/ytd_pnl_variance_by_category.sql"
+    parameters:
+      - name: target_currency
+        dataType: STRING
+        description: "Three-letter target reporting currency code (e.g., 'USD', 'EUR')."
+
+  - question: "Which vendor invoices in {target_currency} are due for early payment discount within the next 7 days, and what is the total cash discount amount we will lose if we miss the cutoff?"
+    sql: "golden_queries/ap_early_payment_discount_due_7d.sql"
+    parameters:
+      - name: target_currency
+        dataType: STRING
+        description: "Three-letter target reporting currency code (e.g., 'USD', 'EUR')."
+
+  - question: "What is our current Accounts Receivable aging profile in {target_currency} across 30, 60, and 90+ day buckets, and which top 5 customers represent the largest overdue exposure?"
+    sql: "golden_queries/ar_aging_and_top_overdue_customers.sql"
+    parameters:
+      - name: target_currency
+        dataType: STRING
+        description: "Three-letter target reporting currency code (e.g., 'USD', 'EUR')."
+
+  - question: "Which cost centers have the largest budget overrun YTD in {target_currency}, and what are the primary general ledger expense accounts driving the variance?"
+    sql: "golden_queries/cost_center_budget_overrun_ytd.sql"
+    parameters:
+      - name: target_currency
+        dataType: STRING
+        description: "Three-letter target reporting currency code (e.g., 'USD', 'EUR')."
+
+  - question: "How do our Days Payable Outstanding (DPO) and Days Sales Outstanding (DSO) trend over the past 12 fiscal periods in {target_currency}, and how much working capital is currently tied up in payment-blocked or parked AP invoices?"
+    sql: "golden_queries/dpo_dso_trend_and_blocked_ap.sql"
+    parameters:
+      - name: target_currency
+        dataType: STRING
+        description: "Three-letter target reporting currency code (e.g., 'USD', 'EUR')."
+
+options:
+  enablePythonAnalysis: true
+  maxBilledBytes: 10737418240

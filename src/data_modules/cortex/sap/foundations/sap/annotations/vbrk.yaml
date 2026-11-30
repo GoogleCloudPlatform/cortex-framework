@@ -245,7 +245,7 @@ fields:
 - name: "changed_on"
   description: "Changed on"
 - name: "dataaging"
-  description: "Dataaging"
+  description: "Data Filter Value for Data Aging"
 - name: "buchk"
   description: "Buchk"
 - name: "gbstk"

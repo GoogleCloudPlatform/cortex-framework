@@ -1,13 +1,20 @@
 ---
-name: <skill-name-kebab-case>
-description: <Clear, concise description under 1024 characters explaining what the skill accomplishes and when an agent should invoke it.>
+name: <skill_name_snake_case_matching_directory>
+description: <What the skill accomplishes, under 1024 characters, ending with a 'Use when ...' clause that says when an agent should invoke it.>
 ---
 
 # <Skill Title>
 
+## Overview
 <Brief 1-2 sentence summary of what this skill accomplishes and its role in the overall development workflow.>
 
 **CRITICAL OPERATIONAL RULE:** <State any mandatory constraints, zero-trust boundaries, or mandatory execution requirements.>
+
+---
+
+## Step 0: Check for Custom Organizational Overrides (MANDATORY)
+
+Read every file in `.agents/skills/<skill_name_snake_case_matching_directory>/custom/` except `.keep` and apply it (instruction files are merged into this workflow; custom scripts are used as they specify). **Custom instructions and scripts take precedence** over this skill. If the folder only holds `.keep`, continue with the steps below. See *Skill Customization & Extensibility* in `AGENTS.md`.
 
 ---
 
@@ -33,5 +40,5 @@ description: <Clear, concise description under 1024 characters explaining what t
 
 ## References & Assets
 
-- Refer to [guidelines.md](references/guidelines.md) for conventions, specifications, and rules.
-- Use template [report_template.md](assets/report_template.md) for generating summary reports.
+- Refer to [<guidelines>.md](references/<guidelines>.md) for conventions, specifications, and rules.
+- Use template [<report_template>.md](assets/<report_template>.md) for generating summary reports.

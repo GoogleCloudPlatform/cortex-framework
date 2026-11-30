@@ -19,7 +19,6 @@ description: This data product includes information about SAP sales pricing cond
   S/4HANA. It exposes pricing calculation details, rates, currencies, and condition
   values for sales documents.
 category: source_aligned_product
-type: sales_pricing_conditions
 dependencies:
   sapModule:
     supportedVersions:
@@ -32,3 +31,6 @@ dependencies:
       - prcd_elements
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: sales
+  sap_module: sap_sd

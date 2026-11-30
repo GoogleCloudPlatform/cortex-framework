@@ -19,7 +19,6 @@ description: This data product includes information about SAP materials from the
   weight attributes, and categorization data. It powers demand forecasting, master
   data governance, and inventory optimization analytics.
 category: source_aligned_product
-type: materials
 dependencies:
   sapModule:
     supportedVersions:
@@ -29,8 +28,6 @@ dependencies:
       common:
       - mara
       - marc
-      - mard
-      - t001l
       - t001w
       - makt
       - t134
@@ -40,3 +37,6 @@ dependencies:
       - mast
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: supply_chain
+  sap_module: sap_mm

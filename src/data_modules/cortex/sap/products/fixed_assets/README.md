@@ -18,7 +18,9 @@ This data product exposes the following BigQuery data assets:
 | :--- | :--- | :--- |
 | `fixed_assets_master` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides SAP fixed asset master data from ANLA, ANLH, and ANKT, combining core asset details, main asset numbers, and class descriptions to enable lifecycle and ownership reporting. The data is captured at the granularity of Client (System), Company Code, Asset Number, Asset Subnumber, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `depreciation_terms` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides depreciation parameters and useful life settings from ANLB, T093B, and related SAP tables to model fixed asset valuation trends. The data is captured at the granularity of Client (System), Company Code, Asset Number, Asset Subnumber, Depreciation Area, Valid To, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `time_dependent_asset_allocations` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides cost center, profit center, plant, and other time-varying organizational allocations for fixed assets from SAP ANLZ. The data is captured at the granularity of Client (System), Company Code, Asset Number, Asset Subnumber, and Valid To, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `time_dependent_asset_allocations` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides cost center, profit center, plant, and other time-varying organizational allocations for fixed assets from SAP ANLZ. The data is captured at the granularity of Client (System), Company Code, Asset Number, Asset Subnumber, and Valid To, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
@@ -80,8 +82,8 @@ This section details the critical engineering and design decisions behind the tr
 
 ### B. Joins & Relationship Logic
 
-* **fixed_assets_master:** Joins `anla` with `anlh` (Asset Main Number) and `ankt` (Asset Class Descriptions) to resolve descriptions, and LEFT JOINs `t095t` and `t098t` to bring in account determination and manual valuation texts.
-* **depreciation_terms:** Joins `anlb` (Depreciation Terms) with `t093b` (Real Depreciation Areas) to fetch area attributes, `t093c` to determine the chart of depreciation, `t093t` for depreciation area descriptions, and `t090nat` for depreciation key texts.
+* **fixed_assets_master:** LEFT JOINs `anla` with `anlh` (Asset Main Number) and `ankt` (Asset Class Descriptions; defaulting missing language keys via `COALESCE(ankt.spras, '')`), and LEFT JOINs `t095t` and `t098t` (matching `ankt.spras`) to bring in account determination and manual valuation texts.
+* **depreciation_terms:** LEFT JOINs `anlb` (Depreciation Terms) with `t093b` (Real Depreciation Areas) to fetch area attributes, `t093c` to determine the chart of depreciation, `t093t` for depreciation area descriptions (defaulting missing language keys via `COALESCE(t093t.spras, '')`), and `t090nat` (matching `t093t.spras`) for depreciation key texts.
 * **time_dependent_asset_allocations:** Uses `anlz` directly without extra joins.
 
 ### C. Incremental Load Strategy
@@ -108,3 +110,4 @@ This section details the critical engineering and design decisions behind the tr
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 24.06.2026 | Release | Release candidate validation completed. |
+| 17.11.2026 | Bug Fix | Guarded nullable `LEFT JOIN` unique key `language_key_spras` with `COALESCE(..., '')` and added incremental empty-sentinel cleanup in `fixed_assets_master` and `depreciation_terms`; existing incremental deployments should run a one-time `--full-refresh` to purge legacy NULL-key rows. |

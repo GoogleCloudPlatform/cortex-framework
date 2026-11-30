@@ -1,0 +1,143 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales
+  domain and provides Assets (`Asset`) master data, including customer-owned and installed
+  products, serial numbers and stock keeping units (SKUs), parent and root asset hierarchies,
+  purchase, installation, usage end, and subscription lifecycle dates, asset purchase
+  prices and recurring lifecycle amounts in both transaction and corporate currencies,
+  physical site addresses with geocodes, resolved account, contact, product catalog,
+  and owner details, and audit metadata. The data is captured at the granularity of
+  Asset Identifier (`asset_id`), ensuring a unique audit trail for every record.
+fields:
+  - name: asset_id
+    description: 'Unique 18-Character Salesforce Asset Record Identifier'
+  - name: is_deleted
+    description: 'Indicator: Asset Record Has Been Soft-Deleted'
+  - name: contact_id
+    description: 'Identifier of the Contact Associated with the Asset'
+  - name: contact_name
+    description: 'Full Display Name of the Contact Associated with the Asset'
+  - name: account_id
+    description: 'Identifier of the Account Associated with the Asset'
+  - name: account_name
+    description: 'Name of the Account Associated with the Asset'
+  - name: parent_id
+    description: 'Identifier of the Parent Asset Record in an Asset Hierarchy'
+  - name: root_asset_id
+    description: 'Identifier of the Top-Level Root Asset Record in an Asset Hierarchy'
+  - name: product2_id
+    description: 'Identifier of the Catalog Product Associated with the Asset'
+  - name: product_name
+    description: 'Display Name of the Catalog Product Associated with the Asset'
+  - name: product_family
+    description: 'Product Family Category of the Catalog Product Associated with the Asset'
+  - name: product_code
+    description: 'Internal Product Code or Catalog Number Associated with the Asset'
+  - name: is_competitor_product
+    description: 'Indicator: Asset Was Provided by a Competitor'
+  - name: created_date
+    description: 'Date and Time When the Asset Record Was Created'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Asset Record'
+  - name: last_modified_date
+    description: 'Date and Time When the Asset Record Was Last Modified'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified the Asset Record'
+  - name: currency_iso_code
+    description: 'Three-Letter ISO 4217 Transaction Currency Code of the Asset'
+  - name: corporate_currency_code
+    description: 'Three-Letter ISO 4217 Corporate Currency Code Used for Converted Amounts'
+  - name: name
+    description: 'Display Name of the Installed Customer Asset'
+  - name: serial_number
+    description: 'Manufacturer or License Serial Number of the Asset'
+  - name: install_date
+    description: 'Date When the Asset Was Installed at the Customer Site'
+  - name: purchase_date
+    description: 'Date When the Customer Purchased the Asset'
+  - name: usage_end_date
+    description: 'Date When Usage, Warranty, or Subscription Entitlement of the Asset Ends'
+  - name: lifecycle_start_date
+    description: 'Date and Time When the Asset Subscription Lifecycle Begins'
+  - name: lifecycle_end_date
+    description: 'Date and Time When the Asset Subscription Lifecycle Ends'
+  - name: status
+    description: 'Current Operational Lifecycle Status of the Asset'
+  - name: price
+    description: 'Purchase Price Paid for the Asset in Transaction Currency'
+  - name: price_corporate_currency
+    description: 'Purchase Price Paid for the Asset Converted to Corporate Currency'
+  - name: quantity
+    description: 'Purchased or Installed Unit Quantity of the Asset'
+  - name: description
+    description: 'Detailed Text Description of the Asset Configuration and Provisioning'
+  - name: owner_id
+    description: 'Identifier of the User Assigned as Owner of the Asset'
+  - name: owner_name
+    description: 'Full Display Name of the User Assigned as Owner of the Asset'
+  - name: owner_username
+    description: 'Login Username of the User Assigned as Owner of the Asset'
+  - name: asset_provided_by_id
+    description: 'Identifier of the Account That Provided the Asset'
+  - name: asset_serviced_by_id
+    description: 'Identifier of the Account That Services the Asset'
+  - name: is_internal
+    description: 'Indicator: Asset Is Produced and Used Internally by the Organization'
+  - name: asset_level
+    description: 'Hierarchy Depth Level of the Asset Within Its Root Asset Tree'
+  - name: stock_keeping_unit
+    description: 'Stock Keeping Unit (SKU) Identifier of the Asset'
+  - name: has_lifecycle_management
+    description: 'Indicator: Asset Is Tracked Under Subscription Lifecycle Management'
+  - name: current_mrr
+    description: 'Current Monthly Recurring Revenue Amount of the Asset in Transaction Currency'
+  - name: current_mrr_corporate_currency
+    description: 'Current Monthly Recurring Revenue Amount of the Asset Converted to Corporate Currency'
+  - name: current_lifecycle_end_date
+    description: 'Date and Time When the Current Active Lifecycle Period of the Asset Ends'
+  - name: current_quantity
+    description: 'Active Unit Quantity of the Asset as of the Current Lifecycle Period'
+  - name: current_amount
+    description: 'Active Billing Amount of the Asset for the Current Lifecycle Period in Transaction Currency'
+  - name: current_amount_corporate_currency
+    description: 'Active Billing Amount of the Asset for the Current Lifecycle Period Converted to Corporate Currency'
+  - name: total_lifecycle_amount
+    description: 'Cumulative Billing Amount Across the Lifecycle of the Asset in Transaction Currency'
+  - name: total_lifecycle_amount_corporate_currency
+    description: 'Cumulative Billing Amount Across the Lifecycle of the Asset Converted to Corporate Currency'
+  - name: street
+    description: 'Physical Location Street Address of the Asset'
+  - name: city
+    description: 'Physical Location City of the Asset'
+  - name: state
+    description: 'Physical Location State or Province of the Asset'
+  - name: postal_code
+    description: 'Physical Location Postal or Zip Code of the Asset'
+  - name: country
+    description: 'Physical Location Country of the Asset'
+  - name: latitude
+    description: 'Physical Location Geographic Latitude Coordinate of the Asset'
+  - name: longitude
+    description: 'Physical Location Geographic Longitude Coordinate of the Asset'
+  - name: geocode_accuracy
+    description: 'Geocode Accuracy Level for the Physical Location Address of the Asset'
+  - name: last_viewed_date
+    description: 'Date and Time When the Asset Record Was Last Viewed by the Current User'
+  - name: last_referenced_date
+    description: 'Date and Time When the Asset Record Was Last Referenced by the Current User'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

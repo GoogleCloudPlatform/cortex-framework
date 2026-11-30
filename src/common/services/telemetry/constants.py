@@ -12,9 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""Global constants for the telemetry user agent."""
+
 from enum import StrEnum
 
-"""Global constants for the telemetry user agent"""
+from common.utils.version import CORTEX_VERSION
 
 projects_exclusions_list: list[str] = ["961357902656"]
 
@@ -29,14 +31,15 @@ telemetry_consent_property_name: str = "enable_telemetry"
 user_agent_prefix: str = "gcp-cortex-eng"
 solution_name: str = "framework"
 
-# TODO: externalize in version.yaml
-solution_version: str = "7.0.0"
+solution_version: str = CORTEX_VERSION
 
-# Tuned to balance between parallism and avoiding API rate limits
+# Tuned to balance between parallelism and avoiding API rate limits
 max_thread_pool_workers: int = 20
 
 
 class TelemetryStatus(StrEnum):
+    """Lifecycle status values emitted in telemetry user-agent strings."""
+
     BUILT = "built"
     ERROR = "error"
     SUCCESS = "success"
@@ -49,12 +52,18 @@ class TelemetryStatus(StrEnum):
 
 
 class TelemetryComponent(StrEnum):
+    """Top-level Cortex Framework component categories for telemetry."""
+
     PLATFORM = "platform"
     DATA_PRODUCT = "data-product"
     FOUNDATION = "foundation"
 
 
 class TelemetryPlatformTool(StrEnum):
+    """Platform tool identifiers for telemetry reporting."""
+
     BUILDER = "builder"
     DEPLOYER = "deployer"
     KNOWLEDGE_CATALOG = "knowledge-catalog"
+    CONVERSATIONAL_AGENT = "conversational-agent"
+    GEMINI = "gemini"

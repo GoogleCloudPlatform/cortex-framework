@@ -15,23 +15,23 @@
 description: 'Controlling Object: Line Items (By Period)'
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: controlling_area_kokrs
-    description: Controlling Area, PK
+    description: Controlling Area
   - name: document_number_belnr
-    description: Document Number, PK
+    description: Document Number
   - name: posting_row_buzei
-    description: Posting Row, PK
+    description: Posting Row
   - name: period_perio
-    description: Period, PK
+    description: Period
   - name: ledger_lednr
-    description: Ledger, PK
+    description: Ledger
   - name: object_number_objnr
-    description: Object Number, PK
+    description: Object Number
   - name: fiscal_year_gjahr
-    description: Fiscal Year, PK
+    description: Fiscal Year
   - name: version_versn
-    description: Version, PK
+    description: Version
   - name: value_transaction_currency_wtgbtr
     description: Value in Transaction Currency
   - name: value_in_object_currency_wogbtr

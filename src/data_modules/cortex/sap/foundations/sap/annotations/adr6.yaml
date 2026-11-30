@@ -47,7 +47,7 @@ fields:
 - name: "valid_to"
   description: "Valid to"
 - name: "dataaging"
-  description: "Dataaging"
+  description: "Data Filter Value for Data Aging"
 - name: "operation_flag"
   description: "Operation Flag"
 - name: "is_deleted"

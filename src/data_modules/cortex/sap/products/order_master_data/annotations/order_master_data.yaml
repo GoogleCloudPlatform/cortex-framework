@@ -18,9 +18,9 @@ description: This view is based on SAP S/4HANA or SAP ECC Production Planning (P
   trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: order_number_aufnr
-    description: Order Number, PK
+    description: Order Number
   - name: order_type_auart
     description: Order Type
   - name: order_category_autyp

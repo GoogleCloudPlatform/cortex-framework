@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -38,7 +39,7 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 SELECT
   mkol.mandt AS client_mandt,
@@ -78,11 +79,6 @@ SELECT
   mkol.kojin AS fiscal_year_current_physical_inventory_indicator_kojin,
   mkol.korue AS mkol_korue,
   mkol.sgt_scat AS stock_segment_sgt_scat,
-  mkol.fsh_salloc_qty AS allocated_stock_quantity_fsh_salloc_qty,
-  mkol.fsh_collection AS collection_fsh_collection,
-  mkol.fsh_season AS season_fsh_season,
-  mkol.fsh_season_year AS season_year_fsh_season_year,
-  mkol.fsh_theme AS theme_fsh_theme,
   IFNULL(mkol.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')) AS source_last_updated_at,
   CURRENT_TIMESTAMP() AS bq_loaded_at
 FROM

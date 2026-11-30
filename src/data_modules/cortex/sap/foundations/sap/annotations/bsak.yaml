@@ -430,6 +430,10 @@ fields:
   description: Fiscal Year in Sender System
 - name: buzei_sender
   description: Item in Sender System
+- name: inwardno_hd
+  description: Incoming Document Nmbr
+- name: inwarddt_hd
+  description: Incoming Document Date
 - name: operation_flag
   description: Operation Flag
 - name: is_deleted

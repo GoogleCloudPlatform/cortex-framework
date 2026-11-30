@@ -13,22 +13,35 @@
 # limitations under the License.
 
 ecc:
-  AccountsPayable:
+  accounts_payable:
+    tableName: AccountsPayable
     materializationType: table
-  DaysPayableOutstanding:
+  days_payable_outstanding:
+    tableName: DaysPayableOutstanding
     materializationType: table
-  AccountsPayableTurnover:
+  accounts_payable_turnover:
+    tableName: AccountsPayableTurnover
     materializationType: table
-  CashDiscountUtilization:
+  cash_discount_utilization:
+    tableName: CashDiscountUtilization
+    materializationType: table
+  invoice_documents_flow:
+    tableName: InvoiceDocuments_Flow
     materializationType: table
 
 s4:
-  AccountsPayable:
+  accounts_payable:
+    tableName: AccountsPayable
     materializationType: table
-  DaysPayableOutstanding:
+  days_payable_outstanding:
+    tableName: DaysPayableOutstanding
     materializationType: table
-  AccountsPayableTurnover:
+  accounts_payable_turnover:
+    tableName: AccountsPayableTurnover
     materializationType: table
-  CashDiscountUtilization:
+  cash_discount_utilization:
+    tableName: CashDiscountUtilization
     materializationType: table
-
+  invoice_documents_flow:
+    tableName: InvoiceDocuments_Flow
+    materializationType: table

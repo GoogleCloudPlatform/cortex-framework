@@ -35,6 +35,14 @@ ecc:
     dataformTags: [sap, cross_domain, sap_fi, sap_sd, sap_mm, 
         source_aligned_product, masterdata, daily]
     materializationType: incremental
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+          blocking: false
+        - ruleType: non_null
+          columns: [client_client, business_partner_partner, address_number_addrnumber, valid_from]
+          blocking: false
   business_partner_bank_details:
     bigQueryLabels:
     - key: line_of_business
@@ -46,6 +54,14 @@ ecc:
     dataformTags: [sap, cross_domain, sap_fi, sap_sd, sap_mm, 
         source_aligned_product, masterdata, daily]
     materializationType: incremental
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+          blocking: false
+        - ruleType: non_null
+          columns: [client_client, business_partner_partner, bank_details_id_bkvid, valid_from]
+          blocking: false
 s4:
   business_partners:
     bigQueryLabels:
@@ -69,6 +85,14 @@ s4:
     dataformTags: [sap, cross_domain, sap_fi, sap_sd, sap_mm, 
         source_aligned_product, masterdata, daily]
     materializationType: incremental
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+          blocking: false
+        - ruleType: non_null
+          columns: [client_client, business_partner_partner, address_number_addrnumber, valid_from]
+          blocking: false
   business_partner_bank_details:
     bigQueryLabels:
     - key: line_of_business
@@ -80,3 +104,11 @@ s4:
     dataformTags: [sap, cross_domain, sap_fi, sap_sd, sap_mm, 
         source_aligned_product, masterdata, daily]
     materializationType: incremental
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+          blocking: false
+        - ruleType: non_null
+          columns: [client_client, business_partner_partner, bank_details_id_bkvid, valid_from]
+          blocking: false

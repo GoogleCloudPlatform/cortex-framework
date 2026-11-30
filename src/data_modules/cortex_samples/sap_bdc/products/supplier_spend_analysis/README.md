@@ -18,21 +18,7 @@ This data product exposes the following BigQuery data assets:
 | :--- | :--- | :--- |
 | `supplier_spend_analysis` | Supplier spend analysis reporting view integrating purchase order headers, order items, supplier details, purchasing organizations, and purchasing groups with date dimensions and overdue indicators. | `SAP BDC` (`SAP S/4HANA`) |
 
-
-## 3. Data Foundation & Source Tables
-
-To build these assets, the following source tables must be available in the data foundation layer:
-
-| Source Table | Name / Description | System Source | Used by Asset(s) |
-| :--- | :--- | :--- | :--- |
-| `purchaseorderitem` | Purchase Order Item Data | `SAP BDC` | `supplier_spend_analysis` |
-| `purchaseorder` | Purchase Order Header Data | `SAP BDC` | `supplier_spend_analysis` |
-| `supplier` | Supplier Master Data | `SAP BDC` | `supplier_spend_analysis` |
-| `purchasingorganization` | Purchasing Organization Data | `SAP BDC` | `supplier_spend_analysis` |
-| `purchasinggroup` | Purchasing Group Data | `SAP BDC` | `supplier_spend_analysis` |
-| `purchaseorderscheduleline` | Purchase Order Schedule Line Data | `SAP BDC` | `supplier_spend_analysis` |
-
-### Entity-Relationship (ER) Diagram
+### Entity Relationship Diagram (ERD)
 
 <!-- ERD_START -->
 ```mermaid
@@ -61,7 +47,7 @@ erDiagram
     "supplier_spend_analysis [Data Product]" {
         STRING purchase_order PK
         STRING purchase_order_item PK
-        STRING language PK
+        STRING language
     }
 
     "purchaseorderitem [Foundation]" ||--|| "supplier_spend_analysis [Data Product]" : "projects and transforms"
@@ -73,6 +59,18 @@ erDiagram
 ```
 <!-- ERD_END -->
 
+## 3. Data Foundation & Source Tables
+
+To build these assets, the following source tables must be available in the data foundation layer:
+
+| Source Table | Name / Description | System Source | Used by Asset(s) |
+| :--- | :--- | :--- | :--- |
+| `purchaseorderitem` | Purchase Order Item Data | `SAP BDC` | `supplier_spend_analysis` |
+| `purchaseorder` | Purchase Order Header Data | `SAP BDC` | `supplier_spend_analysis` |
+| `supplier` | Supplier Master Data | `SAP BDC` | `supplier_spend_analysis` |
+| `purchasingorganization` | Purchasing Organization Data | `SAP BDC` | `supplier_spend_analysis` |
+| `purchasinggroup` | Purchasing Group Data | `SAP BDC` | `supplier_spend_analysis` |
+| `purchaseorderscheduleline` | Purchase Order Schedule Line Data | `SAP BDC` | `supplier_spend_analysis` |
 
 ## 4. Transformations & Design Decisions
 
@@ -80,7 +78,7 @@ This section details the critical engineering and design decisions behind the tr
 
 ### A. Granularity & Primary Keys
 
-*   **`supplier_spend_analysis`**: The grain of this asset is one row per purchase order item (`purchase_order` + `purchase_order_item` + `language`). Row uniqueness is strictly enforced on `purchase_order`, `purchase_order_item`, and `language`.
+*   **`supplier_spend_analysis`**: The grain of this asset is one row per purchase order item (`purchase_order` + `purchase_order_item`). Row uniqueness is strictly enforced on `purchase_order` and `purchase_order_item`.
 
 ### B. Joins & Relationship Logic
 
@@ -91,7 +89,7 @@ This section details the critical engineering and design decisions behind the tr
     *   Left joined `purchasinggroup` (`pg`) on `i.PurchasingGroup = pg.PurchasingGroup`.
     *   Left joined `open_quantities` CTE (aggregated from `purchaseorderscheduleline`) on `i.PurchaseOrder = oq.PurchaseOrder AND i.PurchaseOrderItem = oq.PurchaseOrderItem` to get `open_po_net_amount`.
     *   Left joined `date_dimension` on `h.PurchaseOrderDate = dimensional_purchase_order_date.date`.
-    *   *Rationale:* INNER JOIN between header and item ensures only valid line items are projected. LEFT JOIN to master/config tables (supplier, org, group, date) ensures purchase order data is preserved even if master data details are missing.
+    *   *Rationale:* LEFT JOIN between purchase order items and headers preserves item records even if header rows are missing, while LEFT JOIN to master/config tables (supplier, org, group, date) ensures purchase order data is preserved even if master data details are missing.
     *   *Gotchas & Filters:* Overdue flag (`is_overdue`) evaluates whether `COALESCE(i.IsCompletelyDelivered, false) = false` and `h.PurchaseOrderDate` is more than 30 days in the past.
 
 ### C. Incremental Load Strategy
@@ -119,3 +117,4 @@ This section details the critical engineering and design decisions behind the tr
 | Version | Type of change | Change details |
 | :--- | :--- | :--- |
 | 7.0.0 | Feature | Initial release of the SAP BDC Supplier Spend Analysis Data Product view. |
+| 7.0.1 | Bug Fix | Updated `uniqueKeys` to `purchase_order` and `purchase_order_item` (removing nullable header `language`) and added missing `includes/date.js` import. |

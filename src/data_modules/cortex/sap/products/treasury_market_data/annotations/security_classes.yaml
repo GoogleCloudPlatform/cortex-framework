@@ -12,17 +12,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-schema: cortex
-name: security_classes
 description: This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Management (TRM) module in
   the Treasury domain and provides Represents security master data, including names, product types, issuers,
   and classification details. The data is captured at the granularity of Client (System) and Security
   Class Id Number, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: security_class_id_number_ranl
-    description: Security Class Id Number, PK
+    description: Security Class ID Number
   - name: product_category_sanlf
     description: Product Category
   - name: status_sstati
@@ -40,7 +38,7 @@ fields:
   - name: listed_sboernot
     description: Listed
   - name: eligible_as_collat_wlomb
-    description: Eligible As Collateral
+    description: Eligible as Collateral
   - name: hedge_fund_jdeck
     description: Hedge Fund
   - name: pledgeable_wpfan
@@ -76,17 +74,17 @@ fields:
   - name: object_key_sobjekt
     description: Object Key
   - name: entered_by_rerf
-    description: Entered by
+    description: Entered By
   - name: first_entered_on_derf
-    description: First Entered on
+    description: First Entered On
   - name: time_of_creation_terf
     description: Time of Creation
   - name: initial_entry_source_reher
     description: Initial Entry Source
   - name: last_changed_by_rbear
-    description: Last Changed by
+    description: Last Changed By
   - name: last_edited_on_dbear
-    description: Last Edited on
+    description: Last Edited On
   - name: last_edited_at_tbear
     description: Last Edited At
   - name: editing_source_rbher
@@ -110,7 +108,7 @@ fields:
   - name: reporting_oblig_stl_swphgmpf
     description: Reporting Obligation Stl
   - name: internat_id_no_risin
-    description: International Id Number
+    description: International ID Number
   - name: credit_standing_institute_institute
     description: Credit Standing Institute
   - name: rating_rating

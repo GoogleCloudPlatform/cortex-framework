@@ -19,15 +19,18 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
+
+const materializationType = tableConfig.materializationType || "view";
 
 const publishConfig = publish_config.getPublishConfig(
-  "view",
+  materializationType,
   tableConfig,
   moduleConfig,
   []
 );
 
-publish("countries_md", { ...publishConfig, name: "CountriesMD" }).query(
+publisher.publish("countries_md", publishConfig).query(
   (ctx) => `
 SELECT
   T005.MANDT AS Client_MANDT,

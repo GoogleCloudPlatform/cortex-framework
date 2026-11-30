@@ -22,7 +22,6 @@ description: This data product includes information about SAP project structure 
   values. This foundation supports long-term project planning, controlling, budget
   management, and operational milestone analytics.
 category: source_aligned_product
-type: project_structure
 dependencies:
   sapModule:
     supportedVersions:
@@ -37,3 +36,10 @@ dependencies:
       - rpsco
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business:
+  - finance
+  - supply_chain
+  sap_module:
+  - sap_co
+  - sap_ps

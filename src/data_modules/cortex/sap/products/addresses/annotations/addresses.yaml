@@ -15,19 +15,19 @@
 description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI), Sales and Distribution
   (SD), Materials Management (MM) module in the Cross-Functional domain and provides a centralized, globally
   consistent master data view of geographical and communication addresses for business partners, customers,
-  vendors, and organizational units (from ADRC, ADR6, and ADRCT) to support geospatial analytics and supply-chain
-  routing. The data is captured at the granularity of Client (System), Address Number Addrnumber, Language
-  Key, Person Number Persnumber, and Sequence Number Consnumber, ensuring a unique audit trail for every
-  record.
+  vendors, and organizational units (from ADRC, default organization-level ADR6, and ADRCT; excluding
+  contact-person workplace emails) to support geospatial analytics and supply-chain routing. The data is
+  captured at the granularity of Client, Address Number, Valid From Date, and Version Id for International
+  Addresses, ensuring a unique master data record for every address version.
 fields:
   - name: client_client
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: address_number_addrnumber
-    description: Address Number, PK
+    description: Address Number
   - name: valid_from_date_date_from
-    description: Valid From Date, PK
+    description: Valid From Date
   - name: version_id_for_international_addresses_nation
-    description: Version Id for International Addresses, PK
+    description: Version Id for International Addresses
   - name: valid_to_date_date_to
     description: Valid to Date
   - name: form_of_address_key_title
@@ -158,7 +158,7 @@ fields:
     description: 'Flag: E-Mail Address Defined'
   - name: flag_rml_remote_mail_addresse_s_defined_flagcomm7
     description: 'Flag: Remote Mail Address Defined'
-  - name: flag_x400flagcomm8
+  - name: flag_x400_flagcomm8
     description: 'Flag: X.400 Address Defined'
   - name: flag_rfc_destination_s_defined_flagcomm9
     description: 'Flag: Rfc Destination Defined'
@@ -221,9 +221,9 @@ fields:
   - name: address_notes_remark
     description: Address Notes / Remarks
   - name: person_number_persnumber
-    description: Person Number, PK
+    description: Person Number (blank for organization-level default address emails; contact-person emails are excluded)
   - name: sequence_number_consnumber
-    description: Sequence Number, PK
+    description: Sequence Number of Selected Organization Email Address
   - name: default_address_flgdefault
     description: 'Flag: Default Address'
   - name: do_not_use_communication_number_flg_nouse

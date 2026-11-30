@@ -1,0 +1,294 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: Advanced geospatial route evaluation data asset building on inbound_delivery_insights at 1:1 grain, overlaying global UN/LOCODE port and industrial hub geocoordinates (world_port_index_directory), node-specific Google WeatherNext 3 high-resolution hourly 3-day ensemble spatial meteorological forecasts (mean, percentiles, and uncertainty spreads via ST_DWITHIN), and standard port and plant physical weather risk thresholds.
+fields:
+  - name: delivery_document
+    description: SAP Delivery Document number (VBELN).
+  - name: delivery_document_item
+    description: Line item number within the delivery document (POSNR).
+  - name: bill_of_lading_bolnr
+    description: Bill of Lading Number (BOLNR) linking the SAP delivery to carrier tracking.
+  - name: purchase_order
+    description: Originating SAP Purchase Order document number (VGBEL).
+  - name: purchase_order_item
+    description: Normalized originating line item number within the purchase order (PurchaseOrderItem / VGPOS).
+  - name: purchase_order_date
+    description: Date the purchase order was issued.
+  - name: material
+    description: Material / Product number associated with the delivery.
+  - name: material_description
+    description: Description of the material / purchased item from the PO line item.
+  - name: material_group
+    description: Material group category code.
+  - name: material_type
+    description: SAP material classification (e.g. ROH for raw materials, HALB for semi-finished).
+  - name: product_group
+    description: Product group from product master data.
+  - name: base_unit
+    description: Base unit of measure.
+  - name: purchasing_organization
+    description: SAP purchasing organization responsible for procurement.
+  - name: company_code
+    description: SAP company code.
+  - name: company_code_name
+    description: Commercial entity name of the company code.
+  - name: company_currency
+    description: Local reporting currency of the company code.
+  - name: document_currency
+    description: Currency of the purchasing document.
+  - name: delivery_quantity
+    description: Quantity shipped / delivered specifically on this delivery line item.
+  - name: delivery_base_unit
+    description: Unit of measurement for the delivery quantity.
+  - name: po_total_ordered_quantity
+    description: Total lifetime ordered quantity on the originating purchase order line item.
+  - name: po_cumulative_delivered_quantity
+    description: Cumulative delivered quantity aggregated across all shipments fulfilling this PO line item.
+  - name: po_open_quantity
+    description: Remaining outstanding open quantity on the PO line item.
+  - name: is_po_completely_delivered
+    description: Boolean flag indicating if the purchase order item is completely fulfilled (IsCompleted / ELIKZ = 'X', aligned with Cortex SAP VendorPerformance IsDelivered).
+  - name: quantity_fill_rate_pct
+    description: Percentage of the purchase order item quantity fulfilled by cumulative goods receipt / delivery quantities.
+  - name: total_po_item_net_amount
+    description: Total monetary order value of the PO line item in document currency.
+  - name: delivery_proportional_net_amount
+    description: Monetary value represented specifically by this delivery line item in document currency.
+  - name: open_po_net_amount
+    description: Open undelivered monetary backlog across the PO schedule lines in document currency.
+  - name: delivery_status
+    description: Operational status of the delivery shipment (DELIVERED, IN_TRANSIT, DELAYED).
+  - name: sap_execution_milestone_status
+    description: "SAP-native execution stage: GOODS_RECEIPT_POSTED, DISPATCHED_IN_TRANSIT, or SCHEDULED_PRE_DISPATCH."
+  - name: planned_delivery_date
+    description: Contractual scheduled delivery date from SAP delivery document.
+  - name: committed_schedule_line_date
+    description: Latest committed delivery date across PO schedule lines (MAX(ItemDeliveryDate_EINDT), with planned delivery date fallback).
+  - name: actual_delivery_date
+    description: Actual goods movement date or delivery date.
+  - name: shipment_dispatch_base_date
+    description: Starting anchor date for transit projections resolved from vessel departure, actual goods movement, loading date, or planned goods movement.
+  - name: delivery_schedule_variance_days
+    description: Variance in days between actual delivery date and planned delivery date.
+  - name: planned_lead_time_days
+    description: Planned procurement lead time in days from purchase order date to committed schedule line delivery date.
+  - name: actual_lead_time_days
+    description: Vendor cycle time in days for completed purchase order items (DATE_DIFF(MAX(actual_delivery_date), purchase_order_date, DAY) when ELIKZ = 'X', else NULL, aligned with Cortex SAP VendorPerformance VendorCycleTimeInDays).
+  - name: lead_time_variance_days
+    description: Variance in days between actual lead time and planned lead time (positive values indicate delay).
+  - name: vendor_average_lead_time_days
+    description: Average vendor cycle time in days across completed purchase order items per supplier (ROUND(AVG(actual_lead_time_days) OVER (PARTITION BY supplier), 1), aligned with Cortex SAP VendorLeadTimeOverview AverageLeadTimeInDays).
+  - name: is_on_time_delivery
+    description: Boolean flag for completed PO items indicating whether the final delivery arrived on or before the committed schedule line delivery date (NULL when open, aligned with Cortex SAP VendorPerformance IsDeliveredOnTime).
+  - name: is_in_full_delivery
+    description: Boolean flag for completed PO items indicating whether cumulative delivered quantity met the ordered quantity or fell within contractual underdelivery and overdelivery tolerance limits (NULL when open, aligned with Cortex SAP VendorPerformance IsDeliveredInFull).
+  - name: is_otif_delivery
+    description: Boolean flag for completed PO items indicating whether the delivery achieved both On-Time and In-Full (OTIF) fulfillment (NULL when open, aligned with Cortex SAP VendorPerformance IsDeliveredOnTimeInFull).
+  - name: vendor_on_time_delivery
+    description: Categorical On-Time delivery classification ('NotDelayed', 'Delayed', or 'NotApplicable' when open, aligned with Cortex SAP VendorPerformance VendorOnTimeDelivery).
+  - name: vendor_in_full_delivery
+    description: Categorical In-Full delivery classification ('DeliveredInFull', 'NotDeliveredInFull', or 'NotApplicable' when open, aligned with Cortex SAP VendorPerformance VendorInFullDelivery).
+  - name: vendor_on_time_in_full_delivery
+    description: Categorical On-Time In-Full classification ('OTIF', 'NotOTIF', or 'NotApplicable' when open, aligned with Cortex SAP VendorPerformance VendorOnTimeInFullDelivery).
+  - name: past_due_or_open_items
+    description: Backlog status for open PO items ('PastDue' if CURRENT_DATE() > committed_schedule_line_date, 'Open' if not yet due, or 'NotApplicable' if completely delivered, aligned with Cortex SAP VendorPerformance PastDueOrOpenItems).
+  - name: shipping_point
+    description: Shipping point / receiving point ID (VSTEL).
+  - name: route_id
+    description: SAP route identifier (ROUTE).
+  - name: logistics_carrier_name
+    description: Freight carrier name identified via D&B Shipping Insights.
+  - name: move_type
+    description: Movement contract service type from D&B Shipping Insights (e.g. CY/CY, SD/SD).
+  - name: mode_of_transport
+    description: Derived multimodal transportation mode (Ocean, Air, Road, Rail, or Ocean/Intermodal).
+  - name: dnb_historical_transit_days
+    description: Empirical port-to-port transit duration in days calculated from D&B Shipping Insights timestamps.
+  - name: dnb_port_dwell_time_days
+    description: Empirical port dwell and customs clearance duration in days calculated from D&B timestamps.
+  - name: carrier_reliability_score
+    description: Empirical carrier on-time arrival performance rating from D&B (0-100).
+  - name: trade_lane_risk_index
+    description: Trade corridor risk index computed from transit volatility, port dwell time, and transshipments (0-100).
+  - name: vessel_departure_time
+    description: Actual maritime vessel departure timestamp recorded by D&B Shipping Insights.
+  - name: vessel_arrival_time
+    description: Actual maritime vessel arrival timestamp recorded by D&B Shipping Insights.
+  - name: vessel_unload_time
+    description: Actual container discharge timestamp from vessel to quayside recorded by D&B Shipping Insights.
+  - name: container_gated_out_time
+    description: Actual container terminal gate-out timestamp for final-mile drayage recorded by D&B Shipping Insights.
+  - name: dnb_observed_milestone_status
+    description: Observed or SAP-derived shipment milestone state (BOOKED_PRE_DEPARTURE, IN_TRANSIT_AT_SEA, VESSEL_ARRIVED, DISCHARGED_AT_PORT, CONTAINER_GATED_OUT); reflects D&B vessel telemetry on BOL_DIRECT_MATCH rows and falls back to IN_TRANSIT_AT_SEA when sap_execution_milestone_status is DISPATCHED_IN_TRANSIT without a direct BOL.
+  - name: dnb_join_method
+    description: Match method used to associate D&B Shipping Insights at 1:1 grain (BOL_DIRECT_MATCH, SUPPLIER_HISTORICAL_FALLBACK, TRADE_LANE_CORRIDOR_BENCHMARK, or SAP_HISTORICAL_FALLBACK).
+
+  # Point 1: Supplier Facility (Origin)
+  - name: supplier
+    description: SAP Supplier / Vendor account number.
+  - name: supplier_location_name
+    description: Name of the originating supplier manufacturing facility.
+  - name: supplier_country
+    description: ISO country code of the supplier facility from SAP Supplier/PO master (with D&B shipper country fallback).
+  - name: supplier_city
+    description: City of the supplier facility from SAP Supplier master (with D&B shipper city fallback).
+  - name: supplier_postal_code
+    description: Postal code of the supplier facility from SAP Supplier master.
+
+  # Point 2: Departure Seaport (Origin Port) & NGA World Port Index Metadata
+  - name: departure_port_unlocode
+    description: UN/LOCODE of the maritime departure port of lading from D&B Shipping Insights (e.g. DEHAM, CNSHA).
+  - name: departure_port_city_name
+    description: City name of the departure port from D&B Shipping Insights or NGA World Port Index.
+  - name: departure_port_latitude
+    description: WGS84 latitude coordinate of the departure seaport resolved via NGA World Port Index (Pub 150).
+  - name: departure_port_longitude
+    description: WGS84 longitude coordinate of the departure seaport resolved via NGA World Port Index (Pub 150).
+  - name: departure_port_harbor_size
+    description: NGA World Port Index harbor size classification of the departure seaport (Large, Medium, Small, Very Small).
+  - name: departure_port_shelter_afforded
+    description: NGA World Port Index natural and breakwater meteorological shelter rating of the departure harbor (Excellent, Good, Fair, Poor, None).
+  - name: departure_port_swell_restriction
+    description: NGA World Port Index indicator of whether ocean swell restricts vessel entry at the departure harbor.
+  - name: departure_port_ice_restriction
+    description: NGA World Port Index indicator of whether sea or river ice restricts navigation at the departure harbor.
+  - name: departure_port_tide_restriction
+    description: NGA World Port Index indicator of whether vessel entry at the departure harbor is restricted to specific tidal windows.
+  - name: departure_port_channel_depth_m
+    description: Controlling approach channel depth in meters at the departure seaport from NGA World Port Index.
+  - name: departure_port_cargo_pier_depth_m
+    description: Maximum cargo pier/wharf depth alongside in meters at the departure seaport from NGA World Port Index.
+
+  # Point 3: Destination Seaport (Arrival Port) & NGA World Port Index Metadata
+  - name: destination_port_unlocode
+    description: UN/LOCODE of the maritime destination port of unlading from D&B Shipping Insights (e.g. USSAV, USLAX, ITGOA, BRSSZ, JPTYO, SGSIN).
+  - name: destination_port_city_name
+    description: City name of the destination port from D&B Shipping Insights or NGA World Port Index.
+  - name: destination_port_latitude
+    description: WGS84 latitude coordinate of the destination seaport resolved via NGA World Port Index (Pub 150).
+  - name: destination_port_longitude
+    description: WGS84 longitude coordinate of the destination seaport resolved via NGA World Port Index (Pub 150).
+  - name: destination_port_harbor_size
+    description: NGA World Port Index harbor size classification of the destination seaport (Large, Medium, Small, Very Small).
+  - name: destination_port_shelter_afforded
+    description: NGA World Port Index natural and breakwater meteorological shelter rating of the destination harbor (Excellent, Good, Fair, Poor, None).
+  - name: destination_port_swell_restriction
+    description: NGA World Port Index indicator of whether ocean swell restricts vessel entry at the destination harbor.
+  - name: destination_port_ice_restriction
+    description: NGA World Port Index indicator of whether sea or river ice restricts navigation at the destination harbor.
+  - name: destination_port_tide_restriction
+    description: NGA World Port Index indicator of whether vessel entry at the destination harbor is restricted to specific tidal windows.
+  - name: destination_port_channel_depth_m
+    description: Controlling approach channel depth in meters at the destination seaport from NGA World Port Index.
+  - name: destination_port_cargo_pier_depth_m
+    description: Maximum cargo pier/wharf depth alongside in meters at the destination seaport from NGA World Port Index.
+
+  # Point 4: Destination Facility (Own Receiving Plant)
+  - name: target_location
+    description: Receiving SAP Plant ID (WERKS).
+  - name: plant_location_name
+    description: Commercial facility name of the receiving manufacturing plant from SAP Plant master.
+  - name: plant_country
+    description: ISO country code of the receiving plant.
+  - name: plant_city
+    description: Physical city name of the receiving SAP plant resolved via SAP BDC Plant AddressID and OrganizationAddress (with D&B consignee or industrial hub fallback).
+  - name: plant_postal_code
+    description: Postal code of the receiving SAP plant resolved via SAP BDC Plant AddressID and OrganizationAddress.
+  - name: plant_region
+    description: State, province, or region code of the receiving SAP plant resolved via SAP BDC Plant AddressID and OrganizationAddress.
+  - name: destination_consignee_city
+    description: Destination consignee city from D&B Shipping Insights or receiving SAP plant city.
+  - name: plant_latitude
+    description: WGS84 latitude coordinate of the receiving SAP plant resolved from world_city_directory (with NGA World Port Index city and country industrial hub fallback).
+  - name: plant_longitude
+    description: WGS84 longitude coordinate of the receiving SAP plant resolved from world_city_directory (with NGA World Port Index city and country industrial hub fallback).
+
+  # Weather Forecast Fields (Google WeatherNext 3 Ensemble Spatially Joined via ST_DWITHIN)
+  - name: forecast_latitude
+    description: Spatial latitude coordinate of the nearest Google WeatherNext 3 (0.1 degree) grid point matched via ST_DWITHIN for the first available route node (destination port, then receiving plant, then departure port or terrestrial supplier origin fallback when no departure port resolves; worst-case weather metrics may come from a different active route node).
+  - name: forecast_longitude
+    description: Spatial longitude coordinate of the nearest Google WeatherNext 3 (0.1 degree) grid point matched via ST_DWITHIN for the first available route node (destination port, then receiving plant, then departure port or terrestrial supplier origin fallback when no departure port resolves; worst-case weather metrics may come from a different active route node).
+  - name: avg_forecast_wind_speed_mps
+    description: Highest 3-day ensemble mean 1-hour average sustained 10m surface wind speed in meters per second across active route nodes (sustained hourly wind speed, not instantaneous gust).
+  - name: max_forecast_wind_speed_mps
+    description: Peak ensemble mean 1-hour average sustained 10m surface wind speed in meters per second across active route nodes (sustained hourly wind speed, not instantaneous gust).
+  - name: p50_forecast_wind_speed_mps
+    description: 50th percentile (ensemble median wind_speed_10m_p50) peak 1-hour sustained 10m surface wind speed in meters per second across active route nodes.
+  - name: p90_forecast_wind_speed_mps
+    description: 90th percentile (ensemble conservative upper bound wind_speed_10m_p90) peak 1-hour sustained 10m surface wind speed in meters per second across active route nodes.
+  - name: avg_forecast_temperature_celsius
+    description: Ensemble mean 2m surface temperature in degrees Celsius over the 3-day hourly forecast horizon at the first available route node (destination port, then receiving plant, then departure port or terrestrial supplier origin fallback when no departure port resolves).
+  - name: min_forecast_temperature_celsius
+    description: Minimum ensemble mean 2m surface temperature in degrees Celsius across active route nodes.
+  - name: max_forecast_temperature_celsius
+    description: Maximum ensemble mean 2m surface temperature in degrees Celsius across active route nodes.
+  - name: p10_forecast_temperature_celsius
+    description: 10th percentile ensemble cold temperature lower bound (temperature_2m_p10) in degrees Celsius across active route nodes.
+  - name: p90_forecast_temperature_celsius
+    description: 90th percentile ensemble heat upper bound (temperature_2m_p90) in degrees Celsius across active route nodes.
+  - name: total_forecast_precipitation_mm
+    description: Highest cumulative ensemble mean 3-day hourly precipitation accumulation (SUM of total_precipitation_1hr_mean) in millimeters across active route nodes.
+  - name: p90_forecast_precipitation_mm
+    description: Peak 1-hour 90th-percentile (P90) upper-tail precipitation rate (MAX of total_precipitation_1hr_p90) in millimeters over the 3-day hourly forecast horizon across active route nodes.
+  - name: ensemble_wind_spread_sigma
+    description: Interdecile ensemble wind speed uncertainty spread (wind_speed_10m_p90 - wind_speed_10m_p10) in meters per second from Google WeatherNext 3 across active route nodes.
+  - name: ensemble_temp_spread_sigma
+    description: Interdecile ensemble 2m surface temperature uncertainty spread (temperature_2m_p90 - temperature_2m_p10) in degrees Celsius from Google WeatherNext 3 across active route nodes.
+  - name: primary_weather_disruption_driver
+    description: Categorical primary weather disruption or prevailing meteorological condition evaluated across origin port (or terrestrial supplier origin fallback when departure port is NULL), destination port, and receiving plant against port and facility sustained wind, freezing, and hourly/3-day accumulation cut-offs, WeatherNext 3 P90/P10 ensemble tail thresholds, and NGA WPI harbor vulnerability.
+
+  # Spatial Geometries & Trade Lanes
+  - name: departure_port_geom
+    description: BigQuery GEOGRAPHY Point representing the departure seaport coordinates.
+  - name: destination_port_geom
+    description: BigQuery GEOGRAPHY Point representing the destination seaport coordinates.
+  - name: port_to_port_trade_lane
+    description: Ocean trade lane formatted as DepartureUNLOCODE->DestinationUNLOCODE.
+  - name: country_trade_lane
+    description: International country-level trade lane corridor formatted as OriginCountry->DestinationCountry.
+  - name: is_cross_border_shipment
+    description: Boolean flag indicating if the delivery crosses international borders.
+
+  # Node-Specific Weather Exposure Tiers & Forecast Confidence
+  - name: departure_port_weather_exposure_tier
+    description: Meteorological exposure classification evaluated specifically at the departure port node using WeatherNext 3 mean and P90 ensemble telemetry (NOMINAL, MODERATE_RAIN_ADVISORY, MODERATE_WIND_ADVISORY, HARBOR_SWELL_ADVISORY, HEAVY_STORM_EXPOSURE, HIGH_WIND_EXPOSURE, PORT_TIEDOWN_SHUTDOWN_EXPOSURE, NO_FORECAST_DATA).
+  - name: destination_port_weather_exposure_tier
+    description: Meteorological exposure classification evaluated specifically at the destination port node using WeatherNext 3 mean and P90 ensemble telemetry (NOMINAL, MODERATE_RAIN_ADVISORY, MODERATE_WIND_ADVISORY, HARBOR_SWELL_ADVISORY, HEAVY_STORM_EXPOSURE, HIGH_WIND_EXPOSURE, PORT_TIEDOWN_SHUTDOWN_EXPOSURE, NO_FORECAST_DATA).
+  - name: plant_weather_exposure_tier
+    description: Meteorological exposure classification evaluated specifically at the receiving plant node using WeatherNext 3 mean and P10/P90 ensemble telemetry (NOMINAL, MODERATE_PRECIPITATION_ADVISORY, MODERATE_WIND_ADVISORY, FREEZING_SURFACE_ADVISORY, HEAVY_PRECIPITATION_ADVISORY, HIGH_SUSTAINED_WIND_ADVISORY, FACILITY_GALE_SHUTDOWN_EXPOSURE, NO_FORECAST_DATA).
+  - name: composite_weather_exposure_tier
+    description: Overall route weather exposure severity across all nodes, 100% mutually consistent with primary_weather_disruption_driver (LOW_EXPOSURE, MODERATE_WEATHER_ADVISORY, POTENTIAL_ELEVATED_EXPOSURE).
+  - name: weather_forecast_confidence_level
+    description: Meteorological forecast confidence classification driven by the Google WeatherNext 3 ensemble uncertainty spread (P90 - P10) across active route nodes over the 3-day hourly horizon (HIGH_CONFIDENCE, MODERATE_UNCERTAINTY, HIGH_VOLATILITY, NO_FORECAST_DATA).
+
+  # Dispatch-Anchored Transit Arrival Projections & Delays
+  - name: dynamic_transit_days_p50
+    description: Expected median dispatch-to-arrival transit and port dwell duration in days based on empirical D&B corridor telemetry for open shipments, or realized dispatch-to-receipt transit duration (actual_delivery_date minus shipment_dispatch_base_date) for completed deliveries.
+  - name: dynamic_arrival_expected_p50
+    description: Expected median delivery arrival date anchored on the shipment dispatch / goods issue date plus P50 transit and port dwell days for open shipments, or actual_delivery_date for completed deliveries.
+  - name: dynamic_transit_days_p90
+    description: Conservative 90th percentile dispatch-to-arrival transit duration in days incorporating operational weather disruption buffers from composite_weather_exposure_tier (+4.0 days for POTENTIAL_ELEVATED_EXPOSURE, +2.0 days for MODERATE_WEATHER_ADVISORY) for open shipments, or realized dispatch-to-receipt transit duration for completed deliveries.
+  - name: dynamic_arrival_conservative_p90
+    description: Conservative 90th percentile estimated delivery arrival date anchored on the shipment dispatch / goods issue date incorporating adverse weather disruption buffers for open shipments, or actual_delivery_date for completed deliveries.
+  - name: route_delay_variance_days_p50
+    description: Expected variance in days between median dynamic arrival date and committed delivery date.
+  - name: route_delay_variance_days_p90
+    description: Conservative variance in days between 90th percentile dynamic arrival date and committed delivery date.
+  - name: inbound_delivery_delay_tier
+    description: Delivery schedule variance classification (ON_TIME, MINOR_VARIANCE, MODERATE_VARIANCE, CRITICAL_VARIANCE).
+  - name: open_delivery_spend_past_scheduled_date
+    description: Proportional monetary value at risk in document_currency (group by document_currency when aggregating) on an open/in-transit delivery line when P90 arrival is projected past the committed delivery date (0.00 when already delivered or on time; NULL when cross-UoM value cannot be prorated).
+  - name: suggested_review_action
+    description: Cautious, customer-owned operational attention flag for manual assessment of active/in-transit shipments (STANDARD_MONITORING, MONITOR_DESTINATION_PORT, MONITOR_ORIGIN_PORT_LOADING, MONITOR_SUPPLIER_DISPATCH_CONDITIONS, ASSESS_EXTENDED_PORT_DWELL, ASSESS_PLANT_RECEIVING_CONDITIONS, REVIEW_CRITICAL_MATERIAL_SCHEDULE).

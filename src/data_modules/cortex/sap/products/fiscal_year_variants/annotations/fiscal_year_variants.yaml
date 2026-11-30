@@ -19,9 +19,9 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: fiscal_year_variant_periv
-    description: Fiscal Year Variant, PK
+    description: Fiscal Year Variant
   - name: calendar_year_xkale
     description: Calendar Year
   - name: year_dependent_xjabh

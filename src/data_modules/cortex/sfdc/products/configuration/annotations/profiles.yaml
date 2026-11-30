@@ -1,0 +1,1004 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales domain and provides Profiles (`Profile`) master data, including security profile names, assigned user license identifiers and categories, Single Sign-On settings, administrative and feature permission indicators, and audit metadata. The data is captured at the granularity of Profile Identifier (`profile_id`), ensuring a unique audit trail for every record.
+fields:
+  - name: profile_id
+    description: 'Unique 18-Character Salesforce Profile Identifier'
+  - name: name
+    description: 'Display Name of the Security Profile'
+  - name: permissions_email_single
+    description: 'Indicator: Profile Permission for Email Single'
+  - name: permissions_email_mass
+    description: 'Indicator: Profile Permission for Email Mass'
+  - name: permissions_edit_task
+    description: 'Indicator: Profile Permission for Edit Task'
+  - name: permissions_edit_event
+    description: 'Indicator: Profile Permission for Edit Event'
+  - name: permissions_export_report
+    description: 'Indicator: Profile Permission for Export Report'
+  - name: permissions_import_personal
+    description: 'Indicator: Profile Permission for Import Personal'
+  - name: permissions_data_export
+    description: 'Indicator: Profile Permission for Data Export'
+  - name: permissions_manage_users
+    description: 'Indicator: Profile Permission for Manage Users'
+  - name: permissions_edit_public_filters
+    description: 'Indicator: Profile Permission for Edit Public Filters'
+  - name: permissions_edit_public_templates
+    description: 'Indicator: Profile Permission for Edit Public Templates'
+  - name: permissions_modify_all_data
+    description: 'Indicator: Profile Permission for Modify All Data'
+  - name: permissions_edit_billing_info
+    description: 'Indicator: Profile Permission for Edit Billing Info'
+  - name: permissions_manage_cases
+    description: 'Indicator: Profile Permission for Manage Cases'
+  - name: permissions_mass_inline_edit
+    description: 'Indicator: Profile Permission for Mass Inline Edit'
+  - name: permissions_edit_knowledge
+    description: 'Indicator: Profile Permission for Edit Knowledge'
+  - name: permissions_manage_knowledge
+    description: 'Indicator: Profile Permission for Manage Knowledge'
+  - name: permissions_manage_solutions
+    description: 'Indicator: Profile Permission for Manage Solutions'
+  - name: permissions_customize_application
+    description: 'Indicator: Profile Permission for Customize Application'
+  - name: permissions_edit_readonly_fields
+    description: 'Indicator: Profile Permission for Edit Read-Only Fields'
+  - name: permissions_run_reports
+    description: 'Indicator: Profile Permission for Run Reports'
+  - name: permissions_view_setup
+    description: 'Indicator: Profile Permission for View Setup'
+  - name: permissions_transfer_any_entity
+    description: 'Indicator: Profile Permission for Transfer Any Entity'
+  - name: permissions_new_report_builder
+    description: 'Indicator: Profile Permission for New Report Builder'
+  - name: permissions_activate_contract
+    description: 'Indicator: Profile Permission for Activate Contract'
+  - name: permissions_activate_order
+    description: 'Indicator: Profile Permission for Activate Order'
+  - name: permissions_import_leads
+    description: 'Indicator: Profile Permission for Import Leads'
+  - name: permissions_manage_leads
+    description: 'Indicator: Profile Permission for Manage Leads'
+  - name: permissions_transfer_any_lead
+    description: 'Indicator: Profile Permission for Transfer Any Lead'
+  - name: permissions_view_all_data
+    description: 'Indicator: Profile Permission for View All Data'
+  - name: permissions_edit_public_documents
+    description: 'Indicator: Profile Permission for Edit Public Documents'
+  - name: permissions_view_encrypted_data
+    description: 'Indicator: Profile Permission for View Encrypted Data'
+  - name: permissions_edit_brand_templates
+    description: 'Indicator: Profile Permission for Edit Brand Templates'
+  - name: permissions_edit_html_templates
+    description: 'Indicator: Profile Permission for Edit HTML Templates'
+  - name: permissions_chatter_internal_user
+    description: 'Indicator: Profile Permission for Chatter Internal User'
+  - name: permissions_manage_encryption_keys
+    description: 'Indicator: Profile Permission for Manage Encryption Keys'
+  - name: permissions_delete_activated_contract
+    description: 'Indicator: Profile Permission for Delete Activated Contract'
+  - name: permissions_chatter_invite_external_users
+    description: 'Indicator: Profile Permission for Chatter Invite External Users'
+  - name: permissions_send_sit_requests
+    description: 'Indicator: Profile Permission for Send Stay-in-Touch Requests'
+  - name: permissions_api_user_only
+    description: 'Indicator: Profile Permission for API User Only'
+  - name: permissions_manage_remote_access
+    description: 'Indicator: Profile Permission for Manage Remote Access'
+  - name: permissions_can_use_new_dashboard_builder
+    description: 'Indicator: Profile Permission for Can Use New Dashboard Builder'
+  - name: permissions_manage_categories
+    description: 'Indicator: Profile Permission for Manage Categories'
+  - name: permissions_convert_leads
+    description: 'Indicator: Profile Permission for Convert Leads'
+  - name: permissions_password_never_expires
+    description: 'Indicator: Profile Permission for Password Never Expires'
+  - name: permissions_use_team_reassign_wizards
+    description: 'Indicator: Profile Permission for Use Team Reassign Wizards'
+  - name: permissions_edit_activated_orders
+    description: 'Indicator: Profile Permission for Edit Activated Orders'
+  - name: permissions_install_multiforce
+    description: 'Indicator: Profile Permission for Install Multiforce'
+  - name: permissions_publish_multiforce
+    description: 'Indicator: Profile Permission for Publish Multiforce'
+  - name: permissions_chatter_own_groups
+    description: 'Indicator: Profile Permission for Chatter Own Groups'
+  - name: permissions_edit_opp_line_item_unit_price
+    description: 'Indicator: Profile Permission for Edit Opportunity Line Item Unit Price'
+  - name: permissions_create_multiforce
+    description: 'Indicator: Profile Permission for Create Multiforce'
+  - name: permissions_bulk_api_hard_delete
+    description: 'Indicator: Profile Permission for Bulk API Hard Delete'
+  - name: permissions_inbound_migration_tools_user
+    description: 'Indicator: Profile Permission for Inbound Migration Tools User'
+  - name: permissions_solution_import
+    description: 'Indicator: Profile Permission for Solution Import'
+  - name: permissions_manage_call_centers
+    description: 'Indicator: Profile Permission for Manage Call Centers'
+  - name: permissions_manage_synonyms
+    description: 'Indicator: Profile Permission for Manage Synonyms'
+  - name: permissions_outbound_migration_tools_user
+    description: 'Indicator: Profile Permission for Outbound Migration Tools User'
+  - name: permissions_view_content
+    description: 'Indicator: Profile Permission for View Content'
+  - name: permissions_manage_email_client_config
+    description: 'Indicator: Profile Permission for Manage Email Client Configuration'
+  - name: permissions_enable_notifications
+    description: 'Indicator: Profile Permission for Enable Notifications'
+  - name: permissions_is_sso_enabled
+    description: 'Indicator: Profile Permission for Is SSO Enabled'
+  - name: permissions_manage_data_integrations
+    description: 'Indicator: Profile Permission for Manage Data Integrations'
+  - name: permissions_distribute_from_pers_wksp
+    description: 'Indicator: Profile Permission for Distribute from Personal Workspace'
+  - name: permissions_view_data_categories
+    description: 'Indicator: Profile Permission for View Data Categories'
+  - name: permissions_manage_data_categories
+    description: 'Indicator: Profile Permission for Manage Data Categories'
+  - name: permissions_author_apex
+    description: 'Indicator: Profile Permission for Author Apex'
+  - name: permissions_manage_mobile
+    description: 'Indicator: Profile Permission for Manage Mobile'
+  - name: permissions_api_enabled
+    description: 'Indicator: Profile Permission for API Enabled'
+  - name: permissions_manage_custom_report_types
+    description: 'Indicator: Profile Permission for Manage Custom Report Types'
+  - name: permissions_edit_case_comments
+    description: 'Indicator: Profile Permission for Edit Case Comments'
+  - name: permissions_transfer_any_case
+    description: 'Indicator: Profile Permission for Transfer Any Case'
+  - name: permissions_content_administrator
+    description: 'Indicator: Profile Permission for Content Administrator'
+  - name: permissions_create_workspaces
+    description: 'Indicator: Profile Permission for Create Workspaces'
+  - name: permissions_manage_content_permissions
+    description: 'Indicator: Profile Permission for Manage Content Permissions'
+  - name: permissions_manage_content_properties
+    description: 'Indicator: Profile Permission for Manage Content Properties'
+  - name: permissions_manage_content_types
+    description: 'Indicator: Profile Permission for Manage Content Types'
+  - name: permissions_schedule_job
+    description: 'Indicator: Profile Permission for Schedule Job'
+  - name: permissions_manage_exchange_config
+    description: 'Indicator: Profile Permission for Manage Exchange Configuration'
+  - name: permissions_manage_analytic_snapshots
+    description: 'Indicator: Profile Permission for Manage Analytic Snapshots'
+  - name: permissions_schedule_reports
+    description: 'Indicator: Profile Permission for Schedule Reports'
+  - name: permissions_manage_business_hour_holidays
+    description: 'Indicator: Profile Permission for Manage Business Hour Holidays'
+  - name: permissions_manage_entitlements
+    description: 'Indicator: Profile Permission for Manage Entitlements'
+  - name: permissions_manage_dynamic_dashboards
+    description: 'Indicator: Profile Permission for Manage Dynamic Dashboards'
+  - name: permissions_custom_sidebar_on_all_pages
+    description: 'Indicator: Profile Permission for Custom Sidebar on All Pages'
+  - name: permissions_manage_interaction
+    description: 'Indicator: Profile Permission for Manage Interaction'
+  - name: permissions_view_my_teams_dashboards
+    description: 'Indicator: Profile Permission for View My Teams Dashboards'
+  - name: permissions_moderate_chatter
+    description: 'Indicator: Profile Permission for Moderate Chatter'
+  - name: permissions_reset_passwords
+    description: 'Indicator: Profile Permission for Reset Passwords'
+  - name: permissions_flow_ufl_required
+    description: 'Indicator: Profile Permission for Flow User Fields Required'
+  - name: permissions_can_insert_feed_system_fields
+    description: 'Indicator: Profile Permission for Can Insert Feed System Fields'
+  - name: permissions_activities_access
+    description: 'Indicator: Profile Permission for Activities Access'
+  - name: permissions_manage_knowledge_import_export
+    description: 'Indicator: Profile Permission for Manage Knowledge Import Export'
+  - name: permissions_use_inbox_scheduling_on_behalf_of
+    description: 'Indicator: Profile Permission for Use Inbox Scheduling on Behalf Of'
+  - name: permissions_email_template_management
+    description: 'Indicator: Profile Permission for Email Template Management'
+  - name: permissions_email_administration
+    description: 'Indicator: Profile Permission for Email Administration'
+  - name: permissions_manage_chatter_messages
+    description: 'Indicator: Profile Permission for Manage Chatter Messages'
+  - name: permissions_allow_email_ic
+    description: 'Indicator: Profile Permission for Allow Email Incoming'
+  - name: permissions_chatter_file_link
+    description: 'Indicator: Profile Permission for Chatter File Link'
+  - name: permissions_force_two_factor
+    description: 'Indicator: Profile Permission for Force Two-Factor Authentication'
+  - name: permissions_view_event_log_files
+    description: 'Indicator: Profile Permission for View Event Log Files'
+  - name: permissions_manage_networks
+    description: 'Indicator: Profile Permission for Manage Networks'
+  - name: permissions_manage_auth_providers
+    description: 'Indicator: Profile Permission for Manage Auth Providers'
+  - name: permissions_run_flow
+    description: 'Indicator: Profile Permission for Run Flow'
+  - name: permissions_create_customize_dashboards
+    description: 'Indicator: Profile Permission for Create Customize Dashboards'
+  - name: permissions_create_dashboard_folders
+    description: 'Indicator: Profile Permission for Create Dashboard Folders'
+  - name: permissions_view_public_dashboards
+    description: 'Indicator: Profile Permission for View Public Dashboards'
+  - name: permissions_manage_dashbds_in_pub_folders
+    description: 'Indicator: Profile Permission for Manage Dashboards in Public Folders'
+  - name: permissions_create_customize_reports
+    description: 'Indicator: Profile Permission for Create Customize Reports'
+  - name: permissions_create_report_folders
+    description: 'Indicator: Profile Permission for Create Report Folders'
+  - name: permissions_view_public_reports
+    description: 'Indicator: Profile Permission for View Public Reports'
+  - name: permissions_manage_reports_in_pub_folders
+    description: 'Indicator: Profile Permission for Manage Reports in Public Folders'
+  - name: permissions_edit_my_dashboards
+    description: 'Indicator: Profile Permission for Edit My Dashboards'
+  - name: permissions_edit_my_reports
+    description: 'Indicator: Profile Permission for Edit My Reports'
+  - name: permissions_view_all_users
+    description: 'Indicator: Profile Permission for View All Users'
+  - name: permissions_allow_universal_search
+    description: 'Indicator: Profile Permission for Allow Universal Search'
+  - name: permissions_connect_org_to_environment_hub
+    description: 'Indicator: Profile Permission for Connect Organization to Environment Hub'
+  - name: permissions_create_customize_filters
+    description: 'Indicator: Profile Permission for Create Customize Filters'
+  - name: permissions_content_hub_user
+    description: 'Indicator: Profile Permission for Content Hub User'
+  - name: permissions_govern_networks
+    description: 'Indicator: Profile Permission for Govern Networks'
+  - name: permissions_sales_console
+    description: 'Indicator: Profile Permission for Sales Console'
+  - name: permissions_two_factor_api
+    description: 'Indicator: Profile Permission for Two-Factor Authentication API'
+  - name: permissions_delete_topics
+    description: 'Indicator: Profile Permission for Delete Topics'
+  - name: permissions_edit_topics
+    description: 'Indicator: Profile Permission for Edit Topics'
+  - name: permissions_create_topics
+    description: 'Indicator: Profile Permission for Create Topics'
+  - name: permissions_assign_topics
+    description: 'Indicator: Profile Permission for Assign Topics'
+  - name: permissions_identity_enabled
+    description: 'Indicator: Profile Permission for Identity Enabled'
+  - name: permissions_identity_connect
+    description: 'Indicator: Profile Permission for Identity Connect'
+  - name: permissions_allow_view_knowledge
+    description: 'Indicator: Profile Permission for Allow View Knowledge'
+  - name: permissions_use_any_api_client
+    description: 'Indicator: Profile Permission for Use Any API Client'
+  - name: permissions_content_workspaces
+    description: 'Indicator: Profile Permission for Content Workspaces'
+  - name: permissions_create_work_badge_definition
+    description: 'Indicator: Profile Permission for Create Work Badge Definition'
+  - name: permissions_manage_search_promotion_rules
+    description: 'Indicator: Profile Permission for Manage Search Promotion Rules'
+  - name: permissions_custom_mobile_apps_access
+    description: 'Indicator: Profile Permission for Custom Mobile Applications Access'
+  - name: permissions_view_help_link
+    description: 'Indicator: Profile Permission for View Help Link'
+  - name: permissions_manage_profiles_permissionsets
+    description: 'Indicator: Profile Permission for Manage Profiles Permission Sets'
+  - name: permissions_assign_permission_sets
+    description: 'Indicator: Profile Permission for Assign Permission Sets'
+  - name: permissions_manage_roles
+    description: 'Indicator: Profile Permission for Manage Roles'
+  - name: permissions_manage_ip_addresses
+    description: 'Indicator: Profile Permission for Manage IP Addresses'
+  - name: permissions_manage_sharing
+    description: 'Indicator: Profile Permission for Manage Sharing'
+  - name: permissions_manage_internal_users
+    description: 'Indicator: Profile Permission for Manage Internal Users'
+  - name: permissions_manage_password_policies
+    description: 'Indicator: Profile Permission for Manage Password Policies'
+  - name: permissions_manage_login_access_policies
+    description: 'Indicator: Profile Permission for Manage Login Access Policies'
+  - name: permissions_view_platform_events
+    description: 'Indicator: Profile Permission for View Platform Events'
+  - name: permissions_manage_custom_permissions
+    description: 'Indicator: Profile Permission for Manage Custom Permissions'
+  - name: permissions_can_verify_comment
+    description: 'Indicator: Profile Permission for Can Verify Comment'
+  - name: permissions_manage_unlisted_groups
+    description: 'Indicator: Profile Permission for Manage Unlisted Groups'
+  - name: permissions_std_automatic_activity_capture
+    description: 'Indicator: Profile Permission for Standard Automatic Activity Capture'
+  - name: permissions_freeze_users
+    description: 'Indicator: Profile Permission for Freeze Users'
+  - name: permissions_insights_app_dashboard_editor
+    description: 'Indicator: Profile Permission for Insights Application Dashboard Editor'
+  - name: permissions_manage_two_factor
+    description: 'Indicator: Profile Permission for Manage Two-Factor Authentication'
+  - name: permissions_insights_app_user
+    description: 'Indicator: Profile Permission for Insights Application User'
+  - name: permissions_insights_app_admin
+    description: 'Indicator: Profile Permission for Insights Application Administrator'
+  - name: permissions_insights_app_elt_editor
+    description: 'Indicator: Profile Permission for Insights Application Extract Load Transform Editor'
+  - name: permissions_insights_app_upload_user
+    description: 'Indicator: Profile Permission for Insights Application Upload User'
+  - name: permissions_insights_create_application
+    description: 'Indicator: Profile Permission for Insights Create Application'
+  - name: permissions_debug_apex
+    description: 'Indicator: Profile Permission for Debug Apex'
+  - name: permissions_lightning_experience_user
+    description: 'Indicator: Profile Permission for Lightning Experience User'
+  - name: permissions_view_data_leakage_events
+    description: 'Indicator: Profile Permission for View Data Leakage Events'
+  - name: permissions_config_custom_recs
+    description: 'Indicator: Profile Permission for Configuration Custom Recommendations'
+  - name: permissions_submit_macros_allowed
+    description: 'Indicator: Profile Permission for Submit Macros Allowed'
+  - name: permissions_bulk_macros_allowed
+    description: 'Indicator: Profile Permission for Bulk Macros Allowed'
+  - name: permissions_share_internal_articles
+    description: 'Indicator: Profile Permission for Share Internal Articles'
+  - name: permissions_manage_session_permission_sets
+    description: 'Indicator: Profile Permission for Manage Session Permission Sets'
+  - name: permissions_manage_templated_app
+    description: 'Indicator: Profile Permission for Manage Templated Application'
+  - name: permissions_use_templated_app
+    description: 'Indicator: Profile Permission for Use Templated Application'
+  - name: permissions_send_announcement_emails
+    description: 'Indicator: Profile Permission for Send Announcement Emails'
+  - name: permissions_chatter_edit_own_post
+    description: 'Indicator: Profile Permission for Chatter Edit Own Post'
+  - name: permissions_chatter_edit_own_record_post
+    description: 'Indicator: Profile Permission for Chatter Edit Own Record Post'
+  - name: permissions_admin_analytics_user
+    description: 'Indicator: Profile Permission for Administrator Analytics User'
+  - name: permissions_create_audit_fields
+    description: 'Indicator: Profile Permission for Create Audit Fields'
+  - name: permissions_update_with_inactive_owner
+    description: 'Indicator: Profile Permission for Update with Inactive Owner'
+  - name: permissions_wave_trend_reports
+    description: 'Indicator: Profile Permission for Wave Trend Reports'
+  - name: permissions_wave_tabular_download
+    description: 'Indicator: Profile Permission for Wave Tabular Download'
+  - name: permissions_wave_community_user
+    description: 'Indicator: Profile Permission for Wave Community User'
+  - name: permissions_manage_sandboxes
+    description: 'Indicator: Profile Permission for Manage Sandboxes'
+  - name: permissions_automatic_activity_capture
+    description: 'Indicator: Profile Permission for Automatic Activity Capture'
+  - name: permissions_import_custom_objects
+    description: 'Indicator: Profile Permission for Import Custom Objects'
+  - name: permissions_salesforce_iq_inbox
+    description: 'Indicator: Profile Permission for Salesforce Inbox'
+  - name: permissions_delegated_two_factor
+    description: 'Indicator: Profile Permission for Delegated Two-Factor Authentication'
+  - name: permissions_chatter_compose_ui_codesnippet
+    description: 'Indicator: Profile Permission for Chatter Compose UI Code Snippet'
+  - name: permissions_select_files_from_salesforce
+    description: 'Indicator: Profile Permission for Select Files from Salesforce'
+  - name: permissions_moderate_network_users
+    description: 'Indicator: Profile Permission for Moderate Network Users'
+  - name: permissions_merge_topics
+    description: 'Indicator: Profile Permission for Merge Topics'
+  - name: permissions_view_forecasting_predictive
+    description: 'Indicator: Profile Permission for View Forecasting Predictive'
+  - name: permissions_subscribe_to_lightning_reports
+    description: 'Indicator: Profile Permission for Subscribe to Lightning Reports'
+  - name: permissions_manage_pvt_rpts_and_dashbds
+    description: 'Indicator: Profile Permission for Manage Private Reports and Dashboards'
+  - name: permissions_allow_lightning_login
+    description: 'Indicator: Profile Permission for Allow Lightning Login'
+  - name: permissions_lead_score_user
+    description: 'Indicator: Profile Permission for Lead Score User'
+  - name: permissions_campaign_influence2
+    description: 'Indicator: Profile Permission for Campaign Influence2'
+  - name: permissions_view_data_assessment
+    description: 'Indicator: Profile Permission for View Data Assessment'
+  - name: permissions_remove_direct_message_members
+    description: 'Indicator: Profile Permission for Remove Direct Message Members'
+  - name: permissions_can_approve_feed_post
+    description: 'Indicator: Profile Permission for Can Approve Feed Post'
+  - name: permissions_add_direct_message_members
+    description: 'Indicator: Profile Permission for Add Direct Message Members'
+  - name: permissions_allow_view_edit_converted_leads
+    description: 'Indicator: Profile Permission for Allow View Edit Converted Leads'
+  - name: permissions_show_company_name_as_user_badge
+    description: 'Indicator: Profile Permission for Show Company Name as User Badge'
+  - name: permissions_access_cmc
+    description: 'Indicator: Profile Permission for Access Community Management Console'
+  - name: permissions_archive_articles
+    description: 'Indicator: Profile Permission for Archive Articles'
+  - name: permissions_publish_articles
+    description: 'Indicator: Profile Permission for Publish Articles'
+  - name: permissions_view_health_check
+    description: 'Indicator: Profile Permission for View Health Check'
+  - name: permissions_manage_health_check
+    description: 'Indicator: Profile Permission for Manage Health Check'
+  - name: permissions_packaging2
+    description: 'Indicator: Profile Permission for Packaging2'
+  - name: permissions_manage_certificates
+    description: 'Indicator: Profile Permission for Manage Certificates'
+  - name: permissions_create_report_in_lightning
+    description: 'Indicator: Profile Permission for Create Report in Lightning'
+  - name: permissions_prevent_classic_experience
+    description: 'Indicator: Profile Permission for Prevent Classic Experience'
+  - name: permissions_hide_read_by_list
+    description: 'Indicator: Profile Permission for Hide Read by List'
+  - name: permissions_opportunity_score_user
+    description: 'Indicator: Profile Permission for Opportunity Score User'
+  - name: permissions_submit_for_translation
+    description: 'Indicator: Profile Permission for Submit for Translation'
+  - name: permissions_edit_translation
+    description: 'Indicator: Profile Permission for Edit Translation'
+  - name: permissions_publish_translation
+    description: 'Indicator: Profile Permission for Publish Translation'
+  - name: permissions_list_email_send
+    description: 'Indicator: Profile Permission for List Email Send'
+  - name: permissions_feed_pinning
+    description: 'Indicator: Profile Permission for Feed Pinning'
+  - name: permissions_change_dashboard_colors
+    description: 'Indicator: Profile Permission for Change Dashboard Colors'
+  - name: permissions_manage_recommendation_strategies
+    description: 'Indicator: Profile Permission for Manage Recommendation Strategies'
+  - name: permissions_manage_propositions
+    description: 'Indicator: Profile Permission for Manage Propositions'
+  - name: permissions_close_conversations
+    description: 'Indicator: Profile Permission for Close Conversations'
+  - name: permissions_subscribe_report_roles_grps
+    description: 'Indicator: Profile Permission for Subscribe Report Roles Groups'
+  - name: permissions_subscribe_dashboard_roles_grps
+    description: 'Indicator: Profile Permission for Subscribe Dashboard Roles Groups'
+  - name: permissions_use_web_link
+    description: 'Indicator: Profile Permission for Use Web Link'
+  - name: permissions_has_unlimited_nba_executions
+    description: 'Indicator: Profile Permission for Has Unlimited Next Best Action Executions'
+  - name: permissions_view_only_embedded_app_user
+    description: 'Indicator: Profile Permission for View Only Embedded Application User'
+  - name: permissions_view_all_activities
+    description: 'Indicator: Profile Permission for View All Activities'
+  - name: permissions_subscribe_report_to_other_users
+    description: 'Indicator: Profile Permission for Subscribe Report to Other Users'
+  - name: permissions_lightning_console_allowed_for_user
+    description: 'Indicator: Profile Permission for Lightning Console Allowed for User'
+  - name: permissions_subscribe_reports_run_as_user
+    description: 'Indicator: Profile Permission for Subscribe Reports Run as User'
+  - name: permissions_subscribe_to_lightning_dashboards
+    description: 'Indicator: Profile Permission for Subscribe to Lightning Dashboards'
+  - name: permissions_subscribe_dashboard_to_other_users
+    description: 'Indicator: Profile Permission for Subscribe Dashboard to Other Users'
+  - name: permissions_create_ltng_temp_in_pub
+    description: 'Indicator: Profile Permission for Create Lightning Template in Public'
+  - name: permissions_transactional_email_send
+    description: 'Indicator: Profile Permission for Transactional Email Send'
+  - name: permissions_view_private_static_resources
+    description: 'Indicator: Profile Permission for View Private Static Resources'
+  - name: permissions_create_ltng_temp_folder
+    description: 'Indicator: Profile Permission for Create Lightning Template Folder'
+  - name: permissions_apex_rest_services
+    description: 'Indicator: Profile Permission for Apex REST Services'
+  - name: permissions_enable_community_app_launcher
+    description: 'Indicator: Profile Permission for Enable Community Application Launcher'
+  - name: permissions_give_recognition_badge
+    description: 'Indicator: Profile Permission for Give Recognition Badge'
+  - name: permissions_can_run_analysis
+    description: 'Indicator: Profile Permission for Can Run Analysis'
+  - name: permissions_salesforce_iq_internal
+    description: 'Indicator: Profile Permission for Salesforce Inbox Internal'
+  - name: permissions_use_my_search
+    description: 'Indicator: Profile Permission for Use My Search'
+  - name: permissions_ltng_promo_reserved01_user_perm
+    description: 'Indicator: Profile Permission for Lightning Promo Reserved01 User Permission'
+  - name: permissions_manage_subscriptions
+    description: 'Indicator: Profile Permission for Manage Subscriptions'
+  - name: permissions_wave_manage_private_assets_user
+    description: 'Indicator: Profile Permission for Wave Manage Private Assets User'
+  - name: permissions_can_edit_data_prep_recipe
+    description: 'Indicator: Profile Permission for Can Edit Data Prep Recipe'
+  - name: permissions_add_analytics_remote_connections
+    description: 'Indicator: Profile Permission for Add Analytics Remote Connections'
+  - name: permissions_manage_surveys
+    description: 'Indicator: Profile Permission for Manage Surveys'
+  - name: permissions_use_assistant_dialog
+    description: 'Indicator: Profile Permission for Use Assistant Dialog'
+  - name: permissions_use_query_suggestions
+    description: 'Indicator: Profile Permission for Use Query Suggestions'
+  - name: permissions_record_visibility_api
+    description: 'Indicator: Profile Permission for Record Visibility API'
+  - name: permissions_view_roles
+    description: 'Indicator: Profile Permission for View Roles'
+  - name: permissions_can_manage_maps
+    description: 'Indicator: Profile Permission for Can Manage Maps'
+  - name: permissions_lm_outbound_messaging_user_perm
+    description: 'Indicator: Profile Permission for LiveMessage Outbound Messaging User Permission'
+  - name: permissions_modify_data_classification
+    description: 'Indicator: Profile Permission for Modify Data Classification'
+  - name: permissions_privacy_data_access
+    description: 'Indicator: Profile Permission for Privacy Data Access'
+  - name: permissions_query_all_files
+    description: 'Indicator: Profile Permission for Query All Files'
+  - name: permissions_modify_metadata
+    description: 'Indicator: Profile Permission for Modify Metadata'
+  - name: permissions_manage_cms
+    description: 'Indicator: Profile Permission for Manage Content Management System'
+  - name: permissions_sandbox_testing_in_community_app
+    description: 'Indicator: Profile Permission for Sandbox Testing in Community Application'
+  - name: permissions_can_edit_prompts
+    description: 'Indicator: Profile Permission for Can Edit Prompts'
+  - name: permissions_view_user_pii
+    description: 'Indicator: Profile Permission for View User Personally Identifiable Information'
+  - name: permissions_view_draft_articles
+    description: 'Indicator: Profile Permission for View Draft Articles'
+  - name: permissions_view_archived_articles
+    description: 'Indicator: Profile Permission for View Archived Articles'
+  - name: permissions_manage_hub_connections
+    description: 'Indicator: Profile Permission for Manage Hub Connections'
+  - name: permissions_b2b_marketing_analytics_user
+    description: 'Indicator: Profile Permission for Business-to-Business Marketing Analytics User'
+  - name: permissions_trace_xds_queries
+    description: 'Indicator: Profile Permission for Trace External Data Source Queries'
+  - name: permissions_sce_view_all_data
+    description: 'Indicator: Profile Permission for Service Cloud Einstein View All Data'
+  - name: permissions_view_security_command_center
+    description: 'Indicator: Profile Permission for View Security Command Center'
+  - name: permissions_view_all_custom_settings
+    description: 'Indicator: Profile Permission for View All Custom Settings'
+  - name: permissions_view_all_foreign_key_names
+    description: 'Indicator: Profile Permission for View All Foreign Key Names'
+  - name: permissions_add_wave_notification_recipients
+    description: 'Indicator: Profile Permission for Add Wave Notification Recipients'
+  - name: permissions_headless_cms_access
+    description: 'Indicator: Profile Permission for Headless Content Management System Access'
+  - name: permissions_lm_end_messaging_session_user_perm
+    description: 'Indicator: Profile Permission for LiveMessage End Messaging Session User Permission'
+  - name: permissions_consent_api_update
+    description: 'Indicator: Profile Permission for Consent API Update'
+  - name: permissions_manage_dsar_policies
+    description: 'Indicator: Profile Permission for Manage Data Subject Access Request Policies'
+  - name: permissions_execute_dsar_policies
+    description: 'Indicator: Profile Permission for Execute Data Subject Access Request Policies'
+  - name: permissions_access_content_builder
+    description: 'Indicator: Profile Permission for Access Content Builder'
+  - name: permissions_employee_experience
+    description: 'Indicator: Profile Permission for Employee Experience'
+  - name: permissions_account_switcher_user
+    description: 'Indicator: Profile Permission for Account Switcher User'
+  - name: permissions_view_anomaly_events
+    description: 'Indicator: Profile Permission for View Anomaly Events'
+  - name: permissions_manage_c360a_connections
+    description: 'Indicator: Profile Permission for Manage Customer 360 Audiences Connections'
+  - name: permissions_manage_release_updates
+    description: 'Indicator: Profile Permission for Manage Release Updates'
+  - name: permissions_view_all_profiles
+    description: 'Indicator: Profile Permission for View All Profiles'
+  - name: permissions_skip_identity_confirmation
+    description: 'Indicator: Profile Permission for Skip Identity Confirmation'
+  - name: permissions_learning_manager
+    description: 'Indicator: Profile Permission for Learning Manager'
+  - name: permissions_send_custom_notifications
+    description: 'Indicator: Profile Permission for Send Custom Notifications'
+  - name: permissions_packaging2_delete
+    description: 'Indicator: Profile Permission for Packaging2 Delete'
+  - name: permissions_call_coaching_user
+    description: 'Indicator: Profile Permission for Call Coaching User'
+  - name: permissions_view_restriction_and_scoping_rules
+    description: 'Indicator: Profile Permission for View Restriction and Scoping Rules'
+  - name: permissions_allow_eri_basic_access
+    description: 'Indicator: Profile Permission for Allow Einstein Relationship Insights Basic Access'
+  - name: permissions_decision_table_exec_user_access
+    description: 'Indicator: Profile Permission for Decision Table Execution User Access'
+  - name: permissions_fsc_comprehensive_user_access
+    description: 'Indicator: Profile Permission for Financial Services Cloud Comprehensive User Access'
+  - name: permissions_financial_services2_user_access
+    description: 'Indicator: Profile Permission for Financial Services2 User Access'
+  - name: permissions_bot_manage_bots
+    description: 'Indicator: Profile Permission for Bot Manage Bots'
+  - name: permissions_bot_manage_bots_training_data
+    description: 'Indicator: Profile Permission for Bot Manage Bots Training Data'
+  - name: permissions_omni_studio_runtime
+    description: 'Indicator: Profile Permission for Omni Studio Runtime'
+  - name: permissions_omni_studio_designer
+    description: 'Indicator: Profile Permission for Omni Studio Designer'
+  - name: permissions_omni_studio_runtime_cc
+    description: 'Indicator: Profile Permission for Omni Studio Runtime Customer Community'
+  - name: permissions_manage_trust_measures
+    description: 'Indicator: Profile Permission for Manage Trust Measures'
+  - name: permissions_view_trust_measures
+    description: 'Indicator: Profile Permission for View Trust Measures'
+  - name: permissions_video_conference_zoom_user
+    description: 'Indicator: Profile Permission for Video Conference Zoom User'
+  - name: permissions_manage_learning_reporting
+    description: 'Indicator: Profile Permission for Manage Learning Reporting'
+  - name: permissions_isotope_c_to_c_user
+    description: 'Indicator: Profile Permission for Isotope C to C User'
+  - name: permissions_use_svc_catalog
+    description: 'Indicator: Profile Permission for Use Service Catalog'
+  - name: permissions_manage_svc_catalog
+    description: 'Indicator: Profile Permission for Manage Service Catalog'
+  - name: permissions_manage_preference_center
+    description: 'Indicator: Profile Permission for Manage Preference Center'
+  - name: permissions_can_access_ce
+    description: 'Indicator: Profile Permission for Can Access Conversation Entries'
+  - name: permissions_has_unlimited_erb_scoring_requests
+    description: 'Indicator: Profile Permission for Has Unlimited Einstein Scoring Requests'
+  - name: permissions_fsc_alert_framework_user_access
+    description: 'Indicator: Profile Permission for Financial Services Cloud Alert Framework User Access'
+  - name: permissions_salesforce_meetings_user_perm
+    description: 'Indicator: Profile Permission for Salesforce Meetings User Permission'
+  - name: permissions_isotope_access
+    description: 'Indicator: Profile Permission for Isotope Access'
+  - name: permissions_isotope_lex
+    description: 'Indicator: Profile Permission for Isotope Lightning Experience'
+  - name: permissions_explainability_user_access
+    description: 'Indicator: Profile Permission for Explainability User Access'
+  - name: permissions_explainability_cmty_access
+    description: 'Indicator: Profile Permission for Explainability Community Access'
+  - name: permissions_quip_metrics_access
+    description: 'Indicator: Profile Permission for Quip Metrics Access'
+  - name: permissions_quip_user_engagement_metrics
+    description: 'Indicator: Profile Permission for Quip User Engagement Metrics'
+  - name: permissions_identity_verification_user_access
+    description: 'Indicator: Profile Permission for Identity Verification User Access'
+  - name: permissions_service_excellence_platform_user
+    description: 'Indicator: Profile Permission for Service Excellence Platform User'
+  - name: permissions_transaction_security_exempt
+    description: 'Indicator: Profile Permission for Transaction Security Exempt'
+  - name: permissions_interaction_calc_user_perm
+    description: 'Indicator: Profile Permission for Interaction Calc User Permission'
+  - name: permissions_interaction_calc_admin_perm
+    description: 'Indicator: Profile Permission for Interaction Calc Administrator Permission'
+  - name: permissions_assessment_platform_user
+    description: 'Indicator: Profile Permission for Assessment Platform User'
+  - name: permissions_manage_external_connections
+    description: 'Indicator: Profile Permission for Manage External Connections'
+  - name: permissions_use_subscription_emails
+    description: 'Indicator: Profile Permission for Use Subscription Emails'
+  - name: permissions_ai_view_insight_objects
+    description: 'Indicator: Profile Permission for Artificial Intelligence View Insight Objects'
+  - name: permissions_ai_create_insight_objects
+    description: 'Indicator: Profile Permission for Artificial Intelligence Create Insight Objects'
+  - name: permissions_view_ml_models
+    description: 'Indicator: Profile Permission for View Machine Learning Models'
+  - name: permissions_lifecycle_management_api_user
+    description: 'Indicator: Profile Permission for Lifecycle Management API User'
+  - name: permissions_manage_data_processing_engine
+    description: 'Indicator: Profile Permission for Manage Data Processing Engine'
+  - name: permissions_doc_gen_designer
+    description: 'Indicator: Profile Permission for Document Generation Designer'
+  - name: permissions_doc_gen_runtime_user
+    description: 'Indicator: Profile Permission for Document Generation Runtime User'
+  - name: permissions_doc_gen_runtime_cc_user
+    description: 'Indicator: Profile Permission for Document Generation Runtime Customer Community User'
+  - name: permissions_lead_score_result_publisher
+    description: 'Indicator: Profile Permission for Lead Score Result Publisher'
+  - name: permissions_manage_global_privacy_center_vo
+    description: 'Indicator: Profile Permission for Manage Global Privacy Center Virtual Object'
+  - name: permissions_native_webview_scrolling
+    description: 'Indicator: Profile Permission for Native Web View Scrolling'
+  - name: permissions_view_developer_name
+    description: 'Indicator: Profile Permission for View Developer Name'
+  - name: permissions_client_secret_rotation
+    description: 'Indicator: Profile Permission for Client Secret Rotation'
+  - name: permissions_industries_epc_next_pilot
+    description: 'Indicator: Profile Permission for Industries Enterprise Product Catalog Next Pilot'
+  - name: permissions_update_report_type_references
+    description: 'Indicator: Profile Permission for Update Report Type References'
+  - name: permissions_access_to_service_process
+    description: 'Indicator: Profile Permission for Access to Service Process'
+  - name: permissions_manage_privacy_hold
+    description: 'Indicator: Profile Permission for Manage Privacy Hold'
+  - name: permissions_manage_orch_insts_and_work_items
+    description: 'Indicator: Profile Permission for Manage Orchestration Instances and Work Items'
+  - name: permissions_cmsece_authoring_access
+    description: 'Indicator: Profile Permission for Content Management System Enhanced Authoring Access'
+  - name: permissions_video_conference_teams_user
+    description: 'Indicator: Profile Permission for Video Conference Teams User'
+  - name: permissions_manage_dataspace_scope
+    description: 'Indicator: Profile Permission for Manage Dataspace Scope'
+  - name: permissions_configure_dataspace_scope
+    description: 'Indicator: Profile Permission for Configure Dataspace Scope'
+  - name: permissions_view_client_secret
+    description: 'Indicator: Profile Permission for View Client Secret'
+  - name: permissions_manage_privacy_center_policies
+    description: 'Indicator: Profile Permission for Manage Privacy Center Policies'
+  - name: permissions_manage_retention_stores
+    description: 'Indicator: Profile Permission for Manage Retention Stores'
+  - name: permissions_manage_dev_sandboxes
+    description: 'Indicator: Profile Permission for Manage Dev Sandboxes'
+  - name: permissions_cdc_reporting_create_reports
+    description: 'Indicator: Profile Permission for Change Data Capture Reporting Create Reports'
+  - name: permissions_cdc_reporting_view_reports
+    description: 'Indicator: Profile Permission for Change Data Capture Reporting View Reports'
+  - name: permissions_cdc_reporting_manage_folders
+    description: 'Indicator: Profile Permission for Change Data Capture Reporting Manage Folders'
+  - name: permissions_external_client_app_developer
+    description: 'Indicator: Profile Permission for External Client Application Developer'
+  - name: permissions_external_client_app_admin
+    description: 'Indicator: Profile Permission for External Client Application Administrator'
+  - name: permissions_ae_community_access
+    description: 'Indicator: Profile Permission for Account Engagement Community Access'
+  - name: permissions_external_client_app_viewer
+    description: 'Indicator: Profile Permission for External Client Application Viewer'
+  - name: permissions_video_conference_meet_user
+    description: 'Indicator: Profile Permission for Video Conference Meet User'
+  - name: permissions_delete_cr_memo_and_invoice
+    description: 'Indicator: Profile Permission for Delete Credit Memo and Invoice'
+  - name: permissions_embedded_messaging_agent
+    description: 'Indicator: Profile Permission for Embedded Messaging Agent'
+  - name: permissions_manage_named_credentials
+    description: 'Indicator: Profile Permission for Manage Named Credentials'
+  - name: permissions_can_initiate_messaging_sessions
+    description: 'Indicator: Profile Permission for Can Initiate Messaging Sessions'
+  - name: permissions_einstein_gpt_sales_emails_user
+    description: 'Indicator: Profile Permission for Einstein GPT Sales Emails User'
+  - name: permissions_manage_data_mask_policies
+    description: 'Indicator: Profile Permission for Manage Data Mask Policies'
+  - name: permissions_manage_product_catalog
+    description: 'Indicator: Profile Permission for Manage Product Catalog'
+  - name: permissions_view_product_catalog_objects
+    description: 'Indicator: Profile Permission for View Product Catalog Objects'
+  - name: permissions_product_catalog_api_access
+    description: 'Indicator: Profile Permission for Product Catalog API Access'
+  - name: permissions_product_discovery_user
+    description: 'Indicator: Profile Permission for Product Discovery User'
+  - name: permissions_can_update_email_message
+    description: 'Indicator: Profile Permission for Can Update Email Message'
+  - name: permissions_download_package_version_zips
+    description: 'Indicator: Profile Permission for Download Package Version Zips'
+  - name: permissions_egpt_sales_summaries_user
+    description: 'Indicator: Profile Permission for Einstein GPT Sales Summaries User'
+  - name: permissions_preview_experience_user
+    description: 'Indicator: Profile Permission for Preview Experience User'
+  - name: permissions_code_builder_user
+    description: 'Indicator: Profile Permission for Code Builder User'
+  - name: permissions_view_content_taxonomy
+    description: 'Indicator: Profile Permission for View Content Taxonomy'
+  - name: permissions_manage_content_taxonomy
+    description: 'Indicator: Profile Permission for Manage Content Taxonomy'
+  - name: permissions_reassign_orchestration_work_items
+    description: 'Indicator: Profile Permission for Reassign Orchestration Work Items'
+  - name: permissions_manage_orchestration_runs
+    description: 'Indicator: Profile Permission for Manage Orchestration Runs'
+  - name: permissions_digital_lending_user
+    description: 'Indicator: Profile Permission for Digital Lending User'
+  - name: permissions_manage_certificates_expiration
+    description: 'Indicator: Profile Permission for Manage Certificates Expiration'
+  - name: permissions_manage_product_discovery
+    description: 'Indicator: Profile Permission for Manage Product Discovery'
+  - name: permissions_enable_ipfs_upload
+    description: 'Indicator: Profile Permission for Enable InterPlanetary File System Upload'
+  - name: permissions_enable_bc_transaction_polling
+    description: 'Indicator: Profile Permission for Enable Blockchain Transaction Polling'
+  - name: permissions_lobby_management_user_access
+    description: 'Indicator: Profile Permission for Lobby Management User Access'
+  - name: permissions_product_catalog_mgmt_base_cc_user
+    description: 'Indicator: Profile Permission for Product Catalog Management Base Customer Community User'
+  - name: permissions_product_catalog_mgmt_api_cc_access
+    description: 'Indicator: Profile Permission for Product Catalog Management API Customer Community Access'
+  - name: permissions_product_catalog_mgmt_base_pc_user
+    description: 'Indicator: Profile Permission for Product Catalog Management Base Partner Community User'
+  - name: permissions_product_catalog_mgmt_api_pc_access
+    description: 'Indicator: Profile Permission for Product Catalog Management API Partner Community Access'
+  - name: permissions_org_performance_access
+    description: 'Indicator: Profile Permission for Organization Performance Access'
+  - name: permissions_performance_analysis_access
+    description: 'Indicator: Profile Permission for Performance Analysis Access'
+  - name: permissions_monitor_login_history
+    description: 'Indicator: Profile Permission for Monitor Login History'
+  - name: permissions_run_decision_matrix
+    description: 'Indicator: Profile Permission for Run Decision Matrix'
+  - name: permissions_run_expression_set
+    description: 'Indicator: Profile Permission for Run Expression Set'
+  - name: permissions_enhanced_sales_mobile_exp
+    description: 'Indicator: Profile Permission for Enhanced Sales Mobile Experience'
+  - name: permissions_can_view_data_prep_recipe
+    description: 'Indicator: Profile Permission for Can View Data Prep Recipe'
+  - name: permissions_simple_csv_data_import_user
+    description: 'Indicator: Profile Permission for Simple CSV Data Import User'
+  - name: permissions_advanced_csv_data_import_user
+    description: 'Indicator: Profile Permission for Advanced CSV Data Import User'
+  - name: permissions_access_to_complaint_mgmt
+    description: 'Indicator: Profile Permission for Access to Complaint Management'
+  - name: permissions_access_to_dispute_management
+    description: 'Indicator: Profile Permission for Access to Dispute Management'
+  - name: permissions_personalized_finance_user_access
+    description: 'Indicator: Profile Permission for Personalized Finance User Access'
+  - name: permissions_bre_alerts_user_access
+    description: 'Indicator: Profile Permission for Business Rules Engine Alerts User Access'
+  - name: permissions_custom_apps_on_fs_mobile
+    description: 'Indicator: Profile Permission for Custom Applications on Field Service Mobile'
+  - name: permissions_stage_management_design_user
+    description: 'Indicator: Profile Permission for Stage Management Design User'
+  - name: permissions_segment_intelligence_user
+    description: 'Indicator: Profile Permission for Segment Intelligence User'
+  - name: permissions_fsc_arc_graph_community_user
+    description: 'Indicator: Profile Permission for Financial Services Cloud Arc Graph Community User'
+  - name: permissions_manage_cdp_ml_models
+    description: 'Indicator: Profile Permission for Manage Customer Data Platform Machine Learning Models'
+  - name: permissions_digital_lending_admin_user
+    description: 'Indicator: Profile Permission for Digital Lending Administrator User'
+  - name: permissions_activate_system_mode_flows
+    description: 'Indicator: Profile Permission for Activate System Mode Flows'
+  - name: permissions_personalization_platform
+    description: 'Indicator: Profile Permission for Personalization Platform'
+  - name: permissions_lead_inspector_user
+    description: 'Indicator: Profile Permission for Lead Inspector User'
+  - name: permissions_contact_inspector_user
+    description: 'Indicator: Profile Permission for Contact Inspector User'
+  - name: permissions_manage_integration_connections
+    description: 'Indicator: Profile Permission for Manage Integration Connections'
+  - name: permissions_tableau_create_dashboard
+    description: 'Indicator: Profile Permission for Tableau Create Dashboard'
+  - name: permissions_tableau_view_dashboard
+    description: 'Indicator: Profile Permission for Tableau View Dashboard'
+  - name: permissions_manage_files_and_attachments
+    description: 'Indicator: Profile Permission for Manage Files and Attachments'
+  - name: permissions_use_service_catalog_for_guest
+    description: 'Indicator: Profile Permission for Use Service Catalog for Guest'
+  - name: permissions_run_catalog_items_on_behalf_of
+    description: 'Indicator: Profile Permission for Run Catalog Items on Behalf Of'
+  - name: permissions_mobile_messaging_agent
+    description: 'Indicator: Profile Permission for Mobile Messaging Agent'
+  - name: permissions_tableau_create_visualization
+    description: 'Indicator: Profile Permission for Tableau Create Visualization'
+  - name: permissions_tableau_view_visualization
+    description: 'Indicator: Profile Permission for Tableau View Visualization'
+  - name: permissions_manage_custom_domains
+    description: 'Indicator: Profile Permission for Manage Custom Domains'
+  - name: permissions_engagement_config_user
+    description: 'Indicator: Profile Permission for Engagement Configuration User'
+  - name: permissions_personalization_intel_user
+    description: 'Indicator: Profile Permission for Personalization Intel User'
+  - name: permissions_attribution_model_user
+    description: 'Indicator: Profile Permission for Attribution Model User'
+  - name: permissions_tableau_create_workspace
+    description: 'Indicator: Profile Permission for Tableau Create Workspace'
+  - name: permissions_tableau_view_workspace
+    description: 'Indicator: Profile Permission for Tableau View Workspace'
+  - name: permissions_can_send_initial_sms_to_individual
+    description: 'Indicator: Profile Permission for Can Send Initial SMS to Individual'
+  - name: permissions_access_dispute_prompts
+    description: 'Indicator: Profile Permission for Access Dispute Prompts'
+  - name: permissions_query_non_vetoed_files
+    description: 'Indicator: Profile Permission for Query Non Vetoed Files'
+  - name: permissions_view_all_calls
+    description: 'Indicator: Profile Permission for View All Calls'
+  - name: permissions_metadata_studio_user
+    description: 'Indicator: Profile Permission for Metadata Studio User'
+  - name: permissions_manage_content_links
+    description: 'Indicator: Profile Permission for Manage Content Links'
+  - name: permissions_digital_lending_workbench
+    description: 'Indicator: Profile Permission for Digital Lending Workbench'
+  - name: permissions_digital_lending_edit_read_only
+    description: 'Indicator: Profile Permission for Digital Lending Edit Read-Only'
+  - name: permissions_prm_ext_int_prtnr_admin_user
+    description: 'Indicator: Profile Permission for Partner Relationship Management External Integration Partner Administrator User'
+  - name: permissions_use_service_part_return
+    description: 'Indicator: Profile Permission for Use Service Part Return'
+  - name: permissions_headless_publish_nudges
+    description: 'Indicator: Profile Permission for Headless Publish Nudges'
+  - name: permissions_approval_admin
+    description: 'Indicator: Profile Permission for Approval Administrator'
+  - name: permissions_approval_designer
+    description: 'Indicator: Profile Permission for Approval Designer'
+  - name: permissions_your_account_cda_publish_events
+    description: 'Indicator: Profile Permission for Your Account Customer Data Application Publish Events'
+  - name: permissions_access_service_einstein
+    description: 'Indicator: Profile Permission for Access Service Einstein'
+  - name: permissions_view_recommendations
+    description: 'Indicator: Profile Permission for View Recommendations'
+  - name: permissions_prism_playground_user
+    description: 'Indicator: Profile Permission for Prism Playground User'
+  - name: permissions_salesforce_forecasting_user
+    description: 'Indicator: Profile Permission for Salesforce Forecasting User'
+  - name: permissions_modify_all_policy_center_policies
+    description: 'Indicator: Profile Permission for Modify All Policy Center Policies'
+  - name: permissions_view_all_policy_center_policies
+    description: 'Indicator: Profile Permission for View All Policy Center Policies'
+  - name: permissions_view_public_capstone_folders
+    description: 'Indicator: Profile Permission for View Public Capstone Folders'
+  - name: permissions_access_sf_drive
+    description: 'Indicator: Profile Permission for Access Salesforce Drive'
+  - name: permissions_app_framework_manage_app
+    description: 'Indicator: Profile Permission for Application Framework Manage Application'
+  - name: permissions_app_framework_view_app
+    description: 'Indicator: Profile Permission for Application Framework View Application'
+  - name: permissions_agentforce_service_agent_user
+    description: 'Indicator: Profile Permission for Agentforce Service Agent User'
+  - name: permissions_manage_agentforce_service_agent
+    description: 'Indicator: Profile Permission for Manage Agentforce Service Agent'
+  - name: permissions_decimal_quantity_runtime
+    description: 'Indicator: Profile Permission for Decimal Quantity Runtime'
+  - name: permissions_decimal_quantity_designtime
+    description: 'Indicator: Profile Permission for Decimal Quantity Design-Time'
+  - name: permissions_slack_from_tableau
+    description: 'Indicator: Profile Permission for Slack from Tableau'
+  - name: permissions_tableau_share_snapshot
+    description: 'Indicator: Profile Permission for Tableau Share Snapshot'
+  - name: permissions_access_banking_service_agent
+    description: 'Indicator: Profile Permission for Access Banking Service Agent'
+  - name: permissions_sales_action_plans_user_access
+    description: 'Indicator: Profile Permission for Sales Action Plans User Access'
+  - name: permissions_personalization_decisioning_user
+    description: 'Indicator: Profile Permission for Personalization Decisioning User'
+  - name: permissions_access_banking_relationship_assistance
+    description: 'Indicator: Profile Permission for Access Banking Relationship Assistance'
+  - name: permissions_unified_catalog_agent_perm
+    description: 'Indicator: Profile Permission for Unified Catalog Agent Permission'
+  - name: permissions_unified_catalog_runtime_perm
+    description: 'Indicator: Profile Permission for Unified Catalog Runtime Permission'
+  - name: permissions_unified_catalog_admin_perm
+    description: 'Indicator: Profile Permission for Unified Catalog Administrator Permission'
+  - name: permissions_can_do_act_as_user
+    description: 'Indicator: Profile Permission for Can Do Act as User'
+  - name: permissions_unified_catalog_design_ga_perm
+    description: 'Indicator: Profile Permission for Unified Catalog Design General Availability Permission'
+  - name: permissions_view_all_fields_global
+    description: 'Indicator: Profile Permission for View All Fields Global'
+  - name: permissions_manage_copied_file_download
+    description: 'Indicator: Profile Permission for Manage Copied File Download'
+  - name: permissions_manage_heroku_app_link
+    description: 'Indicator: Profile Permission for Manage Heroku Application Link'
+  - name: permissions_mng_ben_verf_for_assistive_agnt
+    description: 'Indicator: Profile Permission for Manage Benefit Verification for Assistive Agent'
+  - name: permissions_access_policy_agent
+    description: 'Indicator: Profile Permission for Access Policy Agent'
+  - name: permissions_mcp_metadata_api
+    description: 'Indicator: Profile Permission for Model Context Protocol Metadata API'
+  - name: permissions_app_framework_manage_template
+    description: 'Indicator: Profile Permission for Application Framework Manage Template'
+  - name: permissions_view_api_named_queries
+    description: 'Indicator: Profile Permission for View API Named Queries'
+  - name: permissions_manage_api_named_queries
+    description: 'Indicator: Profile Permission for Manage API Named Queries'
+  - name: permissions_prism_backoffice_user
+    description: 'Indicator: Profile Permission for Prism Back-Office User'
+  - name: permissions_access_wealth_advisor_agent
+    description: 'Indicator: Profile Permission for Access Wealth Advisor Agent'
+  - name: permissions_access_einstein_autofill
+    description: 'Indicator: Profile Permission for Access Einstein Autofill'
+  - name: permissions_user_can_deploy_store
+    description: 'Indicator: Profile Permission for User Can Deploy Store'
+  - name: permissions_modify_access_deny_policies
+    description: 'Indicator: Profile Permission for Modify Access Deny Policies'
+  - name: permissions_manage_access_policies
+    description: 'Indicator: Profile Permission for Manage Access Policies'
+  - name: permissions_view_access_policies
+    description: 'Indicator: Profile Permission for View Access Policies'
+  - name: permissions_modify_access_allow_policies
+    description: 'Indicator: Profile Permission for Modify Access Allow Policies'
+  - name: permissions_view_orchestrations_in_autom_app
+    description: 'Indicator: Profile Permission for View Orchestrations in Automation Application'
+  - name: permissions_territory_operations
+    description: 'Indicator: Profile Permission for Territory Operations'
+  - name: permissions_sales_insights_user
+    description: 'Indicator: Profile Permission for Sales Insights User'
+  - name: permissions_dpe_on_demand_access
+    description: 'Indicator: Profile Permission for Data Processing Engine on Demand Access'
+  - name: user_license_id
+    description: 'Identifier of the User License Assigned to the Profile'
+  - name: user_type
+    description: 'Category of User License Associated with the Profile'
+  - name: created_date
+    description: 'Date and Time When the Profile Was Created'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Profile'
+  - name: last_modified_date
+    description: 'Date and Time When the Profile Was Last Modified'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified the Profile'
+  - name: is_sso_enabled
+    description: 'Indicator: Single Sign-On Is Enabled for the Profile'
+  - name: description
+    description: 'Description of the Security Profile'
+  - name: last_viewed_date
+    description: 'Date and Time When the Profile Was Last Viewed by the Current User'
+  - name: last_referenced_date
+    description: 'Date and Time When the Profile Was Last Referenced by the Current User'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

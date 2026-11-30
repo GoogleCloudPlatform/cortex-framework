@@ -17,14 +17,16 @@ This data product exposes the following BigQuery data assets:
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
 | `currency_codes` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides a standardized, global dictionary of active currency codes from SAP TCURC, TCURT, and TCURX, translating raw technical codes into standard ISO-4217 references with accurate decimal configurations and multilingual names. The data is captured at the granularity of Client (System), Currency Key, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `exchange_rates` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides Delivers daily, fully-expanded conversion exchange rates between currency pairs from SAP TCURR and TCURF, enabling accurate financial conversions for cross-border transactions and consolidated financial auditing. The data is captured at the granularity of Client (System), Exchange Rate Type, From Currency, To Currency, and Exchange Rate Effective, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `exchange_rates` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides Delivers daily, fully-expanded conversion exchange rates between currency pairs from SAP TCURR and TCURF, enabling accurate financial conversions for cross-border transactions and consolidated financial auditing. The data is captured at the granularity of Client (System), Exchange Rate Type, From Currency, To Currency, and Exchange Rate Effective, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
     currency_codes {
         string client_mandt PK
-        string currency_key_waers PK
-        string language_key_spras PK
+        string currency_code_waers PK
+        string language_spras PK
     }
     exchange_rates {
         string client_mandt PK
@@ -109,3 +111,4 @@ This section details the critical engineering and design decisions behind the tr
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 24.06.2026 | Release | Release candidate validation completed. |
+| 17.11.2026 | Bug Fix | Guarded nullable `LEFT JOIN` unique key `language_spras` in `currency_codes` with `COALESCE(tcurt.spras, '')` and added incremental empty-sentinel cleanup; existing incremental deployments should run a one-time `--full-refresh` to purge legacy NULL-key rows. |

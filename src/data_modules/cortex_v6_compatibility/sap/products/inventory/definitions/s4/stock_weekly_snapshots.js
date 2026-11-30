@@ -19,31 +19,42 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
+const stockSnapshots = require("includes/cortex_v6_compatibility_stock_snapshots.js");
+
+const materializationType = tableConfig.materializationType || "incremental";
 
 const publishConfig = publish_config.getPublishConfig(
-  "incremental",
+  materializationType,
   tableConfig,
   moduleConfig,
   ["mandt", "werks", "matnr", "charg", "lgort", "bukrs", "stock_characteristic", "meins", "waers", "week_end_date"]
 );
 
-publish("stock_weekly_snapshots", { ...publishConfig, name: "stock_weekly_snapshots" }).query(
+// Incremental runs rebuild every week touched by newly replicated source rows, see
+// includes/cortex_v6_compatibility_stock_snapshots.js.
+publisher
+  .publish("stock_weekly_snapshots", publishConfig)
+  .preOps((ctx) =>
+    stockSnapshots.rebuildPreOps(ctx, {
+      sourceTable: ctx.ref(moduleConfig.sources.sapModule.datasetId, "matdoc"),
+      postingDate: "budat",
+      granularity: "WEEK(SUNDAY)",
+      periodColumn: "week_end_date",
+    })
+  )
+  .postOps((ctx) => stockSnapshots.watermarkPostOps(ctx, "week_end_date"))
+  .query(
   (ctx) => `
 WITH
   LastSnapshots AS (
     ${ctx.when(ctx.incremental(),
-      `SELECT
-        mandt, werks, matnr, charg, lgort, bukrs, meins, waers, stock_characteristic,
-        cal_year, cal_week,
-        week_end_date,
-        0 AS total_weekly_movement_quantity,
-        0 AS total_weekly_movement_amount,
-        quantity_weekly_cumulative AS start_quantity,
-        amount_weekly_cumulative AS start_amount
-      FROM
-        ${ctx.self()}
-      WHERE
-        week_end_date = (SELECT MAX(week_end_date) FROM ${ctx.self()})`,
+      stockSnapshots.lastSnapshotsQuery(ctx, {
+        stockKeys: ["mandt", "werks", "matnr", "charg", "lgort", "bukrs", "meins", "waers", "stock_characteristic"],
+        periodColumn: "week_end_date",
+        calendarColumn: "cal_week",
+        grain: "weekly",
+      }),
       
       `SELECT
         NULL AS mandt, NULL AS werks, NULL AS matnr, NULL AS charg, NULL AS lgort, NULL AS bukrs, NULL AS meins, NULL AS waers, NULL AS stock_characteristic,
@@ -60,24 +71,22 @@ WITH
   NewMovements AS (
     SELECT
       src.mandt,
-      src.werks,
+      COALESCE(src.werks,'') as werks,
       COALESCE(src.matnr,'') as matnr,
       COALESCE(src.charg,'') as charg,
       COALESCE(src.lgort,'') as lgort,
       COALESCE(src.bukrs,'') as bukrs,
       COALESCE(src.meins,'') as meins,
       COALESCE(src.waers,'') as waers,
-      StockCharacteristicsConfig.StockCharacteristic AS stock_characteristic,
-      EXTRACT(YEAR FROM LAST_DAY(datedim.Date, WEEK(SUNDAY))) AS cal_year,
-      EXTRACT(WEEK FROM LAST_DAY(datedim.Date, WEEK(SUNDAY))) AS cal_week,
-      LAST_DAY(datedim.Date, WEEK(SUNDAY)) AS week_end_date,
+      COALESCE(StockCharacteristicsConfig.StockCharacteristic,'') AS stock_characteristic,
+      EXTRACT(YEAR FROM ${stockSnapshots.periodEnd("src.budat", "WEEK(SUNDAY)")}) AS cal_year,
+      EXTRACT(WEEK FROM ${stockSnapshots.periodEnd("src.budat", "WEEK(SUNDAY)")}) AS cal_week,
+      ${stockSnapshots.periodEnd("src.budat", "WEEK(SUNDAY)")} AS week_end_date,
       SUM(src.dmbtr_stock) AS total_weekly_movement_amount,
-      SUM(src.stock_qty) AS total_weekly_movement_quantity
+      SUM(src.stock_qty) AS total_weekly_movement_quantity,
+      MAX(${stockSnapshots.sourceTimestamp("src.recordstamp")}) AS source_last_updated_at
     FROM
       ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 'matdoc')} AS src
-    LEFT JOIN
-      ${ctx.ref('calendar_date_dim')} AS datedim
-      ON src.budat = datedim.Date
     LEFT JOIN
       ${ctx.ref('StockCharacteristicsConfig')} AS StockCharacteristicsConfig
       ON src.mandt = StockCharacteristicsConfig.Client_MANDT
@@ -85,17 +94,19 @@ WITH
         AND IFNULL(src.bstaus_sg,'') = IFNULL(StockCharacteristicsConfig.StockCharacteristic_BSTAUS_SG,'')
     WHERE
       1 = 1
-      ${ctx.when(ctx.incremental(), `AND src.budat > (SELECT MAX(week_end_date) FROM ${ctx.self()})`)}
+      ${stockSnapshots.newPeriodsFilter(ctx, "src.budat", "WEEK(SUNDAY)", "week_end_date")}
     GROUP BY
+      -- Group by the same COALESCE expressions that are projected so NULL and
+      -- blank source values do not produce duplicate snapshot keys.
       src.mandt,
-      src.werks,
-      src.matnr,
-      src.charg,
-      src.meins,
-      src.waers,
-      src.lgort,
-      src.bukrs,
-      StockCharacteristicsConfig.StockCharacteristic,
+      COALESCE(src.werks,''),
+      COALESCE(src.matnr,''),
+      COALESCE(src.charg,''),
+      COALESCE(src.meins,''),
+      COALESCE(src.waers,''),
+      COALESCE(src.lgort,''),
+      COALESCE(src.bukrs,''),
+      COALESCE(StockCharacteristicsConfig.StockCharacteristic,''),
       cal_year,
       cal_week,
       week_end_date
@@ -108,7 +119,8 @@ WITH
       total_weekly_movement_quantity,
       total_weekly_movement_amount,
       0 AS start_quantity,
-      0 AS start_amount
+      0 AS start_amount,
+      source_last_updated_at
     FROM
       NewMovements
 
@@ -120,7 +132,8 @@ WITH
       total_weekly_movement_quantity,
       total_weekly_movement_amount,
       start_quantity,
-      start_amount
+      start_amount,
+      CAST(NULL AS TIMESTAMP) AS source_last_updated_at
     FROM
       LastSnapshots
     `)}
@@ -151,7 +164,8 @@ WITH
         PARTITION BY mandt, werks, matnr, charg, lgort, bukrs, stock_characteristic, meins, waers
         ORDER BY week_end_date ASC
         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-      ) AS amount_weekly_cumulative
+      ) AS amount_weekly_cumulative,
+      source_last_updated_at
     FROM
       CombinedData
   )
@@ -162,6 +176,6 @@ FROM
   CumulativeTotals
 WHERE
   1 = 1
-  ${ctx.when(ctx.incremental(), `AND week_end_date > (SELECT MAX(week_end_date) FROM ${ctx.self()})`)}
+  ${ctx.when(ctx.incremental(), `AND week_end_date > (SELECT COALESCE(MAX(week_end_date), DATE '0001-01-01') FROM ${ctx.self()})`)}
 `
 );

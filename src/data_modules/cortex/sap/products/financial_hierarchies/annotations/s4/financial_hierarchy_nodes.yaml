@@ -14,25 +14,26 @@
 
 description: This view is based on SAP S/4HANA Financial Accounting (FI), Controlling (CO)
   module in the Finance domain and provides Nodes of the financial hierarchies. Joined view of `hrrp_node`
-  and `hrrp_nodet`. The data is captured at the granularity of system default keys, ensuring a unique
-  audit trail for every record.
+  and `hrrp_nodet`. The data is captured at the granularity of Client (System), Hierarchy ID, Hierarchy
+  Version, Node Class, Hierarchy Node, Parent Node, Valid To, and Language Key, ensuring a unique audit
+  trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: hierarchy_id_hryid
-    description: Hierarchy Id, PK
+    description: Hierarchy Id
   - name: hierarchy_version_hryver
-    description: Hierarchy Version, PK
+    description: Hierarchy Version
   - name: node_class_nodecls
-    description: Node Class, PK
+    description: Node Class
   - name: hierarchy_node_hrynode
-    description: Hierarchy Node, PK
+    description: Hierarchy Node
   - name: parent_node_parnode
-    description: Hierarchy Parent Node, PK
+    description: Hierarchy Parent Node
   - name: valid_to_hryvalto
-    description: Valid to, PK
+    description: Valid to
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: valid_from_hryvalfrom
     description: Valid From
   - name: balance_indicator_balind

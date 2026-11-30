@@ -17,8 +17,10 @@ This data product exposes the following BigQuery data assets:
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
 | `accounts_payable` | This view is based on SAP S/4HANA Financial Accounting (FI) module in the Finance domain and provides a unified view of accounts payable from the SAP S/4HANA universal ledger journal entries (ACDOCA, BKPF, BSEG), filtered by Vendor account type to support cash-flow analytics and liability tracking. The data is captured at the granularity of Client (System), Company Code, Accounting Document Number, Fiscal Year, and Ledger G L Line Item, ensuring a unique audit trail for every record. | `SAP S/4HANA` |
-| `vendor_open_items` | This view is based on SAP ECC Financial Accounting (FI) module in the Finance domain and provides a detailed view of open vendor transaction line items from SAP ECC (BSIK) to support operational tracking and outstanding liability analysis. The data is captured at the granularity of Client (System), Company Code, Account Number Of Vendor Or Creditor, Accounting Document Number, Fiscal Year, and Document Line Item, ensuring a unique audit trail for every record. | `SAP ECC` |
-| `vendor_cleared_items` | This view is based on SAP ECC Financial Accounting (FI) module in the Finance domain and provides a detailed view of cleared vendor transaction line items from SAP ECC (BSAK) to support automated reconciliation and historical payment auditing. The data is captured at the granularity of Client (System), Company Code, Account Number Of Vendor Or Creditor, Accounting Document Number, Fiscal Year, and Document Line Item, ensuring a unique audit trail for every record. | `SAP ECC` |### Entity Relationship Diagram (ERD)
+| `vendor_open_items` | This view is based on SAP ECC Financial Accounting (FI) module in the Finance domain and provides a detailed view of open vendor transaction line items from SAP ECC (BSIK) to support operational tracking and outstanding liability analysis. The data is captured at the granularity of Client (System), Company Code, Fiscal Year, Accounting Document Number, and Document Line Item, ensuring a unique audit trail for every record. | `SAP ECC` |
+| `vendor_cleared_items` | This view is based on SAP ECC Financial Accounting (FI) module in the Finance domain and provides a detailed view of cleared vendor transaction line items from SAP ECC (BSAK) to support automated reconciliation and historical payment auditing. The data is captured at the granularity of Client (System), Company Code, Fiscal Year, Accounting Document Number, and Document Line Item, ensuring a unique audit trail for every record. | `SAP ECC` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
@@ -32,18 +34,16 @@ erDiagram
     vendor_cleared_items {
         string client_mandt PK
         string company_code_bukrs PK
-        string account_number_of_vendor_or_creditor_lifnr PK
-        string accounting_document_number_belnr PK
-        integer fiscal_year_gjahr PK
-        string document_line_item_buzei PK
+        string fiscal_year_gjahr PK
+        string document_number_belnr PK
+        string line_item_buzei PK
     }
     vendor_open_items {
         string client_mandt PK
         string company_code_bukrs PK
-        string account_number_of_vendor_or_creditor_lifnr PK
-        string accounting_document_number_belnr PK
-        integer fiscal_year_gjahr PK
-        string document_line_item_buzei PK
+        string fiscal_year_gjahr PK
+        string document_number_belnr PK
+        string line_item_buzei PK
     }
 ```
 
@@ -65,12 +65,9 @@ This section details the critical engineering and design decisions behind the tr
 
 ### A. Granularity & Primary Keys
 
-* `vendor_open_items` (ECC): One record per vendor transaction line item (defined by BSIK primary keys).
-* `vendor_cleared_items` (ECC): One record per cleared vendor transaction line item (defined by BSAK primary keys).
-* `accounts_payable` (S4): One record per vendor accounting entry line item (filtered by KOART = 'K' from ACDOCA joined to BKPF).
-* `vendor_open_items` (ECC): `client_mandt`, `company_code_bukrs`, `vendor_lifnr`, `sp_g_l_trans_type_umsks`, `special_g_l_ind_umskz`, `clearing_date_augdt`, `clearing_document_augbl`, `assignment_zuonr`, `fiscal_year_gjahr`, `document_number_belnr`, `line_item_buzei`.
-* `vendor_cleared_items` (ECC): Same as `vendor_open_items`.
-* `accounts_payable` (S4): `client_rclnt`, `ledger_rldnr`, `company_code_rbukrs`, `fiscal_year_gjahr`, `document_number_belnr`, `line_item_docln`.
+* `vendor_open_items` (ECC): One record per open vendor accounting document line item (`client_mandt`, `company_code_bukrs`, `fiscal_year_gjahr`, `document_number_belnr`, `line_item_buzei`). Nullable `BSIK` secondary-index columns (`umsks`, `umskz`, `augdt`, `augbl`, `zuonr`) and the redundant `vendor_lifnr` key are excluded from `uniqueKey` to align with the `BSEG` document key and prevent duplicate inserts on incremental merges.
+* `vendor_cleared_items` (ECC): One record per cleared vendor accounting document line item (`client_mandt`, `company_code_bukrs`, `fiscal_year_gjahr`, `document_number_belnr`, `line_item_buzei`). Nullable `BSAK` secondary-index columns (`umsks`, `umskz`, `augdt`, `augbl`, `zuonr`) and the redundant `vendor_lifnr` key are excluded from `uniqueKey` to align with the `BSEG` document key and prevent duplicate inserts on incremental merges.
+* `accounts_payable` (S4): One record per vendor accounting entry line item (filtered by KOART = 'K' from ACDOCA joined to BKPF): `client_rclnt`, `ledger_rldnr`, `company_code_rbukrs`, `fiscal_year_gjahr`, `document_number_belnr`, `line_item_docln`.
 
 ### B. Joins & Relationship Logic
 
@@ -104,4 +101,5 @@ This section details the critical engineering and design decisions behind the tr
 
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
-| 24.06.2026 | Release | Release candidate validation completed. |
+| 24.06.2026 | Release 7.0 | Release candidate validation completed. |
+| 27.11.2026 | Release 7.1 | - Added `TCURX` currency decimal-shift support for ECC `vendor_open_items`, `vendor_cleared_items` (joining `BKPF`), and S/4HANA `accounts_payable`.<br>- Restricted ECC `vendor_open_items` and `vendor_cleared_items` `uniqueKey` to the 5 non-null SAP FI keys (`client_mandt`, `company_code_bukrs`, `fiscal_year_gjahr`, `document_number_belnr`, `line_item_buzei`).<br>- Renamed 10 S/4HANA columns on `accounts_payable` (`bus_transac_type_bttype`, `..._bdgt_account_company_code`, `..._coco_number`, `..._invoice_mov_categ`, and 6 `..._service_document_*` columns).<br>- **IMPORTANT:** Existing 7.0.x deployments require a one-time targeted `--full-refresh` on S/4HANA `accounts_payable`, and on ECC `vendor_open_items`/`vendor_cleared_items` (mandatory when non-2-decimal currencies are posted, recommended otherwise; use `--vars='cortex_full_refresh=...'` if `data.security` is enabled). |

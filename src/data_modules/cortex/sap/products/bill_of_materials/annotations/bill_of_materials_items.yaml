@@ -18,15 +18,15 @@ description: This view is based on SAP S/4HANA or SAP ECC Production Planning (P
   trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: bill_of_material_category_stlty
-    description: Bill of Material Category, PK
+    description: Bill of Material Category
   - name: bill_of_material_stlnr
-    description: Bill of Material, PK
+    description: Bill of Material
   - name: item_node_stlkn
-    description: Item Node, PK
+    description: Item Node
   - name: counter_stpoz
-    description: Counter, PK
+    description: Counter
   - name: valid_from_datuv
     description: Valid From
   - name: technical_status_from_techv
@@ -269,16 +269,6 @@ fields:
     description: Goods Recipient
   - name: number_of_cu_instances_cufactor
     description: Number of Configuration Unit Instances
-  - name: deviation_values_fsh_vmkz
-    description: Deviation Values
-  - name: quantity_distribution_profile_fsh_pgqr
-    description: Quantity Distribution Profile
-  - name: quantity_distribution_profile_reference_fsh_pgqrrf
-    description: Quantity Distribution Profile Reference
-  - name: critical_component_fsh_critical_comp
-    description: Critical Component
-  - name: critical_level_fsh_critical_level
-    description: Critical Level
   - name: function_identifier_funcid
     description: Function Identifier
   - name: source_last_updated_at

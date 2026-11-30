@@ -1,0 +1,40 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+displayName: Supplier & Plant Weather Risk Insights
+description: Supply chain consumption data product for SAP Business Data Cloud (SAP BDC) and Google WeatherNext 3. Materializes the core SAP inbound delivery and vendor OTIF foundation table at the delivery item grain (Inbound Delivery Insights) alongside the 2,704-city Public Domain global and U.S. city coordinate reference directory (World City Directory), and provides a facility-to-facility weather risk consumption view geocoding physical supplier/supplying-plant dispatch origins (4-step SAP Origin Waterfall) and receiving SAP plants with SAP-native historical cycle times (Supplier & Plant Weather Risk Insights).
+category: consumption_product
+dependencies:
+  sapBdcAddress:
+    modulePath: sap_bdc.address
+  sapBdcCompany:
+    modulePath: sap_bdc.company
+  sapBdcDeliveryHeader:
+    modulePath: sap_bdc.delivery_header
+  sapBdcDeliveryItem:
+    modulePath: sap_bdc.delivery_item
+  sapBdcPlant:
+    modulePath: sap_bdc.plant
+  sapBdcProduct:
+    modulePath: sap_bdc.product
+  sapBdcPurchaseOrder:
+    modulePath: sap_bdc.purchaseorder
+  sapBdcSupplier:
+    modulePath: sap_bdc.supplier
+  weatherNext:
+    modulePath: cortex.external.weathernext
+builder: flat_product
+labels:
+  line_of_business: supply_chain
+  sap_module: sap_mm

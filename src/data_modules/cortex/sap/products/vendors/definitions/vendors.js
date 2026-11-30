@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -29,15 +30,155 @@ const publishConfig = publish_config.getPublishConfig(
   moduleConfig,
   [
     "client_mandt",
-    "account_number_of_vendor_or_creditor_lifnr",
-    "address_adrnr",
-    "valid_from_date_date_from",
-    "version_id_for_international_addresses_nation"
+    "account_number_of_vendor_or_creditor_lifnr"
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
     (ctx) => `
+WITH ranked_adrc AS (
+  SELECT
+    client,
+    addrnumber,
+    date_from,
+    TRIM(COALESCE(nation, '')) AS nation,
+    date_to,
+    title,
+    name1,
+    name2,
+    name3,
+    name4,
+    city1,
+    city2,
+    city_code,
+    cityp_code,
+    home_city,
+    cityh_code,
+    regiogroup,
+    post_code1,
+    post_code2,
+    post_code3,
+    po_box,
+    dont_use_p,
+    po_box_num,
+    po_box_loc,
+    city_code2,
+    po_box_reg,
+    po_box_cty,
+    transpzone,
+    street,
+    dont_use_s,
+    streetcode,
+    house_num1,
+    house_num2,
+    str_suppl1,
+    str_suppl2,
+    str_suppl3,
+    location,
+    building,
+    floor,
+    roomnumber,
+    country,
+    langu,
+    region,
+    addr_group,
+    flaggroups,
+    pers_addr,
+    sort1,
+    sort2,
+    deflt_comm,
+    tel_number,
+    tel_extens,
+    fax_number,
+    fax_extens,
+    county_code,
+    county,
+    township_code,
+    township,
+    mc_county,
+    mc_township,
+    xpcpt,
+    MAX(recordstamp) OVER (
+      PARTITION BY client, addrnumber
+    ) AS partition_recordstamp,
+    ROW_NUMBER() OVER (
+      PARTITION BY client, addrnumber
+      ORDER BY
+        IF(date_to = CAST('9999-12-31' AS DATE), 0, 1),
+        date_to DESC,
+        date_from DESC,
+        IF(COALESCE(nation, '') = '', 0, 1),
+        IFNULL(recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')) DESC
+    ) AS _rn
+  FROM ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "adrc")}
+  WHERE COALESCE(TRIM(nation), '') = ''
+),
+current_adrc AS (
+  SELECT
+    client,
+    addrnumber,
+    date_from,
+    nation,
+    date_to,
+    title,
+    name1,
+    name2,
+    name3,
+    name4,
+    city1,
+    city2,
+    city_code,
+    cityp_code,
+    home_city,
+    cityh_code,
+    regiogroup,
+    post_code1,
+    post_code2,
+    post_code3,
+    po_box,
+    dont_use_p,
+    po_box_num,
+    po_box_loc,
+    city_code2,
+    po_box_reg,
+    po_box_cty,
+    transpzone,
+    street,
+    dont_use_s,
+    streetcode,
+    house_num1,
+    house_num2,
+    str_suppl1,
+    str_suppl2,
+    str_suppl3,
+    location,
+    building,
+    floor,
+    roomnumber,
+    country,
+    langu,
+    region,
+    addr_group,
+    flaggroups,
+    pers_addr,
+    sort1,
+    sort2,
+    deflt_comm,
+    tel_number,
+    tel_extens,
+    fax_number,
+    fax_extens,
+    county_code,
+    county,
+    township_code,
+    township,
+    mc_county,
+    mc_township,
+    xpcpt,
+    partition_recordstamp AS recordstamp
+  FROM ranked_adrc
+  WHERE _rn = 1
+)
 SELECT
   lfa1.mandt as client_mandt,
   lfa1.lifnr as account_number_of_vendor_or_creditor_lifnr,
@@ -129,9 +270,9 @@ SELECT
   lfa1.stgdl as shipment_statistics_group_transportation_service_agent_stgdl,
   lfa1.emnfr as external_manufacturer_code_name_or_number_emnfr,
   lfa1.lfurl as uniform_resource_locator_lfurl,
-  lfa1.j_1kfrepre as name_of_representative_j_1_kfrepre,
-  lfa1.j_1kftbus as type_of_business_j_1_kftbus,
-  lfa1.j_1kftind as type_of_industry_j_1_kftind,
+  lfa1.j_1kfrepre as name_of_representative_j_1kfrepre,
+  lfa1.j_1kftbus as type_of_business_j_1kftbus,
+  lfa1.j_1kftind as type_of_industry_j_1kftind,
   lfa1.confs as status_of_change_authorization_central_confs,
   lfa1.updat as date_on_which_the_changes_were_confirmed_updat,
   lfa1.uptim as time_of_last_change_confirmation_uptim,
@@ -244,12 +385,10 @@ SELECT
   CURRENT_TIMESTAMP() AS bq_loaded_at
 FROM
   ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "lfa1")} AS lfa1
-LEFT JOIN 
-  ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 'adrc')} AS adrc
+LEFT JOIN
+  current_adrc AS adrc
   ON lfa1.mandt = adrc.client
   AND lfa1.adrnr = adrc.addrnumber
-  AND adrc.date_to = CAST('9999-12-31' AS DATE)
-  AND COALESCE(adrc.nation, '') = ''
 ${sql_helper.buildDynamicWhere([
   incremental.getFilter(ctx, ["lfa1", "adrc"])
 ])}

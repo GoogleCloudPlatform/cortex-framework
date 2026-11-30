@@ -19,9 +19,9 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   granularity of Client Client and Business Partner Partner, ensuring a unique audit trail for every record.
 fields:
   - name: client_client
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: business_partner_partner
-    description: Business Partner Number, PK
+    description: Business Partner Number
   - name: bp_category_type
     description: Business Partner Category
   - name: bp_type_bpkind

@@ -183,7 +183,7 @@ fields:
 - name: "is_org_centre"
   description: "Is Organizational Center"
 - name: "db_key"
-  description: "Db Key"
+  description: "Business Partner Technical GUID"
 - name: "valid_from"
   description: "Valid From"
 - name: "valid_to"

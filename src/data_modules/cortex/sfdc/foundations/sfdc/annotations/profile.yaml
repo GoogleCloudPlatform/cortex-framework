@@ -1,0 +1,1012 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: User profile defining user permissions, feature access, and administrative privileges.
+fields:
+- name: Id
+  description: Unique 18-character Salesforce record identifier.
+- name: Name
+  description: Name of the record.
+- name: PermissionsEmailSingle
+  description: Permission to email single.
+- name: PermissionsEmailMass
+  description: Permission to email mass.
+- name: PermissionsEditTask
+  description: Permission to edit task.
+- name: PermissionsEditEvent
+  description: Permission to edit event.
+- name: PermissionsExportReport
+  description: Permission to export report.
+- name: PermissionsImportPersonal
+  description: Permission to import personal.
+- name: PermissionsDataExport
+  description: Permission to data export.
+- name: PermissionsManageUsers
+  description: Permission to manage users.
+- name: PermissionsEditPublicFilters
+  description: Permission to edit public filters.
+- name: PermissionsEditPublicTemplates
+  description: Permission to edit public templates.
+- name: PermissionsModifyAllData
+  description: Permission to modify all data.
+- name: PermissionsEditBillingInfo
+  description: Permission to edit billing info.
+- name: PermissionsManageCases
+  description: Permission to manage cases.
+- name: PermissionsMassInlineEdit
+  description: Permission to mass inline edit.
+- name: PermissionsEditKnowledge
+  description: Permission to edit knowledge.
+- name: PermissionsManageKnowledge
+  description: Permission to manage knowledge.
+- name: PermissionsManageSolutions
+  description: Permission to manage solutions.
+- name: PermissionsCustomizeApplication
+  description: Permission to customize application.
+- name: PermissionsEditReadonlyFields
+  description: Permission to edit readonly fields.
+- name: PermissionsRunReports
+  description: Permission to run reports.
+- name: PermissionsViewSetup
+  description: Permission to view setup.
+- name: PermissionsTransferAnyEntity
+  description: Permission to transfer any entity.
+- name: PermissionsNewReportBuilder
+  description: Permission to new report builder.
+- name: PermissionsActivateContract
+  description: Permission to activate contract.
+- name: PermissionsActivateOrder
+  description: Permission to activate order.
+- name: PermissionsImportLeads
+  description: Permission to import leads.
+- name: PermissionsManageLeads
+  description: Permission to manage leads.
+- name: PermissionsTransferAnyLead
+  description: Permission to transfer any lead.
+- name: PermissionsViewAllData
+  description: Permission to view all data.
+- name: PermissionsEditPublicDocuments
+  description: Permission to edit public documents.
+- name: PermissionsViewEncryptedData
+  description: Permission to view encrypted data.
+- name: PermissionsEditBrandTemplates
+  description: Permission to edit brand templates.
+- name: PermissionsEditHtmlTemplates
+  description: Permission to edit html templates.
+- name: PermissionsChatterInternalUser
+  description: Permission to chatter internal user.
+- name: PermissionsManageEncryptionKeys
+  description: Permission to manage encryption keys.
+- name: PermissionsDeleteActivatedContract
+  description: Permission to delete activated contract.
+- name: PermissionsChatterInviteExternalUsers
+  description: Permission to chatter invite external users.
+- name: PermissionsSendSitRequests
+  description: Permission to send sit requests.
+- name: PermissionsApiUserOnly
+  description: Permission to api user only.
+- name: PermissionsManageRemoteAccess
+  description: Permission to manage remote access.
+- name: PermissionsCanUseNewDashboardBuilder
+  description: Permission to can use new dashboard builder.
+- name: PermissionsManageCategories
+  description: Permission to manage categories.
+- name: PermissionsConvertLeads
+  description: Permission to convert leads.
+- name: PermissionsPasswordNeverExpires
+  description: Permission to password never expires.
+- name: PermissionsUseTeamReassignWizards
+  description: Permission to use team reassign wizards.
+- name: PermissionsEditActivatedOrders
+  description: Permission to edit activated orders.
+- name: PermissionsInstallMultiforce
+  description: Permission to install multiforce.
+- name: PermissionsPublishMultiforce
+  description: Permission to publish multiforce.
+- name: PermissionsChatterOwnGroups
+  description: Permission to chatter own groups.
+- name: PermissionsEditOppLineItemUnitPrice
+  description: Permission to edit opp line item unit price.
+- name: PermissionsCreateMultiforce
+  description: Permission to create multiforce.
+- name: PermissionsBulkApiHardDelete
+  description: Permission to bulk api hard delete.
+- name: PermissionsInboundMigrationToolsUser
+  description: Permission to inbound migration tools user.
+- name: PermissionsSolutionImport
+  description: Permission to solution import.
+- name: PermissionsManageCallCenters
+  description: Permission to manage call centers.
+- name: PermissionsManageSynonyms
+  description: Permission to manage synonyms.
+- name: PermissionsOutboundMigrationToolsUser
+  description: Permission to outbound migration tools user.
+- name: PermissionsViewContent
+  description: Permission to view content.
+- name: PermissionsManageEmailClientConfig
+  description: Permission to manage email client config.
+- name: PermissionsEnableNotifications
+  description: Permission to enable notifications.
+- name: PermissionsIsSsoEnabled
+  description: Permission to is sso enabled.
+- name: PermissionsManageDataIntegrations
+  description: Permission to manage data integrations.
+- name: PermissionsDistributeFromPersWksp
+  description: Permission to distribute from pers wksp.
+- name: PermissionsViewDataCategories
+  description: Permission to view data categories.
+- name: PermissionsManageDataCategories
+  description: Permission to manage data categories.
+- name: PermissionsAuthorApex
+  description: Permission to author apex.
+- name: PermissionsManageMobile
+  description: Permission to manage mobile.
+- name: PermissionsApiEnabled
+  description: Permission to api enabled.
+- name: PermissionsManageCustomReportTypes
+  description: Permission to manage custom report types.
+- name: PermissionsEditCaseComments
+  description: Permission to edit case comments.
+- name: PermissionsTransferAnyCase
+  description: Permission to transfer any case.
+- name: PermissionsContentAdministrator
+  description: Permission to content administrator.
+- name: PermissionsCreateWorkspaces
+  description: Permission to create workspaces.
+- name: PermissionsManageContentPermissions
+  description: Permission to manage content permissions.
+- name: PermissionsManageContentProperties
+  description: Permission to manage content properties.
+- name: PermissionsManageContentTypes
+  description: Permission to manage content types.
+- name: PermissionsScheduleJob
+  description: Permission to schedule job.
+- name: PermissionsManageExchangeConfig
+  description: Permission to manage exchange config.
+- name: PermissionsManageAnalyticSnapshots
+  description: Permission to manage analytic snapshots.
+- name: PermissionsScheduleReports
+  description: Permission to schedule reports.
+- name: PermissionsManageBusinessHourHolidays
+  description: Permission to manage business hour holidays.
+- name: PermissionsManageEntitlements
+  description: Permission to manage entitlements.
+- name: PermissionsManageDynamicDashboards
+  description: Permission to manage dynamic dashboards.
+- name: PermissionsCustomSidebarOnAllPages
+  description: Permission to custom sidebar on all pages.
+- name: PermissionsManageInteraction
+  description: Permission to manage interaction.
+- name: PermissionsViewMyTeamsDashboards
+  description: Permission to view my teams dashboards.
+- name: PermissionsModerateChatter
+  description: Permission to moderate chatter.
+- name: PermissionsResetPasswords
+  description: Permission to reset passwords.
+- name: PermissionsFlowUFLRequired
+  description: Permission to flow ufl required.
+- name: PermissionsCanInsertFeedSystemFields
+  description: Permission to can insert feed system fields.
+- name: PermissionsActivitiesAccess
+  description: Permission to activities access.
+- name: PermissionsManageKnowledgeImportExport
+  description: Permission to manage knowledge import export.
+- name: PermissionsUseInboxSchedulingOnBehalfOf
+  description: Permission to use inbox scheduling on behalf of.
+- name: PermissionsEmailTemplateManagement
+  description: Permission to email template management.
+- name: PermissionsEmailAdministration
+  description: Permission to email administration.
+- name: PermissionsManageChatterMessages
+  description: Permission to manage chatter messages.
+- name: PermissionsAllowEmailIC
+  description: Permission to allow email ic.
+- name: PermissionsChatterFileLink
+  description: Permission to chatter file link.
+- name: PermissionsForceTwoFactor
+  description: Permission to force two factor.
+- name: PermissionsViewEventLogFiles
+  description: Permission to view event log files.
+- name: PermissionsManageNetworks
+  description: Permission to manage networks.
+- name: PermissionsManageAuthProviders
+  description: Permission to manage auth providers.
+- name: PermissionsRunFlow
+  description: Permission to run flow.
+- name: PermissionsCreateCustomizeDashboards
+  description: Permission to create customize dashboards.
+- name: PermissionsCreateDashboardFolders
+  description: Permission to create dashboard folders.
+- name: PermissionsViewPublicDashboards
+  description: Permission to view public dashboards.
+- name: PermissionsManageDashbdsInPubFolders
+  description: Permission to manage dashbds in pub folders.
+- name: PermissionsCreateCustomizeReports
+  description: Permission to create customize reports.
+- name: PermissionsCreateReportFolders
+  description: Permission to create report folders.
+- name: PermissionsViewPublicReports
+  description: Permission to view public reports.
+- name: PermissionsManageReportsInPubFolders
+  description: Permission to manage reports in pub folders.
+- name: PermissionsEditMyDashboards
+  description: Permission to edit my dashboards.
+- name: PermissionsEditMyReports
+  description: Permission to edit my reports.
+- name: PermissionsViewAllUsers
+  description: Permission to view all users.
+- name: PermissionsAllowUniversalSearch
+  description: Permission to allow universal search.
+- name: PermissionsConnectOrgToEnvironmentHub
+  description: Permission to connect org to environment hub.
+- name: PermissionsCreateCustomizeFilters
+  description: Permission to create customize filters.
+- name: PermissionsContentHubUser
+  description: Permission to content hub user.
+- name: PermissionsGovernNetworks
+  description: Permission to govern networks.
+- name: PermissionsSalesConsole
+  description: Permission to sales console.
+- name: PermissionsTwoFactorApi
+  description: Permission to two factor api.
+- name: PermissionsDeleteTopics
+  description: Permission to delete topics.
+- name: PermissionsEditTopics
+  description: Permission to edit topics.
+- name: PermissionsCreateTopics
+  description: Permission to create topics.
+- name: PermissionsAssignTopics
+  description: Permission to assign topics.
+- name: PermissionsIdentityEnabled
+  description: Permission to identity enabled.
+- name: PermissionsIdentityConnect
+  description: Permission to identity connect.
+- name: PermissionsAllowViewKnowledge
+  description: Permission to allow view knowledge.
+- name: PermissionsUseAnyApiClient
+  description: Permission to use any api client.
+- name: PermissionsContentWorkspaces
+  description: Permission to content workspaces.
+- name: PermissionsCreateWorkBadgeDefinition
+  description: Permission to create work badge definition.
+- name: PermissionsManageSearchPromotionRules
+  description: Permission to manage search promotion rules.
+- name: PermissionsCustomMobileAppsAccess
+  description: Permission to custom mobile apps access.
+- name: PermissionsViewHelpLink
+  description: Permission to view help link.
+- name: PermissionsManageProfilesPermissionsets
+  description: Permission to manage profiles permissionsets.
+- name: PermissionsAssignPermissionSets
+  description: Permission to assign permission sets.
+- name: PermissionsManageRoles
+  description: Permission to manage roles.
+- name: PermissionsManageIpAddresses
+  description: Permission to manage ip addresses.
+- name: PermissionsManageSharing
+  description: Permission to manage sharing.
+- name: PermissionsManageInternalUsers
+  description: Permission to manage internal users.
+- name: PermissionsManagePasswordPolicies
+  description: Permission to manage password policies.
+- name: PermissionsManageLoginAccessPolicies
+  description: Permission to manage login access policies.
+- name: PermissionsViewPlatformEvents
+  description: Permission to view platform events.
+- name: PermissionsManageCustomPermissions
+  description: Permission to manage custom permissions.
+- name: PermissionsCanVerifyComment
+  description: Permission to can verify comment.
+- name: PermissionsManageUnlistedGroups
+  description: Permission to manage unlisted groups.
+- name: PermissionsStdAutomaticActivityCapture
+  description: Permission to std automatic activity capture.
+- name: PermissionsFreezeUsers
+  description: Permission to freeze users.
+- name: PermissionsInsightsAppDashboardEditor
+  description: Permission to insights app dashboard editor.
+- name: PermissionsManageTwoFactor
+  description: Permission to manage two factor.
+- name: PermissionsInsightsAppUser
+  description: Permission to insights app user.
+- name: PermissionsInsightsAppAdmin
+  description: Permission to insights app admin.
+- name: PermissionsInsightsAppEltEditor
+  description: Permission to insights app elt editor.
+- name: PermissionsInsightsAppUploadUser
+  description: Permission to insights app upload user.
+- name: PermissionsInsightsCreateApplication
+  description: Permission to insights create application.
+- name: PermissionsDebugApex
+  description: Permission to debug apex.
+- name: PermissionsLightningExperienceUser
+  description: Permission to lightning experience user.
+- name: PermissionsViewDataLeakageEvents
+  description: Permission to view data leakage events.
+- name: PermissionsConfigCustomRecs
+  description: Permission to config custom recs.
+- name: PermissionsSubmitMacrosAllowed
+  description: Permission to submit macros allowed.
+- name: PermissionsBulkMacrosAllowed
+  description: Permission to bulk macros allowed.
+- name: PermissionsShareInternalArticles
+  description: Permission to share internal articles.
+- name: PermissionsManageSessionPermissionSets
+  description: Permission to manage session permission sets.
+- name: PermissionsManageTemplatedApp
+  description: Permission to manage templated app.
+- name: PermissionsUseTemplatedApp
+  description: Permission to use templated app.
+- name: PermissionsSendAnnouncementEmails
+  description: Permission to send announcement emails.
+- name: PermissionsChatterEditOwnPost
+  description: Permission to chatter edit own post.
+- name: PermissionsChatterEditOwnRecordPost
+  description: Permission to chatter edit own record post.
+- name: PermissionsAdminAnalyticsUser
+  description: Permission to admin analytics user.
+- name: PermissionsCreateAuditFields
+  description: Permission to create audit fields.
+- name: PermissionsUpdateWithInactiveOwner
+  description: Permission to update with inactive owner.
+- name: PermissionsWaveTrendReports
+  description: Permission to wave trend reports.
+- name: PermissionsWaveTabularDownload
+  description: Permission to wave tabular download.
+- name: PermissionsWaveCommunityUser
+  description: Permission to wave community user.
+- name: PermissionsManageSandboxes
+  description: Permission to manage sandboxes.
+- name: PermissionsAutomaticActivityCapture
+  description: Permission to automatic activity capture.
+- name: PermissionsImportCustomObjects
+  description: Permission to import custom objects.
+- name: PermissionsSalesforceIQInbox
+  description: Permission to salesforce iq inbox.
+- name: PermissionsDelegatedTwoFactor
+  description: Permission to delegated two factor.
+- name: PermissionsChatterComposeUiCodesnippet
+  description: Permission to chatter compose ui codesnippet.
+- name: PermissionsSelectFilesFromSalesforce
+  description: Permission to select files from salesforce.
+- name: PermissionsModerateNetworkUsers
+  description: Permission to moderate network users.
+- name: PermissionsMergeTopics
+  description: Permission to merge topics.
+- name: PermissionsViewForecastingPredictive
+  description: Permission to view forecasting predictive.
+- name: PermissionsSubscribeToLightningReports
+  description: Permission to subscribe to lightning reports.
+- name: PermissionsManagePvtRptsAndDashbds
+  description: Permission to manage pvt rpts and dashbds.
+- name: PermissionsAllowLightningLogin
+  description: Permission to allow lightning login.
+- name: PermissionsLeadScoreUser
+  description: Permission to lead score user.
+- name: PermissionsCampaignInfluence2
+  description: Permission to campaign influence 2.
+- name: PermissionsViewDataAssessment
+  description: Permission to view data assessment.
+- name: PermissionsRemoveDirectMessageMembers
+  description: Permission to remove direct message members.
+- name: PermissionsCanApproveFeedPost
+  description: Permission to can approve feed post.
+- name: PermissionsAddDirectMessageMembers
+  description: Permission to add direct message members.
+- name: PermissionsAllowViewEditConvertedLeads
+  description: Permission to allow view edit converted leads.
+- name: PermissionsShowCompanyNameAsUserBadge
+  description: Permission to show company name as user badge.
+- name: PermissionsAccessCMC
+  description: Permission to access cmc.
+- name: PermissionsArchiveArticles
+  description: Permission to archive articles.
+- name: PermissionsPublishArticles
+  description: Permission to publish articles.
+- name: PermissionsViewHealthCheck
+  description: Permission to view health check.
+- name: PermissionsManageHealthCheck
+  description: Permission to manage health check.
+- name: PermissionsPackaging2
+  description: Permission to packaging 2.
+- name: PermissionsManageCertificates
+  description: Permission to manage certificates.
+- name: PermissionsCreateReportInLightning
+  description: Permission to create report in lightning.
+- name: PermissionsPreventClassicExperience
+  description: Permission to prevent classic experience.
+- name: PermissionsHideReadByList
+  description: Permission to hide read by list.
+- name: PermissionsOpportunityScoreUser
+  description: Permission to opportunity score user.
+- name: PermissionsSubmitForTranslation
+  description: Permission to submit for translation.
+- name: PermissionsEditTranslation
+  description: Permission to edit translation.
+- name: PermissionsPublishTranslation
+  description: Permission to publish translation.
+- name: PermissionsListEmailSend
+  description: Permission to list email send.
+- name: PermissionsFeedPinning
+  description: Permission to feed pinning.
+- name: PermissionsChangeDashboardColors
+  description: Permission to change dashboard colors.
+- name: PermissionsManageRecommendationStrategies
+  description: Permission to manage recommendation strategies.
+- name: PermissionsManagePropositions
+  description: Permission to manage propositions.
+- name: PermissionsCloseConversations
+  description: Permission to close conversations.
+- name: PermissionsSubscribeReportRolesGrps
+  description: Permission to subscribe report roles grps.
+- name: PermissionsSubscribeDashboardRolesGrps
+  description: Permission to subscribe dashboard roles grps.
+- name: PermissionsUseWebLink
+  description: Permission to use web link.
+- name: PermissionsHasUnlimitedNBAExecutions
+  description: Permission to has unlimited nba executions.
+- name: PermissionsViewOnlyEmbeddedAppUser
+  description: Permission to view only embedded app user.
+- name: PermissionsViewAllActivities
+  description: Permission to view all activities.
+- name: PermissionsSubscribeReportToOtherUsers
+  description: Permission to subscribe report to other users.
+- name: PermissionsLightningConsoleAllowedForUser
+  description: Permission to lightning console allowed for user.
+- name: PermissionsSubscribeReportsRunAsUser
+  description: Permission to subscribe reports run as user.
+- name: PermissionsSubscribeToLightningDashboards
+  description: Permission to subscribe to lightning dashboards.
+- name: PermissionsSubscribeDashboardToOtherUsers
+  description: Permission to subscribe dashboard to other users.
+- name: PermissionsCreateLtngTempInPub
+  description: Permission to create ltng temp in pub.
+- name: PermissionsTransactionalEmailSend
+  description: Permission to transactional email send.
+- name: PermissionsViewPrivateStaticResources
+  description: Permission to view private static resources.
+- name: PermissionsCreateLtngTempFolder
+  description: Permission to create ltng temp folder.
+- name: PermissionsApexRestServices
+  description: Permission to apex rest services.
+- name: PermissionsEnableCommunityAppLauncher
+  description: Permission to enable community app launcher.
+- name: PermissionsGiveRecognitionBadge
+  description: Permission to give recognition badge.
+- name: PermissionsCanRunAnalysis
+  description: Permission to can run analysis.
+- name: PermissionsSalesforceIQInternal
+  description: Permission to salesforce iq internal.
+- name: PermissionsUseMySearch
+  description: Permission to use my search.
+- name: PermissionsLtngPromoReserved01UserPerm
+  description: Permission to ltng promo reserved 01 user perm.
+- name: PermissionsManageSubscriptions
+  description: Permission to manage subscriptions.
+- name: PermissionsWaveManagePrivateAssetsUser
+  description: Permission to wave manage private assets user.
+- name: PermissionsCanEditDataPrepRecipe
+  description: Permission to can edit data prep recipe.
+- name: PermissionsAddAnalyticsRemoteConnections
+  description: Permission to add analytics remote connections.
+- name: PermissionsManageSurveys
+  description: Permission to manage surveys.
+- name: PermissionsUseAssistantDialog
+  description: Permission to use assistant dialog.
+- name: PermissionsUseQuerySuggestions
+  description: Permission to use query suggestions.
+- name: PermissionsRecordVisibilityAPI
+  description: Permission to record visibility api.
+- name: PermissionsViewRoles
+  description: Permission to view roles.
+- name: PermissionsCanManageMaps
+  description: Permission to can manage maps.
+- name: PermissionsLMOutboundMessagingUserPerm
+  description: Permission to lm outbound messaging user perm.
+- name: PermissionsModifyDataClassification
+  description: Permission to modify data classification.
+- name: PermissionsPrivacyDataAccess
+  description: Permission to privacy data access.
+- name: PermissionsQueryAllFiles
+  description: Permission to query all files.
+- name: PermissionsModifyMetadata
+  description: Permission to modify metadata.
+- name: PermissionsManageCMS
+  description: Permission to manage cms.
+- name: PermissionsSandboxTestingInCommunityApp
+  description: Permission to sandbox testing in community app.
+- name: PermissionsCanEditPrompts
+  description: Permission to can edit prompts.
+- name: PermissionsViewUserPII
+  description: Permission to view user pii.
+- name: PermissionsViewDraftArticles
+  description: Permission to view draft articles.
+- name: PermissionsViewArchivedArticles
+  description: Permission to view archived articles.
+- name: PermissionsManageHubConnections
+  description: Permission to manage hub connections.
+- name: PermissionsB2BMarketingAnalyticsUser
+  description: Permission to b 2 b marketing analytics user.
+- name: PermissionsTraceXdsQueries
+  description: Permission to trace xds queries.
+- name: PermissionsSCEViewAllData
+  description: Permission to sce view all data.
+- name: PermissionsViewSecurityCommandCenter
+  description: Permission to view security command center.
+- name: PermissionsViewAllCustomSettings
+  description: Permission to view all custom settings.
+- name: PermissionsViewAllForeignKeyNames
+  description: Permission to view all foreign key names.
+- name: PermissionsAddWaveNotificationRecipients
+  description: Permission to add wave notification recipients.
+- name: PermissionsHeadlessCMSAccess
+  description: Permission to headless cms access.
+- name: PermissionsLMEndMessagingSessionUserPerm
+  description: Permission to lm end messaging session user perm.
+- name: PermissionsConsentApiUpdate
+  description: Permission to consent api update.
+- name: PermissionsManageDSARPolicies
+  description: Permission to manage dsar policies.
+- name: PermissionsExecuteDSARPolicies
+  description: Permission to execute dsar policies.
+- name: PermissionsAccessContentBuilder
+  description: Permission to access content builder.
+- name: PermissionsEmployeeExperience
+  description: Permission to employee experience.
+- name: PermissionsAccountSwitcherUser
+  description: Permission to account switcher user.
+- name: PermissionsViewAnomalyEvents
+  description: Permission to view anomaly events.
+- name: PermissionsManageC360AConnections
+  description: Permission to manage c 360 a connections.
+- name: PermissionsManageReleaseUpdates
+  description: Permission to manage release updates.
+- name: PermissionsViewAllProfiles
+  description: Permission to view all profiles.
+- name: PermissionsSkipIdentityConfirmation
+  description: Permission to skip identity confirmation.
+- name: PermissionsLearningManager
+  description: Permission to learning manager.
+- name: PermissionsSendCustomNotifications
+  description: Permission to send custom notifications.
+- name: PermissionsPackaging2Delete
+  description: Permission to packaging 2 delete.
+- name: PermissionsCallCoachingUser
+  description: Permission to call coaching user.
+- name: PermissionsViewRestrictionAndScopingRules
+  description: Permission to view restriction and scoping rules.
+- name: PermissionsAllowERIBasicAccess
+  description: Permission to allow eri basic access.
+- name: PermissionsDecisionTableExecUserAccess
+  description: Permission to decision table exec user access.
+- name: PermissionsFSCComprehensiveUserAccess
+  description: Permission to fsc comprehensive user access.
+- name: PermissionsFinancialServices2UserAccess
+  description: Permission to financial services 2 user access.
+- name: PermissionsBotManageBots
+  description: Permission to bot manage bots.
+- name: PermissionsBotManageBotsTrainingData
+  description: Permission to bot manage bots training data.
+- name: PermissionsOmniStudioRuntime
+  description: Permission to omni studio runtime.
+- name: PermissionsOmniStudioDesigner
+  description: Permission to omni studio designer.
+- name: PermissionsOmniStudioRuntimeCC
+  description: Permission to omni studio runtime cc.
+- name: PermissionsManageTrustMeasures
+  description: Permission to manage trust measures.
+- name: PermissionsViewTrustMeasures
+  description: Permission to view trust measures.
+- name: PermissionsVideoConferenceZoomUser
+  description: Permission to video conference zoom user.
+- name: PermissionsManageLearningReporting
+  description: Permission to manage learning reporting.
+- name: PermissionsIsotopeCToCUser
+  description: Permission to isotope c to c user.
+- name: PermissionsUseSvcCatalog
+  description: Permission to use svc catalog.
+- name: PermissionsManageSvcCatalog
+  description: Permission to manage svc catalog.
+- name: PermissionsManagePreferenceCenter
+  description: Permission to manage preference center.
+- name: PermissionsCanAccessCE
+  description: Permission to can access ce.
+- name: PermissionsHasUnlimitedErbScoringRequests
+  description: Permission to has unlimited erb scoring requests.
+- name: PermissionsFSCAlertFrameworkUserAccess
+  description: Permission to fsc alert framework user access.
+- name: PermissionsSalesforceMeetingsUserPerm
+  description: Permission to salesforce meetings user perm.
+- name: PermissionsIsotopeAccess
+  description: Permission to isotope access.
+- name: PermissionsIsotopeLEX
+  description: Permission to isotope lex.
+- name: PermissionsExplainabilityUserAccess
+  description: Permission to explainability user access.
+- name: PermissionsExplainabilityCmtyAccess
+  description: Permission to explainability cmty access.
+- name: PermissionsQuipMetricsAccess
+  description: Permission to quip metrics access.
+- name: PermissionsQuipUserEngagementMetrics
+  description: Permission to quip user engagement metrics.
+- name: PermissionsIdentityVerificationUserAccess
+  description: Permission to identity verification user access.
+- name: PermissionsServiceExcellencePlatformUser
+  description: Permission to service excellence platform user.
+- name: PermissionsTransactionSecurityExempt
+  description: Permission to transaction security exempt.
+- name: PermissionsInteractionCalcUserPerm
+  description: Permission to interaction calc user perm.
+- name: PermissionsInteractionCalcAdminPerm
+  description: Permission to interaction calc admin perm.
+- name: PermissionsAssessmentPlatformUser
+  description: Permission to assessment platform user.
+- name: PermissionsManageExternalConnections
+  description: Permission to manage external connections.
+- name: PermissionsUseSubscriptionEmails
+  description: Permission to use subscription emails.
+- name: PermissionsAIViewInsightObjects
+  description: Permission to ai view insight objects.
+- name: PermissionsAICreateInsightObjects
+  description: Permission to ai create insight objects.
+- name: PermissionsViewMLModels
+  description: Permission to view ml models.
+- name: PermissionsLifecycleManagementAPIUser
+  description: Permission to lifecycle management api user.
+- name: PermissionsManageDataProcessingEngine
+  description: Permission to manage data processing engine.
+- name: PermissionsDocGenDesigner
+  description: Permission to doc gen designer.
+- name: PermissionsDocGenRuntimeUser
+  description: Permission to doc gen runtime user.
+- name: PermissionsDocGenRuntimeCCUser
+  description: Permission to doc gen runtime cc user.
+- name: PermissionsLeadScoreResultPublisher
+  description: Permission to lead score result publisher.
+- name: PermissionsManageGlobalPrivacyCenterVO
+  description: Permission to manage global privacy center vo.
+- name: PermissionsNativeWebviewScrolling
+  description: Permission to native webview scrolling.
+- name: PermissionsViewDeveloperName
+  description: Permission to view developer name.
+- name: PermissionsClientSecretRotation
+  description: Permission to client secret rotation.
+- name: PermissionsIndustriesEpcNextPilot
+  description: Permission to industries epc next pilot.
+- name: PermissionsUpdateReportTypeReferences
+  description: Permission to update report type references.
+- name: PermissionsAccessToServiceProcess
+  description: Permission to access to service process.
+- name: PermissionsManagePrivacyHold
+  description: Permission to manage privacy hold.
+- name: PermissionsManageOrchInstsAndWorkItems
+  description: Permission to manage orch insts and work items.
+- name: PermissionsCMSECEAuthoringAccess
+  description: Permission to cmsece authoring access.
+- name: PermissionsVideoConferenceTeamsUser
+  description: Permission to video conference teams user.
+- name: PermissionsManageDataspaceScope
+  description: Permission to manage dataspace scope.
+- name: PermissionsConfigureDataspaceScope
+  description: Permission to configure dataspace scope.
+- name: PermissionsViewClientSecret
+  description: Permission to view client secret.
+- name: PermissionsManagePrivacyCenterPolicies
+  description: Permission to manage privacy center policies.
+- name: PermissionsManageRetentionStores
+  description: Permission to manage retention stores.
+- name: PermissionsManageDevSandboxes
+  description: Permission to manage dev sandboxes.
+- name: PermissionsCdcReportingCreateReports
+  description: Permission to cdc reporting create reports.
+- name: PermissionsCdcReportingViewReports
+  description: Permission to cdc reporting view reports.
+- name: PermissionsCdcReportingManageFolders
+  description: Permission to cdc reporting manage folders.
+- name: PermissionsExternalClientAppDeveloper
+  description: Permission to external client app developer.
+- name: PermissionsExternalClientAppAdmin
+  description: Permission to external client app admin.
+- name: PermissionsAECommunityAccess
+  description: Permission to ae community access.
+- name: PermissionsExternalClientAppViewer
+  description: Permission to external client app viewer.
+- name: PermissionsVideoConferenceMeetUser
+  description: Permission to video conference meet user.
+- name: PermissionsDeleteCrMemoAndInvoice
+  description: Permission to delete cr memo and invoice.
+- name: PermissionsEmbeddedMessagingAgent
+  description: Permission to embedded messaging agent.
+- name: PermissionsManageNamedCredentials
+  description: Permission to manage named credentials.
+- name: PermissionsCanInitiateMessagingSessions
+  description: Permission to can initiate messaging sessions.
+- name: PermissionsEinsteinGPTSalesEmailsUser
+  description: Permission to einstein gpt sales emails user.
+- name: PermissionsManageDataMaskPolicies
+  description: Permission to manage data mask policies.
+- name: PermissionsManageProductCatalog
+  description: Permission to manage product catalog.
+- name: PermissionsViewProductCatalogObjects
+  description: Permission to view product catalog objects.
+- name: PermissionsProductCatalogApiAccess
+  description: Permission to product catalog api access.
+- name: PermissionsProductDiscoveryUser
+  description: Permission to product discovery user.
+- name: PermissionsCanUpdateEmailMessage
+  description: Permission to can update email message.
+- name: PermissionsDownloadPackageVersionZips
+  description: Permission to download package version zips.
+- name: PermissionsEGPTSalesSummariesUser
+  description: Permission to egpt sales summaries user.
+- name: PermissionsPreviewExperienceUser
+  description: Permission to preview experience user.
+- name: PermissionsCodeBuilderUser
+  description: Permission to code builder user.
+- name: PermissionsViewContentTaxonomy
+  description: Permission to view content taxonomy.
+- name: PermissionsManageContentTaxonomy
+  description: Permission to manage content taxonomy.
+- name: PermissionsReassignOrchestrationWorkItems
+  description: Permission to reassign orchestration work items.
+- name: PermissionsManageOrchestrationRuns
+  description: Permission to manage orchestration runs.
+- name: PermissionsDigitalLendingUser
+  description: Permission to digital lending user.
+- name: PermissionsManageCertificatesExpiration
+  description: Permission to manage certificates expiration.
+- name: PermissionsManageProductDiscovery
+  description: Permission to manage product discovery.
+- name: PermissionsEnableIPFSUpload
+  description: Permission to enable ipfs upload.
+- name: PermissionsEnableBCTransactionPolling
+  description: Permission to enable bc transaction polling.
+- name: PermissionsLobbyManagementUserAccess
+  description: Permission to lobby management user access.
+- name: PermissionsProductCatalogMgmtBaseCCUser
+  description: Permission to product catalog mgmt base cc user.
+- name: PermissionsProductCatalogMgmtApiCCAccess
+  description: Permission to product catalog mgmt api cc access.
+- name: PermissionsProductCatalogMgmtBasePCUser
+  description: Permission to product catalog mgmt base pc user.
+- name: PermissionsProductCatalogMgmtApiPCAccess
+  description: Permission to product catalog mgmt api pc access.
+- name: PermissionsOrgPerformanceAccess
+  description: Permission to org performance access.
+- name: PermissionsPerformanceAnalysisAccess
+  description: Permission to performance analysis access.
+- name: PermissionsMonitorLoginHistory
+  description: Permission to monitor login history.
+- name: PermissionsRunDecisionMatrix
+  description: Permission to run decision matrix.
+- name: PermissionsRunExpressionSet
+  description: Permission to run expression set.
+- name: PermissionsEnhancedSalesMobileExp
+  description: Permission to enhanced sales mobile exp.
+- name: PermissionsCanViewDataPrepRecipe
+  description: Permission to can view data prep recipe.
+- name: PermissionsSimpleCsvDataImportUser
+  description: Permission to simple csv data import user.
+- name: PermissionsAdvancedCsvDataImportUser
+  description: Permission to advanced csv data import user.
+- name: PermissionsAccessToComplaintMgmt
+  description: Permission to access to complaint mgmt.
+- name: PermissionsAccessToDisputeManagement
+  description: Permission to access to dispute management.
+- name: PermissionsPersonalizedFinanceUserAccess
+  description: Permission to personalized finance user access.
+- name: PermissionsBREAlertsUserAccess
+  description: Permission to bre alerts user access.
+- name: PermissionsCustomAppsOnFSMobile
+  description: Permission to custom apps on fs mobile.
+- name: PermissionsStageManagementDesignUser
+  description: Permission to stage management design user.
+- name: PermissionsSegmentIntelligenceUser
+  description: Permission to segment intelligence user.
+- name: PermissionsFSCArcGraphCommunityUser
+  description: Permission to fsc arc graph community user.
+- name: PermissionsManageCdpMlModels
+  description: Permission to manage cdp ml models.
+- name: PermissionsDigitalLendingAdminUser
+  description: Permission to digital lending admin user.
+- name: PermissionsActivateSystemModeFlows
+  description: Permission to activate system mode flows.
+- name: PermissionsPersonalizationPlatform
+  description: Permission to personalization platform.
+- name: PermissionsLeadInspectorUser
+  description: Permission to lead inspector user.
+- name: PermissionsContactInspectorUser
+  description: Permission to contact inspector user.
+- name: PermissionsManageIntegrationConnections
+  description: Permission to manage integration connections.
+- name: PermissionsTableauCreateDashboard
+  description: Permission to tableau create dashboard.
+- name: PermissionsTableauViewDashboard
+  description: Permission to tableau view dashboard.
+- name: PermissionsManageFilesAndAttachments
+  description: Permission to manage files and attachments.
+- name: PermissionsUseServiceCatalogForGuest
+  description: Permission to use service catalog for guest.
+- name: PermissionsRunCatalogItemsOnBehalfOf
+  description: Permission to run catalog items on behalf of.
+- name: PermissionsMobileMessagingAgent
+  description: Permission to mobile messaging agent.
+- name: PermissionsTableauCreateVisualization
+  description: Permission to tableau create visualization.
+- name: PermissionsTableauViewVisualization
+  description: Permission to tableau view visualization.
+- name: PermissionsManageCustomDomains
+  description: Permission to manage custom domains.
+- name: PermissionsEngagementConfigUser
+  description: Permission to engagement config user.
+- name: PermissionsPersonalizationIntelUser
+  description: Permission to personalization intel user.
+- name: PermissionsAttributionModelUser
+  description: Permission to attribution model user.
+- name: PermissionsTableauCreateWorkspace
+  description: Permission to tableau create workspace.
+- name: PermissionsTableauViewWorkspace
+  description: Permission to tableau view workspace.
+- name: PermissionsCanSendInitialSMSToIndividual
+  description: Permission to can send initial sms to individual.
+- name: PermissionsAccessDisputePrompts
+  description: Permission to access dispute prompts.
+- name: PermissionsQueryNonVetoedFiles
+  description: Permission to query non vetoed files.
+- name: PermissionsViewAllCalls
+  description: Permission to view all calls.
+- name: PermissionsMetadataStudioUser
+  description: Permission to metadata studio user.
+- name: PermissionsManageContentLinks
+  description: Permission to manage content links.
+- name: PermissionsDigitalLendingWorkbench
+  description: Permission to digital lending workbench.
+- name: PermissionsDigitalLendingEditReadOnly
+  description: Permission to digital lending edit read only.
+- name: PermissionsPrmExtIntPrtnrAdminUser
+  description: Permission to prm ext int prtnr admin user.
+- name: PermissionsUseServicePartReturn
+  description: Permission to use service part return.
+- name: PermissionsHeadlessPublishNudges
+  description: Permission to headless publish nudges.
+- name: PermissionsApprovalAdmin
+  description: Permission to approval admin.
+- name: PermissionsApprovalDesigner
+  description: Permission to approval designer.
+- name: PermissionsYourAccountCDAPublishEvents
+  description: Permission to your account cda publish events.
+- name: PermissionsAccessServiceEinstein
+  description: Permission to access service einstein.
+- name: PermissionsViewRecommendations
+  description: Permission to view recommendations.
+- name: PermissionsPrismPlaygroundUser
+  description: Permission to prism playground user.
+- name: PermissionsSalesforceForecastingUser
+  description: Permission to salesforce forecasting user.
+- name: PermissionsModifyAllPolicyCenterPolicies
+  description: Permission to modify all policy center policies.
+- name: PermissionsViewAllPolicyCenterPolicies
+  description: Permission to view all policy center policies.
+- name: PermissionsViewPublicCapstoneFolders
+  description: Permission to view public capstone folders.
+- name: PermissionsAccessSfDrive
+  description: Permission to access sf drive.
+- name: PermissionsAppFrameworkManageApp
+  description: Permission to app framework manage app.
+- name: PermissionsAppFrameworkViewApp
+  description: Permission to app framework view app.
+- name: PermissionsAgentforceServiceAgentUser
+  description: Permission to agentforce service agent user.
+- name: PermissionsManageAgentforceServiceAgent
+  description: Permission to manage agentforce service agent.
+- name: PermissionsDecimalQuantityRuntime
+  description: Permission to decimal quantity runtime.
+- name: PermissionsDecimalQuantityDesigntime
+  description: Permission to decimal quantity designtime.
+- name: PermissionsSlackFromTableau
+  description: Permission to slack from tableau.
+- name: PermissionsTableauShareSnapshot
+  description: Permission to tableau share snapshot.
+- name: PermissionsAccessBankingServiceAgent
+  description: Permission to access banking service agent.
+- name: PermissionsSalesActionPlansUserAccess
+  description: Permission to sales action plans user access.
+- name: PermissionsPersonalizationDecisioningUser
+  description: Permission to personalization decisioning user.
+- name: PermissionsAccessBankingRelationshipAssistance
+  description: Permission to access banking relationship assistance.
+- name: PermissionsUnifiedCatalogAgentPerm
+  description: Permission to unified catalog agent perm.
+- name: PermissionsUnifiedCatalogRuntimePerm
+  description: Permission to unified catalog runtime perm.
+- name: PermissionsUnifiedCatalogAdminPerm
+  description: Permission to unified catalog admin perm.
+- name: PermissionsCanDoActAsUser
+  description: Permission to can do act as user.
+- name: PermissionsUnifiedCatalogDesignGAPerm
+  description: Permission to unified catalog design ga perm.
+- name: PermissionsViewAllFieldsGlobal
+  description: Permission to view all fields global.
+- name: PermissionsManageCopiedFileDownload
+  description: Permission to manage copied file download.
+- name: PermissionsManageHerokuAppLink
+  description: Permission to manage heroku app link.
+- name: PermissionsMngBenVerfForAssistiveAgnt
+  description: Permission to mng ben verf for assistive agnt.
+- name: PermissionsAccessPolicyAgent
+  description: Permission to access policy agent.
+- name: PermissionsMCPMetadataApi
+  description: Permission to mcp metadata api.
+- name: PermissionsAppFrameworkManageTemplate
+  description: Permission to app framework manage template.
+- name: PermissionsViewApiNamedQueries
+  description: Permission to view api named queries.
+- name: PermissionsManageApiNamedQueries
+  description: Permission to manage api named queries.
+- name: PermissionsPrismBackofficeUser
+  description: Permission to prism backoffice user.
+- name: PermissionsAccessWealthAdvisorAgent
+  description: Permission to access wealth advisor agent.
+- name: PermissionsAccessEinsteinAutofill
+  description: Permission to access einstein autofill.
+- name: PermissionsUserCanDeployStore
+  description: Permission to user can deploy store.
+- name: PermissionsModifyAccessDenyPolicies
+  description: Permission to modify access deny policies.
+- name: PermissionsManageAccessPolicies
+  description: Permission to manage access policies.
+- name: PermissionsViewAccessPolicies
+  description: Permission to view access policies.
+- name: PermissionsModifyAccessAllowPolicies
+  description: Permission to modify access allow policies.
+- name: PermissionsViewOrchestrationsInAutomApp
+  description: Permission to view orchestrations in autom app.
+- name: PermissionsTerritoryOperations
+  description: Permission to territory operations.
+- name: PermissionsSalesInsightsUser
+  description: Permission to sales insights user.
+- name: PermissionsDPEOnDemandAccess
+  description: Permission to dpe on demand access.
+- name: PermissionsManagePackageLicenses
+  description: Permission to manage package licenses.
+- name: PermissionsAutomatedDealTracking
+  description: Permission to automated deal tracking.
+- name: PermissionsUserHasDevOpsCore
+  description: Permission to user has dev ops core.
+- name: PermissionsViewSetupAuditTrail
+  description: Permission to view setup audit trail.
+- name: UserLicenseId
+  description: ID of the user license assigned to this profile.
+- name: UserType
+  description: Category of user associated with this profile.
+- name: CreatedDate
+  description: Date and time when this record was created.
+- name: CreatedById
+  description: ID of the user who created this record.
+- name: LastModifiedDate
+  description: Date and time when this record was last modified.
+- name: LastModifiedById
+  description: ID of the user who last modified this record.
+- name: SystemModstamp
+  description: System timestamp indicating when the record was committed to the database.
+- name: IsSsoEnabled
+  description: Indicates whether single sign-on (SSO) is enabled for users with this profile.
+- name: IsMustUseSso
+  description: Indicates whether users with this profile must use single sign-on (SSO).
+- name: Description
+  description: Description of the record.
+- name: LastViewedDate
+  description: Timestamp when this record was last viewed by the current user.
+- name: LastReferencedDate
+  description: Timestamp when this record was last referenced by the current user.

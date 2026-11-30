@@ -16,7 +16,9 @@ This data product exposes the following BigQuery data assets:
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
 | `fiscal_year_variants` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides master definitions of SAP Fiscal Year Variants from T009, including calendar year markers, year-dependent indicators, and the number of posting and special periods. The data is captured at the granularity of Client (System) and Fiscal Year Variant, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `fiscal_year_variant_periods` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides period definitions from SAP T009B, mapping calendar months and days to corporate fiscal posting periods and periods shifts. The data is captured at the granularity of Client (System), Fiscal Year Variant, Calendar Month Vmonat, and Calendar Day, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `fiscal_year_variant_periods` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides period definitions from SAP T009B, mapping calendar months and days to corporate fiscal posting periods and periods shifts. The data is captured at the granularity of Client (System), Fiscal Year Variant, Calendar Month Vmonat, and Calendar Day, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram

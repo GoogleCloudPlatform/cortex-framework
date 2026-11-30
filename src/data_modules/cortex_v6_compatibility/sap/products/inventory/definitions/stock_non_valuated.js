@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const master_data = require("includes/master_data.js");
 
 const languages = moduleConfig.moduleSettings?.languages || ['E'];
@@ -32,7 +33,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("stock_non_valuated", { ...publishConfig, name: "Stock_NonValuated" }).query(
+publisher.publish("stock_non_valuated", publishConfig).query(
   (ctx) => `
 WITH
   MaterialsMD AS (
@@ -47,7 +48,7 @@ SELECT
   MARD.MATNR AS MaterialNumber_MATNR,
   mara.MaterialText_MAKTX,
   MARD.WERKS AS Plant_WERKS,
-  t001w.Name_NAME1 AS Plant_Name,
+  COALESCE(NULLIF(TRIM(t001w.Name_NAME1), ''), t001w.Name2_NAME2) AS Plant_Name,
   MARD.LGORT AS StorageLocation_LGORT,
   mara.BaseUnitOfMeasure_MEINS,
   mara.Language_SPRAS,
@@ -68,7 +69,7 @@ INNER JOIN PlantsMD AS t001w
 WHERE mara.Language_SPRAS IN UNNEST(${JSON.stringify(languages)})
 GROUP BY
   MARD.MANDT, MARD.MATNR, mara.MaterialText_MAKTX, MARD.WERKS,
-  t001w.Name_NAME1, MARD.LGORT, mara.BaseUnitOfMeasure_MEINS,
+  COALESCE(NULLIF(TRIM(t001w.Name_NAME1), ''), t001w.Name2_NAME2), MARD.LGORT, mara.BaseUnitOfMeasure_MEINS,
   mara.Language_SPRAS, mara.MaterialType_MTART,
   mara.MaterialGroup_MATKL, mara.ProductHierarchy_PRDHA,
   t001w.Region_County__REGIO, t001w.CountryKey_LAND1

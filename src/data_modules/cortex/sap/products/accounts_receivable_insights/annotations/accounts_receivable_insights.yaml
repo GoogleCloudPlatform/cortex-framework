@@ -1,0 +1,251 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: 'This table is based on the SAP Financial Accounting (FI) module in the Finance domain and
+  is the line-item details table of the SAP Accounts Receivable Insights data product. It provides one
+  row per customer FI line item (S/4HANA leading ledger journal entries, or ECC open and cleared customer
+  items) and target currency, enriched with the sold-to party of the SD billing document, customer and
+  company code master data, net due dates, fiscal periods, target currency amounts, and pre-classified
+  additive KPI measures as of the reference date. The data is captured at the granularity of Client, Company
+  Code, Fiscal Year, Accounting Document Number, Line Item, and Target Currency (S/4HANA: leading ledger
+  only, so the ledger is not part of the key).'
+fields:
+- name: client_mandt
+  description: Client
+- name: company_code_bukrs
+  description: Company Code
+- name: company_name_butxt
+  description: Name of Company Code or Company
+- name: company_country_land1
+  description: Company Code Country/Region Key
+- name: company_city_ort01
+  description: Company Code City
+- name: fiscal_year_gjahr
+  description: Fiscal Year
+- name: accounting_document_belnr
+  description: Accounting Document Number
+- name: line_item_buzei
+  description: 'Number of Line Item Within Accounting Document (S/4HANA Journal Entry Lines Without an FI
+    Line Item: Ledger Line Item DOCLN)'
+- name: ledger_rldnr
+  description: Ledger in General Ledger Accounting (Leading Ledger, S/4HANA Only)
+- name: exchange_rate_type_kurst
+  description: Exchange Rate Type Used for Target Currency Conversion
+- name: target_currency
+  description: Target Currency of the Converted Amounts
+- name: customer_payer_kunnr
+  description: Customer Number (Payer Account of the FI Line Item)
+- name: customer_payer_name_name1
+  description: Payer Name
+- name: customer_payer_country_land1
+  description: Payer Country/Region Key
+- name: customer_payer_city_ort01
+  description: Payer City
+- name: sold_to_party_kunag
+  description: 'Sold-To Party: From the SD Billing Document, Else the Referenced Invoice, Else the Single-Sold-To
+    Clearing Document, Else the Payer'
+- name: sold_to_party_name_name1
+  description: Sold-To Party Name (Payer Name Only When the Sold-To Party Is the Payer)
+- name: sold_to_party_country_land1
+  description: Sold-To Party Country/Region Key (Payer Country Only When the Sold-To Party Is the Payer)
+- name: sold_to_party_city_ort01
+  description: Sold-To Party City (Payer City Only When the Sold-To Party Is the Payer)
+- name: sold_to_party_source
+  description: Source of the Sold-To Party (BILLING_DOCUMENT, INVOICE_REFERENCE, CLEARING_DOCUMENT, PAYER)
+- name: is_sd_billed_receivable
+  description: Is Receivable Linked to an SD Billing Document Header (VBRK)
+- name: account_type_koart
+  description: Account Type
+- name: general_ledger_account_hkont
+  description: General Ledger Account (Reconciliation Account)
+- name: document_type_blart
+  description: Document Type
+- name: document_status_bstat
+  description: Document Status
+- name: posting_key_bschl
+  description: Posting Key
+- name: debit_credit_indicator_shkzg
+  description: Debit/Credit Indicator
+- name: sales_related_xumsw
+  description: 'Indicator: Sales-Related Item'
+- name: payment_transaction_xzahl
+  description: 'Indicator: Is Posting Key Used in a Payment Transaction'
+- name: special_gl_indicator_umskz
+  description: Special G/L Indicator
+- name: dunning_block_mansp
+  description: Dunning Block
+- name: dunning_level_manst
+  description: Dunning Level
+- name: invoice_reference_rebzg
+  description: Number of the Invoice the Transaction Belongs To
+- name: clearing_document_augbl
+  description: Document Number of the Clearing Document
+- name: billing_document_vbeln
+  description: Billing Document
+- name: sales_organization_vkorg
+  description: Sales Organization
+- name: distribution_channel_vtweg
+  description: Distribution Channel
+- name: division_spart
+  description: Division
+- name: reference_date
+  description: Key Date of the Aging Snapshot (Reference Date)
+- name: document_date_bldat
+  description: Document Date in Document
+- name: posting_date_budat
+  description: Posting Date in the Document
+- name: clearing_date_augdt
+  description: Clearing Date
+- name: settlement_date
+  description: 'Final Settlement Date of the Item as of the Reference Date: the Clearing Date, or for an
+    Invoice Cleared by Residual Clearing the Clearing Date of the Last Residual Item (REBZT V)'
+- name: baseline_date_zfbdt
+  description: Baseline Date for Due Date Calculation
+- name: net_due_date
+  description: Net Due Date (SAP DETERMINE_DUE_DATE Logic)
+- name: cash_discount_date_1
+  description: Due Date for Cash Discount 1
+- name: cash_discount_date_2
+  description: Due Date for Cash Discount 2
+- name: fiscal_year_variant_periv
+  description: Fiscal Year Variant
+- name: posting_fiscal_year_period
+  description: 'Posting Fiscal Year and Period (YYYYPPP): Posted Fiscal Year and Period (GJAHR, MONAT/POPER,
+    Including Special Periods 013-016), Else Derived From the Posting Date'
+- name: posting_period_start_date
+  description: First Day of the Posting Fiscal Period
+- name: posting_period_end_date
+  description: Last Day of the Posting Fiscal Period
+- name: clearing_fiscal_year_period
+  description: Fiscal Year and Period of the Clearing Date (YYYYPPP)
+- name: clearing_period_start_date
+  description: First Day of the Clearing Fiscal Period
+- name: clearing_period_end_date
+  description: Last Day of the Clearing Fiscal Period
+- name: settlement_fiscal_year_period
+  description: Fiscal Year and Period of the Settlement Date (YYYYPPP)
+- name: settlement_period_start_date
+  description: First Day of the Settlement Fiscal Period
+- name: settlement_period_end_date
+  description: Last Day of the Settlement Fiscal Period
+- name: reference_fiscal_year_period
+  description: Fiscal Year and Period of the Reference Date (YYYYPPP)
+- name: reference_period_start_date
+  description: First Day of the Reference Date Fiscal Period
+- name: reference_period_end_date
+  description: Last Day of the Reference Date Fiscal Period
+- name: previous_fiscal_year_period
+  description: Fiscal Year and Period Before the Reference Date Period (YYYYPPP)
+- name: previous_period_start_date
+  description: First Day of the Fiscal Period Before the Reference Date Period
+- name: previous_period_end_date
+  description: Last Day of the Fiscal Period Before the Reference Date Period
+- name: payment_terms_zterm
+  description: Terms of Payment Key
+- name: cash_discount_days_1_zbd1t
+  description: Cash Discount Days 1
+- name: cash_discount_days_2_zbd2t
+  description: Cash Discount Days 2
+- name: net_payment_terms_period_zbd3t
+  description: Net Payment Terms Period
+- name: days_in_arrear
+  description: Days in Arrears at the Reference Date (Open Items Only)
+- name: collection_days
+  description: Days From Posting to Final Settlement of a Settled Sales Invoice
+- name: aging_bucket
+  description: Aging Bucket of the Open Item at the Reference Date
+- name: aging_bucket_1_label
+  description: Label of Overdue Aging Bucket 1
+- name: aging_bucket_2_label
+  description: Label of Overdue Aging Bucket 2
+- name: aging_bucket_3_label
+  description: Label of Overdue Aging Bucket 3
+- name: aging_bucket_4_label
+  description: Label of Overdue Aging Bucket 4
+- name: doubtful_days_threshold
+  description: Days in Arrears Above Which an Open Item Is Doubtful
+- name: is_open_as_of_reference_date
+  description: Is Open at the Reference Date
+- name: is_settled_as_of_reference_date
+  description: Is Cleared on or Before the Reference Date
+- name: is_overdue_as_of_reference_date
+  description: Is Overdue at the Reference Date
+- name: is_doubtful_receivable
+  description: Is Doubtful Receivable (Days in Arrears Above Threshold)
+- name: is_sales_billing_item
+  description: Is Sales Invoice or Debit Memo Item
+- name: is_sales_credit_memo_item
+  description: Is Sales Credit Memo Item
+- name: is_cash_collection_item
+  description: Is Incoming Payment Item
+- name: is_settled_sales_invoice
+  description: 'Is Sales Invoice Finally Settled on or Before the Reference Date (Residual Chains Resolved,
+    Reversals Excluded)'
+- name: is_dso_eligible_cleared_invoice
+  description: Is Settled Sales Invoice Used for Collection-Duration DSO
+- name: is_reversal_related
+  description: Is Reversed or Is Reversal Document Item
+- name: is_exchange_rate_missing
+  description: Is Exchange Rate to Target Currency Missing at the Posting Date
+- name: local_currency_hwaer
+  description: Local Currency (Company Code Currency)
+- name: currency_waers
+  description: Currency Key (Document Currency)
+- name: local_to_target_exchange_rate_ukurs
+  description: Exchange Rate From Local Currency to Target Currency at the Posting Date
+- name: doc_to_target_exchange_rate_ukurs
+  description: Exchange Rate From Document Currency to Target Currency at the Posting Date
+- name: signed_amount_in_local_currency_dmbtr
+  description: Signed Amount in Local Currency
+- name: signed_amount_in_document_currency_wrbtr
+  description: 'Signed Amount in Document Currency (S/4HANA: WSL in RWCUR, Else TSL in RTCUR)'
+- name: signed_amount_in_target_currency
+  description: Signed Amount in Target Currency
+- name: open_receivables_amount_target_currency
+  description: Open Receivables Amount in Target Currency (Excludes Individual Value Adjustments With
+    Special G/L Indicator E)
+- name: open_not_yet_due_amount_target_currency
+  description: Open and Not Yet Due Amount in Target Currency
+- name: overdue_receivables_amount_target_currency
+  description: Overdue Receivables Amount in Target Currency
+- name: aging_bucket_1_amount_target_currency
+  description: Overdue Amount in Aging Bucket 1 in Target Currency
+- name: aging_bucket_2_amount_target_currency
+  description: Overdue Amount in Aging Bucket 2 in Target Currency
+- name: aging_bucket_3_amount_target_currency
+  description: Overdue Amount in Aging Bucket 3 in Target Currency
+- name: aging_bucket_4_amount_target_currency
+  description: Overdue Amount in Aging Bucket 4 in Target Currency
+- name: doubtful_receivables_amount_target_currency
+  description: Doubtful Receivables Amount in Target Currency
+- name: reclassified_doubtful_amount_target_currency
+  description: Open Doubtful Receivables Reclassified With Special G/L Indicator D in Target Currency
+- name: bad_debt_provision_amount_target_currency
+  description: Individual Value Adjustment (Special G/L Indicator E) Amount in Target Currency
+- name: cleared_on_or_before_due_date_amount_target_currency
+  description: Sales Invoice Amount Finally Settled on or Before the Net Due Date in Target Currency
+- name: cleared_after_due_date_amount_target_currency
+  description: Sales Invoice Amount Finally Settled After the Net Due Date in Target Currency
+- name: gross_sales_invoice_amount_target_currency
+  description: Gross Sales Invoice and Debit Memo Amount in Target Currency
+- name: sales_credit_memo_amount_target_currency
+  description: Sales Credit Memo Amount in Target Currency
+- name: sales_billing_amount_target_currency
+  description: Net Sales Billing Amount in Target Currency
+- name: cash_collection_amount_target_currency
+  description: Incoming Cash Collection Amount in Target Currency
+- name: source_last_updated_at
+  description: Source Last Updated At
+- name: bq_loaded_at
+  description: BigQuery Loaded At

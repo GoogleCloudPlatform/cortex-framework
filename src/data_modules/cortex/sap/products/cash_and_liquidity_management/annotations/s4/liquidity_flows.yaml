@@ -18,11 +18,11 @@ description: This view is based on SAP S/4HANA Financial Accounting (FI), Financ
   of system default keys, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: flow_id_flow_id
-    description: Flow Id, PK
+    description: Flow Id
   - name: time_stamp_valid_from
-    description: Time Stamp, PK
+    description: Time Stamp
   - name: time_stamp_valid_to
     description: Time Stamp
   - name: software_version_software_version

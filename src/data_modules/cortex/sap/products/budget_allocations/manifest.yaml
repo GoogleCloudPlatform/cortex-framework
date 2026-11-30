@@ -19,7 +19,6 @@ description: This data product includes information about SAP budget allocations
   into SAP budget structures, including annual and overall budget allocations, balances,
   and individual budget posting documents.
 category: source_aligned_product
-type: budget_allocations
 dependencies:
   sapModule:
     supportedVersions:
@@ -33,3 +32,9 @@ dependencies:
       - tcurx
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module:
+  - sap_co
+  - sap_fi
+  - sap_ps

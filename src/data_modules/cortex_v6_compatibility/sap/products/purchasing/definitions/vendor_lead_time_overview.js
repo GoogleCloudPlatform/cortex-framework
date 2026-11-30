@@ -18,7 +18,10 @@
 // ___TABLE_CONFIG___
 
 const moduleConfig = config.product[moduleContext.moduleId];
+const clientHelper = require("includes/cortex_v6_compatibility_client.js");
+const mandt = clientHelper.getSapClient(moduleConfig);
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const materializationType = tableConfig.materializationType || "table";
 
@@ -29,7 +32,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("vendor_lead_time_overview", { ...publishConfig, name: "VendorLeadTimeOverview" }).query(
+publisher.publish("vendor_lead_time_overview", publishConfig).query(
   (ctx) => `
 SELECT DISTINCT
   VendorAccountNumber_LIFNR,
@@ -53,6 +56,6 @@ SELECT DISTINCT
 FROM
   ${ctx.ref('VendorPerformance')}
 WHERE
-  Client_MANDT = '${moduleConfig.sources.sapModule.mandt}'
+  Client_MANDT = '${mandt}'
 `
 );

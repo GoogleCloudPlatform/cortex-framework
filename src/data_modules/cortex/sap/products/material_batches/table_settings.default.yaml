@@ -22,7 +22,7 @@ ecc:
       value: sap_mm
     - key: data_class
       value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
       monthly]
   material_plant_batches:
     materializationType: incremental
@@ -33,7 +33,7 @@ ecc:
       value: sap_mm
     - key: data_class
       value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
       monthly]
   material_batch_stocks:
     materializationType: incremental
@@ -43,9 +43,9 @@ ecc:
     - key: sap_module
       value: sap_mm
     - key: data_class
-      value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
-      monthly]
+      value: transactional
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, transactional,
+      daily]
 s4:
   material_cross_plant_batches:
     materializationType: incremental
@@ -56,7 +56,7 @@ s4:
       value: sap_mm
     - key: data_class
       value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
       monthly]
   material_plant_batches:
     materializationType: incremental
@@ -67,7 +67,7 @@ s4:
       value: sap_mm
     - key: data_class
       value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
       monthly]
   material_batch_stocks:
     materializationType: incremental
@@ -77,6 +77,6 @@ s4:
     - key: sap_module
       value: sap_mm
     - key: data_class
-      value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
-      monthly]
+      value: transactional
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, transactional,
+      daily]

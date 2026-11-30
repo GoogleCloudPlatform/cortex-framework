@@ -24,6 +24,7 @@ const date = require("includes/date.js");
 const incremental = require("includes/incremental.js");
 const sql_helper = require("includes/sql_helper.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const publishConfig = publish_config.getPublishConfig(
   materializationType,
@@ -33,11 +34,12 @@ const publishConfig = publish_config.getPublishConfig(
     "client_mandt",
     "document_number_mblnr",
     "document_year_mjahr",
-    "document_item_zeile"
+    "document_item_zeile",
+    "material_document_record_type"
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 WITH date_dimension AS (
   ${date.getDateDimension()}
@@ -92,6 +94,19 @@ SELECT
   matdoc.shkum AS debit_credit_indicator_in_revaluation_shkum,
   matdoc.bwtar AS valuation_type_bwtar,
   matdoc.kzzug AS receipt_indicator_kzzug,
+  IFNULL(matdoc.record_type, '') AS material_document_record_type,
+  matdoc.matbf AS stock_material_matbf,
+  matdoc.lgort_sid AS storage_location_stock_identifier_lgort_sid,
+  matdoc.charg_sid AS batch_stock_identifier_charg_sid,
+  matdoc.lifnr_sid AS supplier_for_special_stock_lifnr_sid,
+  matdoc.kunnr_sid AS customer_for_special_stock_kunnr_sid,
+  matdoc.mat_kdauf AS valuated_sales_order_stock_sales_order_mat_kdauf,
+  matdoc.mat_kdpos AS valuated_sales_order_stock_sales_order_item_mat_kdpos,
+  matdoc.bstaus_sg AS stock_characteristics_bstaus_sg,
+  matdoc.bsttyp_sg AS stock_category_bsttyp_sg,
+  matdoc.lbbsa_sid AS stock_type_stock_identifier_lbbsa_sid,
+  matdoc.stock_qty AS stock_quantity_stock_qty,
+  ${currency.amountWithDecimalShift("matdoc.dmbtr_stock", "currency_decimal")} AS amount_in_local_currency_with_sign_of_stock_quantity_dmbtr_stock,
   matdoc.budat AS posting_date_budat,
   dimensional_date_budat.cal_year AS year_of_posting_date_budat,
   dimensional_date_budat.cal_month AS month_of_posting_date_budat,

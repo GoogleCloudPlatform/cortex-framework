@@ -1,0 +1,289 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: 'Consolidated Salesforce sales activities (Events and Tasks) enriched with channel classification, record-owner effort attribution, call center CTI telemetry, meeting duration, overdue and completion SLA velocity, engaged Contact details, Lead qualification context, Opportunity pipeline and buying-committee context, calendar dimensions, and corporate currency conversions.'
+fields:
+  - name: activity_id
+    description: 'Unique 18-Character Salesforce Identifier of the Activity Record (Event or Task)'
+  - name: is_deleted
+    description: 'Indicator: Activity Record Has Been Moved to the Recycle Bin'
+  - name: activity_type
+    description: 'High-Level Salesforce Activity Classification (Event or Task)'
+  - name: activity_subtype
+    description: 'Granular Channel Subtype of the Activity (Event, Task, Call, Email, List Email, or Cadence)'
+  - name: is_call_activity
+    description: 'Indicator: Activity Is a Logged Phone or CTI Dialer Call'
+  - name: is_email_activity
+    description: 'Indicator: Activity Is a Logged Email or List Email Touchpoint'
+  - name: is_meeting_activity
+    description: 'Indicator: Activity Is a Scheduled Calendar Meeting or Event'
+  - name: owner_id
+    description: 'Identifier of the User or Group Assigned to Own the Activity'
+  - name: activity_owner_name
+    description: 'Full Display Name of the User Who Owns the Activity'
+  - name: activity_owner_username
+    description: 'Login Username of the User Who Owns the Activity'
+  - name: is_activity_by_record_owner
+    description: 'Indicator: Activity Owner Is a User Matching the Owner of the Associated Opportunity, Lead, Contact, or Account'
+  - name: activity_priority
+    description: 'Urgency Level Assigned to the Activity (For Example, High, Normal, Low)'
+  - name: is_high_priority
+    description: 'Indicator: Activity Is Flagged as a High-Priority Task'
+  - name: activity_date
+    description: 'Scheduled Activity Date or Task Due Date'
+  - name: activity_end_date
+    description: 'Completion or Due Date of the Activity (End Date for Events; Activity Date for Tasks)'
+  - name: activity_start_datestamp
+    description: 'Scheduled Start Timestamp of the Calendar Event'
+  - name: activity_end_datestamp
+    description: 'Scheduled End Timestamp of the Calendar Event or Completion Timestamp of the Task'
+  - name: activity_completed_datestamp
+    description: 'Timestamp When the Activity Was Actually Completed'
+  - name: activity_created_datestamp
+    description: 'Timestamp When the Activity Record Was Created in Salesforce'
+  - name: activity_last_modified_datestamp
+    description: 'Timestamp When the Activity Record Was Last Modified in Salesforce'
+  - name: account_id
+    description: 'Identifier of the Parent Account Associated with the Activity, Opportunity, Contact, or Converted Lead'
+  - name: account_name
+    description: 'Display Name of the Parent Account Associated with the Activity'
+  - name: account_type
+    description: 'Classification Type of the Parent Account (For Example, Customer - Direct, Prospect, Partner)'
+  - name: account_industry
+    description: 'Primary Industry Classification of the Parent Account'
+  - name: account_billing_country
+    description: 'Billing Country of the Parent Account'
+  - name: activity_subject
+    description: 'Short Summary or Subject Line of the Activity'
+  - name: activity_description
+    description: 'Detailed Text Body, Meeting Agenda, or Call Notes Recorded on the Activity'
+  - name: activity_status
+    description: 'Lifecycle Status of the Activity (For Example, Completed, In Progress, Not Started)'
+  - name: is_activity_closed
+    description: 'Indicator: Activity Has Been Completed or Closed'
+  - name: is_archived
+    description: 'Indicator: Activity Record Has Been Archived by Salesforce'
+  - name: duration_in_minutes
+    description: 'Duration of the Calendar Event or Call in Minutes'
+  - name: is_all_day_event
+    description: 'Indicator: Calendar Event Is Scheduled as an All-Day Event'
+  - name: event_location
+    description: 'Physical Room, Address, or Virtual Conferencing Link of the Calendar Event'
+  - name: event_show_as
+    description: 'Calendar Availability Status During the Event (For Example, Busy, Out of Office, Free)'
+  - name: is_group_event
+    description: 'Indicator: Calendar Event Involves Multiple Invitees'
+  - name: call_type
+    description: 'Direction of a Logged CTI Call (Inbound, Outbound, or Internal)'
+  - name: call_disposition
+    description: 'Outcome Disposition of a Logged Call (For Example, Connected, Left Voicemail, No Answer)'
+  - name: call_duration_in_seconds
+    description: 'Duration of a Logged Phone Call in Seconds'
+  - name: call_object
+    description: 'Identifier of the Computer-Telephony Integration (CTI) Call Object'
+  - name: is_recurrence
+    description: 'Indicator: Activity Is Part of a Recurring Series'
+  - name: is_reminder_set
+    description: 'Indicator: Popup Reminder Is Enabled on the Activity'
+  - name: is_overdue_activity
+    description: 'Indicator: Activity Is Open and Past Its Scheduled Due or End Date'
+  - name: days_overdue
+    description: 'Number of Calendar Days an Open Activity Is Past Its Scheduled Due or End Date'
+  - name: days_to_complete
+    description: 'Number of Calendar Days Elapsed Between Activity Creation and Completion'
+  - name: who_id
+    description: 'Polymorphic Identifier of the Person Associated with the Activity (Contact or Lead)'
+  - name: who_type
+    description: 'Resolved SObject Type of the Associated Person Identifier (Lead or Contact)'
+  - name: what_id
+    description: 'Polymorphic Identifier of the Related Business Record (Opportunity, Account, Case, Campaign, or Custom Record)'
+  - name: what_type
+    description: 'Resolved SObject Type of the Related Business Record Identifier (Opportunity, Account, Case, Campaign, or Custom Record)'
+  - name: contact_id
+    description: 'Identifier of the Engaged Contact or Fallback Primary Contact on the Linked Opportunity'
+  - name: contact_name
+    description: 'Full Display Name of the Engaged Contact or Fallback Primary Opportunity Contact'
+  - name: contact_title
+    description: 'Business Job Title of the Engaged Contact'
+  - name: contact_department
+    description: 'Organizational Department of the Engaged Contact'
+  - name: contact_email
+    description: 'Email Address of the Engaged Contact'
+  - name: contact_phone
+    description: 'Primary Phone Number of the Engaged Contact'
+  - name: is_engaged_contact_in_buying_committee
+    description: 'Indicator: Engaged Contact Is a Listed Member of the Buying Committee on the Linked Opportunity'
+  - name: lead_id
+    description: 'Identifier of the Lead Associated with the Activity'
+  - name: lead_name
+    description: 'Full Display Name of the Associated Lead'
+  - name: lead_company
+    description: 'Company Name of the Associated Lead'
+  - name: lead_title
+    description: 'Job Title of the Associated Lead'
+  - name: lead_email
+    description: 'Email Address of the Associated Lead'
+  - name: lead_source
+    description: 'Originating Acquisition Source of the Associated Lead'
+  - name: lead_rating
+    description: 'Qualification Warmth Rating of the Associated Lead (For Example, Hot, Warm, Cold)'
+  - name: lead_created_datestamp
+    description: 'Timestamp When the Associated Lead Record Was Created'
+  - name: lead_owner_id
+    description: 'Identifier of the User or Queue Assigned to Own the Associated Lead'
+  - name: lead_owner_name
+    description: 'Full Display Name of the User Who Owns the Associated Lead'
+  - name: lead_owner_username
+    description: 'Login Username of the User Who Owns the Associated Lead'
+  - name: lead_country
+    description: 'Country of the Associated Lead'
+  - name: lead_industry
+    description: 'Primary Industry of the Associated Lead'
+  - name: lead_status
+    description: 'Qualification Status of the Associated Lead'
+  - name: is_lead_converted
+    description: 'Indicator: Associated Lead Has Been Converted Into an Account, Contact, or Opportunity'
+  - name: lead_converted_date
+    description: 'Date When the Associated Lead Was Converted'
+  - name: lead_response_days
+    description: 'Number of Calendar Days Between Lead Creation and the Completion of This Outreach Activity'
+  - name: opportunity_id
+    description: 'Identifier of the Opportunity Associated with the Activity'
+  - name: opportunity_name
+    description: 'Commercial Display Name of the Associated Opportunity'
+  - name: opportunity_type
+    description: 'Commercial Deal Classification of the Opportunity (For Example, New Business, Existing Business, Renewal)'
+  - name: opportunity_stage_name
+    description: 'Current Sales Pipeline Stage of the Associated Opportunity'
+  - name: forecast_category
+    description: 'System Forecast Category Code of the Associated Opportunity'
+  - name: forecast_category_name
+    description: 'Forecast Category Display Name of the Associated Opportunity (For Example, Pipeline, Best Case, Commit, Closed)'
+  - name: opportunity_close_date
+    description: 'Expected or Actual Close Date of the Associated Opportunity'
+  - name: opportunity_created_datestamp
+    description: 'Timestamp When the Associated Opportunity Record Was Created'
+  - name: opportunity_probability
+    description: 'Estimated Percentage Probability of Winning the Associated Opportunity'
+  - name: is_opportunity_won
+    description: 'Indicator: Associated Opportunity Is Closed and Won'
+  - name: opportunity_owner_id
+    description: 'Identifier of the User Assigned to Own the Associated Opportunity'
+  - name: opportunity_owner_name
+    description: 'Full Display Name of the User Who Owns the Associated Opportunity'
+  - name: opportunity_owner_username
+    description: 'Login Username of the User Who Owns the Associated Opportunity'
+  - name: opportunity_account_id
+    description: 'Identifier of the Parent Account Linked to the Associated Opportunity'
+  - name: opportunity_last_activity_date
+    description: 'Date of the Most Recent Logged Activity or Due Task on the Associated Opportunity'
+  - name: is_opportunity_closed
+    description: 'Indicator: Associated Opportunity Is in a Closed Stage'
+  - name: opportunity_push_count
+    description: 'Number of Times the Target Close Date of the Associated Opportunity Was Pushed Out'
+  - name: opportunity_has_overdue_task
+    description: 'Indicator: Associated Opportunity Currently Has an Overdue Open Task'
+  - name: days_since_opportunity_last_activity
+    description: 'Number of Calendar Days Elapsed Since the Last Logged Activity on the Associated Open Opportunity'
+  - name: is_neglected_opportunity
+    description: 'Indicator: Associated Opportunity Is Open and Has Exceeded the Configured Inactivity Threshold'
+  - name: is_overdue_opportunity
+    description: 'Indicator: Associated Opportunity Is Open and Past Its Target Close Date'
+  - name: opportunity_contact_role_count
+    description: 'Number of Buying-Committee Contact Roles Linked to the Associated Opportunity'
+  - name: opportunity_has_decision_maker
+    description: 'Indicator: Buying Committee of the Associated Opportunity Includes a Configured Decision Maker Role'
+  - name: opportunity_decision_maker_name
+    description: 'Full Display Name of the Primary Decision Maker or Economic Buyer on the Associated Opportunity'
+  - name: is_single_threaded_opportunity
+    description: 'Indicator: Associated Opportunity Is Open and Engaged with at Most the Configured Single-Threaded Contact Threshold'
+  - name: total_sale_amount
+    description: 'Estimated Total Sale Amount of the Associated Opportunity in Transaction Currency'
+  - name: currency_iso_code
+    description: 'Three-Letter ISO 4217 Currency Code of the Opportunity Transaction Amount'
+  - name: corporate_currency_code
+    description: 'Three-Letter ISO 4217 Corporate Currency Code'
+  - name: currency_exchange_rate
+    description: 'Exchange Rate Multiplier Used to Convert Opportunity Amounts from Transaction Currency to Corporate Currency'
+  - name: currency_conversion_date
+    description: 'Effective Date Used to Look Up the Dated Currency Conversion Rate'
+  - name: total_sale_amount_corporate_currency
+    description: 'Estimated Total Sale Amount of the Associated Opportunity Converted Into Corporate Currency'
+  - name: opportunity_expected_value
+    description: 'Probability-Weighted Expected Revenue of the Associated Opportunity in Transaction Currency'
+  - name: opportunity_expected_value_corporate_currency
+    description: 'Probability-Weighted Expected Revenue of the Associated Opportunity Converted Into Corporate Currency'
+  - name: activity_created_date
+    description: 'Calendar Date When the Activity Record Was Created'
+  - name: activity_created_week
+    description: 'Calendar Week Number (0 to 53) When the Activity Record Was Created'
+  - name: activity_created_month
+    description: 'Calendar Month Number (1 to 12) When the Activity Record Was Created'
+  - name: activity_created_quarter
+    description: 'Calendar Quarter Number (1 to 4) When the Activity Record Was Created'
+  - name: activity_created_year
+    description: 'Four-Digit Calendar Year When the Activity Record Was Created'
+  - name: opportunity_created_date
+    description: 'Calendar Date When the Associated Opportunity Record Was Created'
+  - name: opportunity_created_week
+    description: 'Calendar Week Number (0 to 53) When the Associated Opportunity Record Was Created'
+  - name: opportunity_created_month
+    description: 'Calendar Month Number (1 to 12) When the Associated Opportunity Record Was Created'
+  - name: opportunity_created_quarter
+    description: 'Calendar Quarter Number (1 to 4) When the Associated Opportunity Record Was Created'
+  - name: opportunity_created_year
+    description: 'Four-Digit Calendar Year When the Associated Opportunity Record Was Created'
+  - name: opportunity_closed_week
+    description: 'Calendar Week Number (0 to 53) of the Associated Opportunity Close Date'
+  - name: opportunity_closed_month
+    description: 'Calendar Month Number (1 to 12) of the Associated Opportunity Close Date'
+  - name: opportunity_closed_quarter
+    description: 'Calendar Quarter Number (1 to 4) of the Associated Opportunity Close Date'
+  - name: opportunity_closed_year
+    description: 'Four-Digit Calendar Year of the Associated Opportunity Close Date'
+  - name: lead_created_date
+    description: 'Calendar Date When the Associated Lead Record Was Created'
+  - name: lead_created_week
+    description: 'Calendar Week Number (0 to 53) When the Associated Lead Record Was Created'
+  - name: lead_created_month
+    description: 'Calendar Month Number (1 to 12) When the Associated Lead Record Was Created'
+  - name: lead_created_quarter
+    description: 'Calendar Quarter Number (1 to 4) When the Associated Lead Record Was Created'
+  - name: lead_created_year
+    description: 'Four-Digit Calendar Year When the Associated Lead Record Was Created'
+  - name: opportunity_contact_roles
+    description: 'Repeated Array of Buying-Committee Contact Role Structs Linked to the Associated Opportunity'
+    fields:
+      - name: opportunity_contact_role_id
+        description: 'Unique 18-Character Salesforce Opportunity Contact Role Record Identifier'
+      - name: contact_id
+        description: 'Identifier of the Contact Stakeholder Associated with the Opportunity'
+      - name: contact_name
+        description: 'Full Display Name of the Contact Stakeholder Associated with the Opportunity'
+      - name: role
+        description: 'Buying Role Played by the Contact Stakeholder on the Opportunity'
+      - name: is_primary
+        description: 'Indicator: Contact Stakeholder Is the Primary Contact for the Opportunity'
+      - name: currency_iso_code
+        description: 'Three-Letter ISO 4217 Currency Code Associated with the Opportunity Contact Role Record'
+      - name: created_date
+        description: 'Date and Time When the Opportunity Contact Role Record Was Created'
+      - name: last_modified_date
+        description: 'Date and Time When the Opportunity Contact Role Record Was Last Modified'
+      - name: is_deleted
+        description: 'Indicator: Opportunity Contact Role Record Is Soft-Deleted in Source System (False for Retained Active Array Elements)'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

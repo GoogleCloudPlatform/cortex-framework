@@ -19,9 +19,9 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   (System) and Document Number, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: document_number_vbeln
-    description: Delivery Document Number, PK
+    description: Delivery Document Number
   - name: created_by_ernam
     description: Name of the Person Who Created the Delivery Document
   - name: creation_time_erzet
@@ -371,15 +371,15 @@ fields:
     description: Handover Time At the Handover Location
   - name: loading_unit_of_measure_bev1_luleinh
     description: Loading Unit of Measure
-  - name: number_category_1_rpfaess
+  - name: number_category_1_bev1_rpfaess
     description: Number Category 1
-  - name: number_category_2_rpkist
+  - name: number_category_2_bev1_rpkist
     description: Number Category 2
-  - name: number_category_3_rpcont
+  - name: number_category_3_bev1_rpcont
     description: Number Category 3
-  - name: number_category_4_rpsonst
+  - name: number_category_4_bev1_rpsonst
     description: Number Category 4
-  - name: loading_sequence_number_rpflgnr
+  - name: loading_sequence_number_bev1_rpflgnr
     description: Loading Sequence Number
   - name: multi_level_goods_receipt_automotive_borgr_grp
     description: 'Inbound Delivery Group: Multi-Level Goods Receipt Automotive'

@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const materializationType = tableConfig.materializationType || "table";
 const publishConfig = publish_config.getPublishConfig(
@@ -28,7 +29,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("currencies_md", { ...publishConfig, name: "CurrenciesMD" }).query(
+publisher.publish("currencies_md", publishConfig).query(
   (ctx) => `
 SELECT
   tcurc.mandt AS Client_MANDT, tcurc.waers AS CurrencyCode_WAERS, tcurc.isocd AS CurrencyISO_ISOCD,

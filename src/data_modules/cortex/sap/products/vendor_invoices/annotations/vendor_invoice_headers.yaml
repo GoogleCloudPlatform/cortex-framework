@@ -19,11 +19,13 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   Fiscal Year, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: fiscal_year_gjahr
-    description: Fiscal Year, PK
+    description: Fiscal Year
   - name: invoice_document_number_belnr
-    description: Invoice Document Number, PK
+    description: Invoice Document Number
+  - name: company_code_bukrs
+    description: Company Code
   - name: document_type_blart
     description: Document Type
   - name: document_date_bldat
@@ -77,8 +79,8 @@ fields:
   - name: document_header_text_bktxt
     description: Document Header Text
   - name: sap_release_saprl
-    description: Sap Release
-  - name: logical_system_logsy
+    description: SAP Release
+  - name: logical_system_logsys
     description: Logical System
   - name: calculate_tax_indicator_xmwst
     description: Calculate Tax Automatically
@@ -159,7 +161,7 @@ fields:
   - name: invoice_reference_fiscal_year_rebzj
     description: Fiscal Year of Invoice Reference
   - name: investment_id_xinve
-    description: Investment Id
+    description: Investment ID
   - name: reporting_country_egmld
     description: Reporting Country
   - name: eu_triangular_deal_indicator_xegdr

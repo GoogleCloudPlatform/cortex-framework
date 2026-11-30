@@ -98,8 +98,6 @@ fields:
   description: "Copy Characteristics"
 - name: "xwipb"
   description: "Mvt Type Allows Wip Batches"
-- name: "fsh_dealloc"
-  description: "Automatic Deallocation"
 - name: "operation_flag"
   description: "Operation Flag"
 - name: "is_deleted"

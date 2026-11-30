@@ -12,22 +12,22 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI), Controlling (CO)
+description: This view is based on SAP S/4HANA or SAP ECC Controlling (CO)
   module in the Finance domain and provides Master data / hierarchy for Profit Center Groups. In S/4HANA,
   this is the HANA-optimized hierarchy. In ECC, it is the master data (texts) for profit center sets.
   The data is captured at the granularity of system default keys, ensuring a unique audit trail for every
   record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: set_class_setclass
-    description: Set Class, PK
+    description: Set Class
   - name: subclass_subclass
-    description: Organizational Unit, PK
+    description: Organizational Unit
   - name: set_name_setname
-    description: Set Name, PK
+    description: Set Name
   - name: language_key_langu
-    description: Language Key, PK
+    description: Language Key
   - name: short_description_of_set_descript
     description: Short Description of Set
   - name: source_last_updated_at

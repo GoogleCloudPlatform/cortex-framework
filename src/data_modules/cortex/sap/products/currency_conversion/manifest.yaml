@@ -20,7 +20,6 @@ description: This data product includes information about SAP currency conversio
   consolidation, it provides reliable real-time and historical currency conversions
   for enterprise-wide fiscal reporting.
 category: source_aligned_product
-type: currency_conversion
 dependencies:
   sapModule:
     supportedVersions:
@@ -35,3 +34,6 @@ dependencies:
       - tcurx
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module: sap_fi

@@ -13,13 +13,12 @@
 # limitations under the License.
 
 displayName: SAP General Ledger Items
-description: This data product includes information about SAP general ledger items from the Financial Accounting
+description: This data product includes information about SAP general ledger items and period totals from the Financial Accounting
   (FI) module in the Finance domain in SAP ECC. The General Ledger
-  Items data product provides a comprehensive, transaction-level view of actual general
-  ledger line items from SAP ERP Central Component (ECC). It serves as a high-fidelity
+  Items data product provides a comprehensive view of actual general
+  ledger line items (FAGLFLEXA) as well as New General Ledger totals (FAGLFLEXT) and Classic General Ledger transaction figures (GLT0) from SAP ERP Central Component (ECC). It serves as a high-fidelity
   source of truth for financial reporting, auditing, and ledger-based analytics.
 category: source_aligned_product
-type: general_ledger_items
 dependencies:
   sapModule:
     supportedVersions:
@@ -27,8 +26,13 @@ dependencies:
     tables:
       ecc:
       - faglflexa
+      - faglflext
+      - glt0
       common:
       - t001
       - tcurx
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module: sap_fi

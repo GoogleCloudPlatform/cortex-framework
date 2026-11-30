@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const materializationType = tableConfig.materializationType || "table";
 
@@ -29,7 +30,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("stock_in_hand", { ...publishConfig, name: "StockInHand" }).query(
+publisher.publish("stock_in_hand", publishConfig).query(
   (ctx) => `
 SELECT
   MANDT AS Client_MANDT,

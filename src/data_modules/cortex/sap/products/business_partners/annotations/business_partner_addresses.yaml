@@ -20,13 +20,13 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   a unique audit trail for every record.
 fields:
   - name: client_client
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: business_partner_partner
-    description: Business Partner Number, PK
+    description: Business Partner Number
   - name: address_number_addrnumber
-    description: Address Number, PK
+    description: Address Number
   - name: valid_from
-    description: Valid From Timestamp, PK
+    description: Valid From Timestamp
   - name: valid_to
     description: Valid to Timestamp
   - name: standard_address_xdfadr

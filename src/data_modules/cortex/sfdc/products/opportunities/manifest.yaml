@@ -1,0 +1,47 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+displayName: Salesforce Opportunities
+description: This data product includes information about Salesforce opportunities
+  (`Opportunity`), opportunity stage audit history (`OpportunityHistory`), opportunity
+  contact roles (`OpportunityContactRole`), and commercial product line items (`OpportunityLineItem`)
+  from the Sales Cloud module in the Sales domain in Salesforce. It provides a standardized
+  catalog of commercial sales pipeline deals, revenue amounts in both transaction
+  and corporate currencies, expected deal probabilities and close dates, pipeline
+  stages and forecast categories, stage transition and amount revision snapshots,
+  contact stakeholder buying roles, quoted and sold product line items with unit,
+  list, and extended prices in transaction and corporate currencies, resolved parent
+  account, campaign, price book, product, contact, and owner attributes, and calendar
+  date dimensions for enterprise analytics and sales pipeline reporting.
+category: source_aligned_product
+dependencies:
+  sfdcModule:
+    modulePath: cortex.sfdc.foundations.sfdc
+    tables:
+      - account
+      - campaign
+      - contact
+      - currency_type
+      - dated_conversion_rate
+      - opportunity
+      - opportunity_contact_role
+      - opportunity_history
+      - opportunity_line_item
+      - pricebook2
+      - product2
+      - user
+builder: sfdc_product
+labels:
+  line_of_business: sales
+  salesforce_module: sales_cloud

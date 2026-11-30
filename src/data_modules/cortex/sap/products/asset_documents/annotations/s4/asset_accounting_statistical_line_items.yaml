@@ -20,31 +20,31 @@ description: This view is based on SAP S/4HANA Financial Accounting (FI) module 
   a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: company_code_bukrs
-    description: Company Code, PK
+    description: Company Code
   - name: asset_number_anln1
-    description: Asset Number, PK
+    description: Asset Number
   - name: asset_subnumber_anln2
-    description: Asset Subnumber, PK
+    description: Asset Subnumber
   - name: fiscal_year_gjahr
-    description: Fiscal Year, PK
+    description: Fiscal Year
   - name: reference_procedure_awtyp
-    description: Reference Procedure, PK
+    description: Reference Procedure
   - name: reference_document_awref
-    description: Reference Document Number, PK
+    description: Reference Document Number
   - name: reference_org_unit_aworg
-    description: Reference Organizational Unit, PK
+    description: Reference Organizational Unit
   - name: logical_system_source_awsys
-    description: Logical System of Source Document, PK
+    description: Logical System of Source Document
   - name: sub_transaction_subta
-    description: Sub Transaction, PK
+    description: Sub Transaction
   - name: depreciation_area_afabe
-    description: Depreciation Area, PK
+    description: Depreciation Area
   - name: sla_line_item_type_slalittype
-    description: Subledger Accounting Line Item Type, PK
+    description: Subledger Accounting Line Item Type
   - name: debit_credit_indicator_drcrk
-    description: Debit/Credit Indicator, PK
+    description: Debit/Credit Indicator
   - name: reference_document_line_item_awitem
     description: Reference Document Line Item
   - name: ledger_group_ldgrp

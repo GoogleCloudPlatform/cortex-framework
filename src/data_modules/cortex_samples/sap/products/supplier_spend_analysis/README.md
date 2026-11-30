@@ -34,9 +34,9 @@ erDiagram
     "vendors [Foundation]" {
         STRING client_mandt PK
         STRING account_number_of_vendor_or_creditor_lifnr PK
-        STRING address_adrnr PK
-        DATE valid_from_date_date_from PK
-        STRING version_id_for_international_addresses_nation PK
+        STRING address_adrnr
+        DATE valid_from_date_date_from
+        STRING version_id_for_international_addresses_nation
     }
     "materials [Foundation]" {
         STRING client_mandt PK
@@ -68,16 +68,16 @@ erDiagram
 ```
 <!-- ERD_END -->
 
-## 3. Data Product Dependencies
+## 3. Data Foundation & Source Tables
 
-To build these assets, data products with the following module types must be available and enabled:
+To build this asset, the following upstream Cortex SAP data products and source assets must be available and enabled:
 
-| Required Module Type | Description | Namespace / Source | Used by Asset(s) |
+| Source Table | Name / Description | System Source | Used by Asset(s) |
 | :--- | :--- | :--- | :--- |
-| `cortex.materials` | General material master data product. | `cortex` | `supplier_spend_analysis` |
-| `cortex.purchasing_documents` | Procurement transactions (headers, items, schedule lines) product. | `cortex` | `supplier_spend_analysis` |
-| `cortex.purchasing_organizational_structure` | Purchasing groups and organizations master data product. | `cortex` | `supplier_spend_analysis` |
-| `cortex.vendors` | Centralized vendor master catalog product. | `cortex` | `supplier_spend_analysis` |
+| `purchasing_document_items`, `purchasing_document_headers`, `purchasing_document_schedule_lines` | Procurement transactions headers, items, and schedule lines (`cortex.sap.products.purchasing_documents`) | `Common` | `supplier_spend_analysis` |
+| `vendors` | Vendor master catalog (`cortex.sap.products.vendors`) | `Common` | `supplier_spend_analysis` |
+| `materials` | General material master (`cortex.sap.products.materials`) | `Common` | `supplier_spend_analysis` |
+| `purchasing_organizations` | Purchasing organizations master data (`cortex.sap.products.purchasing_organizational_structure`) | `Common` | `supplier_spend_analysis` |
 
 ## 4. Transformations & Design Decisions
 
@@ -92,15 +92,32 @@ This section details the critical engineering and design decisions behind the tr
 *   **`supplier_spend_analysis`**:
     *   Starts with `purchasing_document_items` (`i`).
     *   LEFT JOINed to `purchasing_document_headers` (`h`) on `client_mandt` and `ebeln` to get purchasing document date and vendor details.
-    *   LEFT JOINed to `vendors` (`v`) on `client_mandt` and `lifnr` to resolve vendor names, deletion flags, and locations. Filtered on `valid_to_date_date_to = '9999-12-31'` and address version `nation` (configurable via `filters.address_version_nation`, default `''`) to ensure 1 active address per vendor.
+    *   LEFT JOINed to `vendors` (`v`) on `client_mandt` and `lifnr` to resolve vendor names, deletion flags, and locations (relying on the upstream `vendors` model's `(client_mandt, account_number_of_vendor_or_creditor_lifnr)` granularity so vendors without an `adrc` row are preserved).
     *   LEFT JOINed to `materials` (`m`) on `client_mandt` and `matnr` to enrich material description and categorization. Filtered on language key (configurable via `filters.language`, default `'E'`) to ensure 1 material description per item.
     *   LEFT JOINed to `purchasing_organizations` (`o`) on `client_mandt` and `ekorg` to resolve purchasing organization text.
     *   LEFT JOINed to `purchasing_document_schedule_lines` (`oq`) grouped by item to calculate open net amounts for purchase order quantities.
 
-### C. Change Log
+### C. Incremental Load Strategy
+
+*   **Supported Materialization Types:** `incremental`
+*   **Incremental Logic:**
+    *   **`supplier_spend_analysis`**: Delta updates evaluate `GREATEST(...)` over `source_last_updated_at` across all joined upstream CTEs (`i`, `h`, `v`, `m`, `o`, `oq`).
+    *   **Merge Policy:** `EXTEND` on schema change to allow seamless field additions.
+
+### D. ERP Source System Differences (ECC vs. S/4HANA)
+
+*   **`supplier_spend_analysis`**:
+    *   *Comparison:* Consumes conformed upstream `cortex.sap.products.*` assets; a single shared definition (`definitions/supplier_spend_analysis.js`) applies to both SAP ECC and SAP S/4HANA.
+
+### E. Field Conversions & Calculations
+
+*   **Derived Metrics & Indicators:** Computes `active_vendor_indicator` (`loevm != 'X'`), `open_purchasing_document_net_amount` (`COALESCE(oq.open_po_net_amount, 0)`), `is_overdue` (`elikz != 'X' AND order_date_bedat < DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY)`), `average_spend_per_unit` (`SAFE_DIVIDE(netwr, menge)`), `gross_net_variance` (`brtwr - netwr`), and header-partitioned `line_item_count`.
+
+## 5. Change Log
 
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 13.07.2026 | Release | Initial release candidate validation completed. |
 | 28.07.2026 | Bug Fix | Added configurable language and address version filters to material and vendor joins to prevent row duplication. |
+| 13.11.2026 | Bug Fix | Removed redundant `valid_to_date_date_to` and `version_id_for_international_addresses_nation` filters on `vendor_data` (and unused `filters.address_version_nation`) so vendors without an `adrc` row are preserved. Existing 7.0 incremental deployments should run a one-time `--full-refresh` on `supplier_spend_analysis` (in dependency order after `--full-refresh` on `vendors`) so unchanged historical purchasing items for addressless or delimited-address vendors are backfilled. |
 

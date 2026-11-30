@@ -23,6 +23,7 @@ from google.cloud import dataplex_v1 as dataplex
 
 from common.clients.dataplex import model as dp_client_model
 from common.clients.model import exception as exceptions
+from common.utils import labels as label_utils
 
 logger = logging.getLogger(__name__)
 
@@ -31,9 +32,10 @@ class DataProductClient:
     """Manages operations for Dataplex."""
 
     # Constants for labeling data products created by this client.
-    CORTEX_FRAMEWORK_CREATED_LABEL: Final[str] = "cortex-framework-created"
-    CORTEX_FRAMEWORK_VERSION_LABEL: Final[str] = "cortex-framework-version"
-    CORTEX_FRAMEWORK_VERSION: Final[str] = "7-0-0"
+    CORTEX_FRAMEWORK_CREATED_LABEL: Final[str] = label_utils.CORTEX_FRAMEWORK_CREATED_LABEL
+    LEGACY_CORTEX_FRAMEWORK_CREATED_LABEL: Final[str] = (
+        label_utils.LEGACY_CORTEX_FRAMEWORK_CREATED_LABEL
+    )
     _THREAD_POOL_SIZE: Final[int] = 10
 
     _dataplex_write_retry = retry.Retry(
@@ -80,33 +82,6 @@ class DataProductClient:
 
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:
         self.close()
-
-    def list_data_product_infos(self, location: str) -> list[dp_client_model.DataProductInfo]:
-        """Lists all Data Products infos in the specified location.
-
-        Args:
-            location: The location of the Data Products infos to list.
-
-        Returns:
-            list[DataProductInfo]: A list of Data Products infos.
-        """
-
-        try:
-            request = dataplex.ListDataProductsRequest(
-                parent=f"projects/{self._project_id}/locations/{location}",
-            )
-            results_pager = self._client.list_data_products(request=request)
-            return [self._map_data_product_to_info(data_product) for data_product in results_pager]
-        except api_exceptions.ResourceExhausted as e:
-            logger.exception("Dataplex resource quota exceeded while listing data products.")
-            raise exceptions.ResourceQuotaExceededError(
-                "Dataplex resource quota exceeded while listing data products."
-            ) from e
-        except api_exceptions.GoogleAPICallError as e:
-            logger.exception("Failed to list data products in the requested location.")
-            raise exceptions.FailedOperationError(
-                "Failed to list data products in the requested location."
-            ) from e
 
     def get_data_product(self, location: str, data_product_id: str) -> dp_client_model.DataProduct:
         """Gets a Data Product by ID.
@@ -175,14 +150,12 @@ class DataProductClient:
             DataProductInfo: The created Data Product.
         """
 
+        labels = label_utils.with_framework_labels(data_product_info.labels)
         data_product = dataplex.DataProduct(
             display_name=data_product_info.display_name,
             description=data_product_info.description,
             owner_emails=data_product_info.owner_emails,
-            labels={
-                self.CORTEX_FRAMEWORK_CREATED_LABEL: "true",
-                self.CORTEX_FRAMEWORK_VERSION_LABEL: self.CORTEX_FRAMEWORK_VERSION,
-            },
+            labels=labels,
         )
 
         project_id = data_product_info.project_id or self._project_id
@@ -278,15 +251,16 @@ class DataProductClient:
                 "is not managed by this client."
             )
 
+        labels = label_utils.merge_with_existing_labels(
+            existing_labels=existing_data_product.data_product_info.labels,
+            managed_labels=data_product_info.labels,
+        )
         data_product = dataplex.DataProduct(
             name=existing_data_product.data_product_info.resource_name,
             display_name=data_product_info.display_name,
             description=data_product_info.description,
             owner_emails=data_product_info.owner_emails,
-            labels={
-                self.CORTEX_FRAMEWORK_CREATED_LABEL: "true",
-                self.CORTEX_FRAMEWORK_VERSION_LABEL: self.CORTEX_FRAMEWORK_VERSION,
-            },
+            labels=labels,
         )
 
         request = dataplex.UpdateDataProductRequest(
@@ -402,10 +376,10 @@ class DataProductClient:
                 "Data Product has no DataProductInfo attached to it"
             )
 
+        labels = data_product_info.labels
         return (
-            data_product_info.labels.get(self.CORTEX_FRAMEWORK_CREATED_LABEL) is not None
-            and data_product_info.labels.get(self.CORTEX_FRAMEWORK_VERSION_LABEL)
-            == self.CORTEX_FRAMEWORK_VERSION
+            labels.get(self.CORTEX_FRAMEWORK_CREATED_LABEL) == "true"
+            or labels.get(self.LEGACY_CORTEX_FRAMEWORK_CREATED_LABEL) == "true"
         )
 
     def _create_data_asset_blocking(

@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -35,13 +36,13 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 SELECT
   t005s.mandt AS client_mandt,
   t005s.land1 AS country_key_land1,
   t005s.bland AS region_bland,
-  t005u.spras AS language_key_spras,
+  COALESCE(t005u.spras, '') AS language_key_spras,
   t005u.bezei AS region_name_bezei,
   t005s.fprcd AS provincial_tax_code_fprcd,
   t005s.herbl AS state_of_manufacture_herbl,
@@ -61,4 +62,14 @@ ${sql_helper.buildDynamicWhere([
   incremental.getFilter(ctx, ["t005s", "t005u"])
 ])}
 `
+).postOps((ctx) =>
+  materializationType === "incremental" && ctx.incremental()
+    ? [
+        sql_helper.buildSentinelCleanupPostOp(
+          ctx.self(),
+          ["client_mandt", "country_key_land1", "region_bland"],
+          ["language_key_spras"]
+        ),
+      ]
+    : []
 );

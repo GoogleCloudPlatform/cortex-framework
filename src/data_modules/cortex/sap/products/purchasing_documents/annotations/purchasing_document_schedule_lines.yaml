@@ -19,13 +19,13 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   Number, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: purchasing_document_number_ebeln
-    description: Purchasing Document Number, PK
+    description: Purchasing Document Number
   - name: item_number_of_purchasing_document_ebelp
-    description: Item Number of Purchasing Document, PK
+    description: Item Number of Purchasing Document
   - name: delivery_schedule_line_counter_etenr
-    description: Delivery Schedule Line Counter, PK
+    description: Delivery Schedule Line Counter
   - name: material_number_matnr
     description: Material Number
   - name: uo_m_meins

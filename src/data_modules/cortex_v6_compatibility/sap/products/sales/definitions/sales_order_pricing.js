@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const materializationType = tableConfig.materializationType || "table";
 
@@ -29,7 +30,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("sales_order_pricing", { ...publishConfig, name: "SalesOrderPricing" }).query(
+publisher.publish("sales_order_pricing", publishConfig).query(
   (ctx) => `
 SELECT
   PricingConditions.Client_MANDT,
@@ -41,7 +42,7 @@ SELECT
     IF(
       PricingConditions.CalculationTypeForCondition_KRECH = 'C'
         AND PricingConditions.ConditionClass_KOAID = 'B'
-        AND PricingConditions.ConditionIsInactive_KINAK IS NULL,
+        AND COALESCE(TRIM(PricingConditions.ConditionIsInactive_KINAK), '') = '',
       PricingConditions.ConditionValue_KWERT,
     NULL)
   ) AS ListPrice,
@@ -49,14 +50,15 @@ SELECT
     IF(
       PricingConditions.CalculationTypeForCondition_KRECH = 'C'
         AND PricingConditions.ConditionClass_KOAID = 'B'
-        AND PricingConditions.ConditionType_KSCHL = 'PB00',
+        AND PricingConditions.ConditionType_KSCHL = 'PB00'
+        AND COALESCE(TRIM(PricingConditions.ConditionIsInactive_KINAK), '') = '',
       PricingConditions.ConditionValue_KWERT,
     NULL)
   ) AS AdjustedPrice,
   SUM(
     IF(
       PricingConditions.ConditionClass_KOAID = 'A'
-        AND PricingConditions.ConditionIsInactive_KINAK IS NULL,
+        AND COALESCE(TRIM(PricingConditions.ConditionIsInactive_KINAK), '') = '',
       PricingConditions.ConditionValue_KWERT,
     NULL)
   ) AS Discount,
@@ -64,7 +66,7 @@ SELECT
     IF(
       PricingConditions.ConditionForIntercompanyBilling_KFKIV = 'X'
         AND PricingConditions.ConditionClass_KOAID = 'B'
-        AND PricingConditions.ConditionIsInactive_KINAK IS NULL,
+        AND COALESCE(TRIM(PricingConditions.ConditionIsInactive_KINAK), '') = '',
       PricingConditions.ConditionValue_KWERT,
     NULL)
   ) AS InterCompanyPrice

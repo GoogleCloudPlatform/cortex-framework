@@ -15,10 +15,10 @@
 description: "This view provides the master data of reasons (descriptions) for various delivery blocks. The granularity is Client(System), Language key and delivery block."
 fields:
   - name: "Client_MANDT"
-    description: "Client (Mandant), PK"
+    description: "Client (Mandant)"
   - name: "LanguageKey_SPRAS"
-    description: "Language Key, PK"
+    description: "Language Key"
   - name: "DefaultDeliveryBlock_LIFSP"
-    description: "Default Delivery Block, PK"
+    description: "Default Delivery Block"
   - name: "DeliveryBlockReason_VTEXT"
     description: "Delivery Block Description"

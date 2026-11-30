@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -34,14 +35,14 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 SELECT
   tcurc.mandt AS client_mandt,
   tcurc.waers AS currency_code_waers,
   tcurc.isocd AS currency_iso_isocd,
   tcurx.currdec AS currency_decimals_currdec,
-  tcurt.spras AS language_spras,
+  COALESCE(tcurt.spras, '') AS language_spras,
   tcurt.ktext AS curr_short_text_ktext,
   tcurt.ltext AS curr_long_text_ltext,
   GREATEST(
@@ -64,4 +65,14 @@ ${sql_helper.buildDynamicWhere([
     incremental.getFilter(ctx, ["tcurc", "tcurt", "tcurx"])
   ])}
 `
+).postOps((ctx) =>
+  materializationType === "incremental" && ctx.incremental()
+    ? [
+        sql_helper.buildSentinelCleanupPostOp(
+          ctx.self(),
+          ["client_mandt", "currency_code_waers"],
+          ["language_spras"]
+        ),
+      ]
+    : []
 );

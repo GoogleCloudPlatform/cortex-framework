@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const master_data = require("includes/master_data.js");
 
 const materializationType = tableConfig.materializationType || "table";
@@ -33,7 +34,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("vendor_performance", { ...publishConfig, name: "VendorPerformance" }).query(
+publisher.publish("vendor_performance", publishConfig).query(
   (ctx) => `
 WITH
   LanguageKey AS (

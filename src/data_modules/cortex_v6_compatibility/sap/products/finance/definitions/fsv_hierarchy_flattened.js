@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const languages = moduleConfig.moduleSettings?.languages || ['E', 'S'];
 
 const materializationType = tableConfig.materializationType || "table";
@@ -30,7 +31,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("fsv_hierarchy_flattened", { ...publishConfig, name: "FSVHierarchyFlattened" }).query(
+publisher.publish("fsv_hierarchy_flattened", publishConfig).query(
   (ctx) => `
 WITH
   LanguageKey AS (
@@ -49,8 +50,13 @@ SELECT
   FSV.glaccount AS GeneralLedgerAccount,
   FSV.node AS GLNode,
   FSV.parent AS ParentNode,
-  GLParentText.HierarchyNodeDescription_NODETXT AS ParentNodeText,
-  COALESCE(GLNodeText.HierarchyNodeDescription_NODETXT, GLText.GlAccountLongText_TXT50) AS GLNodeText,
+  -- FSV root nodes have no FAGL_011QT text; the hierarchy name is printed instead.
+  COALESCE(
+    GLParentText.HierarchyNodeDescription_NODETXT, IF(FSV.level = 2, FSV.hiername, NULL)
+  ) AS ParentNodeText,
+  COALESCE(
+    GLNodeText.HierarchyNodeDescription_NODETXT, IF(FSV.level = 1, FSV.hiername, NULL)
+  ) AS GLNodeText,
   FSV.level AS Level,
   FSV.isleafnode AS IsLeafNode
 FROM
@@ -61,22 +67,15 @@ LEFT JOIN
   ON
     FSV.mandt = GLNodeText.Client_MANDT
     AND FSV.hiername = GLNodeText.HierarchyID_HRYID
-    AND FSV.HierarchyVersion = GLNodeText.HierarchyVersion_HRYVER
+    AND FSV.HierarchyVersion IS NOT DISTINCT FROM GLNodeText.HierarchyVersion_HRYVER
     AND FSV.Node = GLNodeText.HierarchyNode_HRYNODE
     AND GLNodeText.LanguageKey_SPRAS = LanguageKey.LanguageKey_SPRAS
-LEFT JOIN
-  ${ctx.ref(moduleConfig.sources.sapMasterData.datasetId, 'GLAccountsMD')} AS GLText
-  ON
-    FSV.mandt = GLText.Client_MANDT
-    AND FSV.chartofaccounts = GLText.ChartOfAccounts_KTOPL
-    AND FSV.glaccount = GLText.GlAccountNumber_SAKNR
-    AND GLText.Language_SPRAS = LanguageKey.LanguageKey_SPRAS
 LEFT JOIN
   ${ctx.ref('FSVTextsMD')} AS GLParentText
   ON
     FSV.mandt = GLParentText.Client_MANDT
     AND FSV.hiername = GLParentText.HierarchyID_HRYID
-    AND FSV.HierarchyVersion = GLParentText.HierarchyVersion_HRYVER
+    AND FSV.HierarchyVersion IS NOT DISTINCT FROM GLParentText.HierarchyVersion_HRYVER
     AND FSV.Parent = GLParentText.HierarchyNode_HRYNODE
     AND GLParentText.LanguageKey_SPRAS = LanguageKey.LanguageKey_SPRAS
 `

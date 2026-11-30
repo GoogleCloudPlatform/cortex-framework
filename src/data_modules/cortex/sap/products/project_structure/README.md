@@ -17,7 +17,9 @@ This data product exposes the following BigQuery data assets:
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
 | `project_structure` | This view is based on SAP S/4HANA or SAP ECC Project System (PS), Controlling (CO) module in the Finance, Supply Chain domain and provides Combines SAP Project Definitions, WBS Elements, and Scheduling Data from PROJ, PRPS, PRTE, and PRHI to provide a view of project structures, hierarchies, and timelines. The data is captured at the granularity of Client (System), Project Internal Id, and Wbs Element Internal Id, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `project_info_database` | This view is based on SAP S/4HANA or SAP ECC Project System (PS), Controlling (CO) module in the Finance, Supply Chain domain and provides actual, budget, commitment, and planning values by period and fiscal year for SAP projects and WBS elements from the Project Info Database (RPSCO). The data is captured at the granularity of Client (System), Object Number, Ledger, Value Type, Object Indicator, Fiscal Year, Value Category, Budget Type, Version, Category, Fund, Transaction Currency, and Period Block, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `project_info_database` | This view is based on SAP S/4HANA or SAP ECC Project System (PS), Controlling (CO) module in the Finance, Supply Chain domain and provides actual, budget, commitment, and planning values by period and fiscal year for SAP projects and WBS elements from the Project Info Database (RPSCO). The data is captured at the granularity of Client (System), Object Number, Ledger, Value Type, Object Indicator, Fiscal Year, Value Category, Budget Type, Version, Category, Fund, Transaction Currency, and Period Block, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
@@ -68,7 +70,7 @@ This section details the critical engineering and design decisions behind the tr
 
 ### B. Joins & Relationship Logic
 
-* **project_structure:** LEFT JOINed `proj` to `prps` to attach WBS element details to project definitions, LEFT JOINed `prps` to `prte` to attach scheduling dates and durations, and LEFT JOINed `prps` to `prhi` to resolve hierarchical parent, child, and sibling pointers.
+* **project_structure:** LEFT JOINed `proj` to `prps` on `mandt` and `pspnr`/`psphi` to attach WBS element details to project definitions (defaulting missing child keys via `COALESCE(prps.pspnr, '') AS wbs_element_internal_id_pspnr` with incremental empty-sentinel cleanup when WBS elements arrive later), LEFT JOINed `prps` to `prte` to attach scheduling dates and durations, and LEFT JOINed `prps` to `prhi` to resolve hierarchical parent, child, and sibling pointers.
 * **project_info_database:** No joins; retrieves data directly from the `rpsco` base table.
 
 ### C. Incremental Load Strategy
@@ -97,3 +99,4 @@ This section details the critical engineering and design decisions behind the tr
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 24.06.2026 | Release | Release candidate validation completed. |
+| 17.11.2026 | Bug Fix | Guarded nullable `LEFT JOIN` unique key `wbs_element_internal_id_pspnr` in `project_structure` with `COALESCE(prps.pspnr, '')` and added incremental empty-sentinel cleanup; existing incremental deployments should run a one-time `--full-refresh` to purge legacy NULL-key rows. |

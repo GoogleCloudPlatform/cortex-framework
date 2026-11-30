@@ -1,0 +1,111 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales
+  domain and provides Campaigns (`Campaign`) master data, including marketing programs,
+  lead acquisition initiatives, campaign hierarchies, start and end dates, expected
+  revenue, budgeted and actual costs, and attributed opportunity pipeline values in
+  both transaction and corporate currencies, response and conversion counts, resolved
+  campaign owner details, and audit metadata. The data is captured at the granularity
+  of Campaign Identifier (`campaign_id`), ensuring a unique audit trail for every
+  record.
+fields:
+  - name: campaign_id
+    description: 'Unique 18-Character Salesforce Campaign Identifier'
+  - name: is_deleted
+    description: 'Indicator: Campaign Record Has Been Soft-Deleted in Salesforce'
+  - name: name
+    description: 'Display Name of the Marketing Campaign'
+  - name: parent_id
+    description: 'Identifier of the Parent Campaign in the Campaign Hierarchy'
+  - name: type
+    description: 'Classification Type of the Marketing Campaign (Conference, Webinar, Email, Referral Program)'
+  - name: record_type_id
+    description: 'Identifier of the Record Type Assigned to the Campaign'
+  - name: status
+    description: 'Execution Status Stage of the Marketing Campaign (Planned, in Progress, Completed, Aborted)'
+  - name: start_date
+    description: 'Scheduled Starting Date of the Marketing Campaign'
+  - name: end_date
+    description: 'Scheduled Ending Date of the Marketing Campaign'
+  - name: currency_iso_code
+    description: 'Three-Letter ISO 4217 Currency Code Associated with the Campaign'
+  - name: corporate_currency_code
+    description: 'Three-Letter ISO 4217 Corporate Currency Code Configured in Salesforce'
+  - name: expected_revenue
+    description: 'Projected Revenue Anticipated from the Campaign in Transaction Currency'
+  - name: expected_revenue_corporate_currency
+    description: 'Projected Revenue Anticipated from the Campaign Converted to Corporate Currency'
+  - name: budgeted_cost
+    description: 'Allocated Budgeted Cost of the Campaign in Transaction Currency'
+  - name: budgeted_cost_corporate_currency
+    description: 'Allocated Budgeted Cost of the Campaign Converted to Corporate Currency'
+  - name: actual_cost
+    description: 'Actual Cost Incurred for the Campaign in Transaction Currency'
+  - name: actual_cost_corporate_currency
+    description: 'Actual Cost Incurred for the Campaign Converted to Corporate Currency'
+  - name: expected_response
+    description: 'Expected Response Rate Percentage Estimated for the Campaign'
+  - name: number_sent
+    description: 'Total Number of Individuals Targeted by the Campaign'
+  - name: is_active
+    description: 'Indicator: Marketing Campaign Is Currently Active'
+  - name: description
+    description: 'Detailed Text Description and Notes for the Marketing Campaign'
+  - name: number_of_leads
+    description: 'Total Count of Leads Associated with the Campaign'
+  - name: number_of_converted_leads
+    description: 'Total Count of Associated Leads Converted to Contacts and Accounts'
+  - name: number_of_contacts
+    description: 'Total Count of Contacts Associated with the Campaign'
+  - name: number_of_responses
+    description: 'Total Count of Campaign Member Responses Recorded on the Campaign'
+  - name: number_of_opportunities
+    description: 'Total Count of Opportunities Attributed to the Campaign'
+  - name: number_of_won_opportunities
+    description: 'Total Count of Closed-Won Opportunities Attributed to the Campaign'
+  - name: amount_all_opportunities
+    description: 'Total Monetary Value of All Opportunities Attributed to the Campaign in Transaction Currency'
+  - name: amount_all_opportunities_corporate_currency
+    description: 'Total Monetary Value of All Opportunities Attributed to the Campaign Converted to Corporate Currency'
+  - name: amount_won_opportunities
+    description: 'Total Monetary Value of All Closed-Won Opportunities Attributed to the Campaign in Transaction Currency'
+  - name: amount_won_opportunities_corporate_currency
+    description: 'Total Monetary Value of All Closed-Won Opportunities Attributed to the Campaign Converted to Corporate Currency'
+  - name: owner_id
+    description: 'Identifier of the User Who Owns the Campaign Record'
+  - name: owner_name
+    description: 'Full Display Name of the User Who Owns the Campaign Record'
+  - name: owner_username
+    description: 'Login Username of the User Who Owns the Campaign Record'
+  - name: created_date
+    description: 'Date and Time When the Campaign Record Was Created'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Campaign Record'
+  - name: last_modified_date
+    description: 'Date and Time When the Campaign Record Was Last Modified'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified the Campaign Record'
+  - name: last_activity_date
+    description: 'Due Date of the Most Recent Logged Event or Closed Task on the Campaign'
+  - name: last_viewed_date
+    description: 'Date and Time When the Campaign Record Was Last Viewed by the Current User'
+  - name: last_referenced_date
+    description: 'Date and Time When the Campaign Record Was Last Referenced by the Current User'
+  - name: campaign_member_record_type_id
+    description: 'Identifier of the Record Type Assigned to Campaign Member Records on the Campaign'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

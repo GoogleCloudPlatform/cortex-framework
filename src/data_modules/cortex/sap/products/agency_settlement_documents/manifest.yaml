@@ -20,7 +20,6 @@ description: This data product includes information about SAP agency settlement 
   headers and items from SAP ERP (WBRK/WBRP). It supports sales rebate tracking, commission
   settlement analytics, and third-party purchasing/sales flow reporting.
 category: source_aligned_product
-type: agency_settlement_documents
 dependencies:
   sapModule:
     supportedVersions:
@@ -32,3 +31,10 @@ dependencies:
       - wbrp
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business:
+  - sales
+  - supply_chain
+  sap_module:
+  - sap_mm
+  - sap_sd

@@ -23,6 +23,7 @@ const currency = require("includes/currency.js");
 const date = require("includes/date.js");
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 
@@ -41,7 +42,7 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 WITH date_dimension AS (
   ${date.getDateDimension()}
@@ -56,7 +57,7 @@ SELECT
   acdocu.ryear AS fiscal_year_ryear,
   acdocu.docnr AS document_number_docnr,
   acdocu.docln AS line_item_docln,
-  tf201.langu AS language_key_langu,
+  COALESCE(tf201.langu, '') AS language_key_langu,
   acdocu.rrcty AS record_type_rrcty,
   acdocu.rvers AS version_rvers,
   tf201.txt AS version_description_txt,
@@ -231,4 +232,34 @@ ${sql_helper.buildDynamicWhere([
   incremental.getFilter(ctx, ["acdocu", "tf200", "tf201", "fincs_ref_vers_r"])
 ])}
 `
+).postOps((ctx) =>
+  materializationType === "incremental" && ctx.incremental()
+    ? [
+        sql_helper.buildSentinelCleanupPostOp(
+          ctx.self(),
+          [
+            "client_rclnt",
+            "ledger_rldnr",
+            "dimension_rdimen",
+            "fiscal_year_ryear",
+            "document_number_docnr",
+            "line_item_docln",
+          ],
+          ["language_key_langu"],
+          {
+            clusterBoundColumns: ["fiscal_year_ryear", "document_number_docnr"],
+            childLookup: {
+              tableSql: ctx.ref(moduleConfig.sources.sapModule.datasetId, "tf201"),
+              keyPairs: [
+                ["client_rclnt", "mandt"],
+                ["version_rvers", "rvers"],
+              ],
+              nonEmptyColumns: ["langu"],
+            },
+            partitionDetails: tableConfig.partitionDetails,
+            bigqueryConfig: tableConfig.bigquery,
+          }
+        ),
+      ]
+    : []
 );

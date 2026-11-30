@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const materializationType = tableConfig.materializationType || "view";
 
@@ -29,7 +30,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("slow_moving_threshold", { ...publishConfig, name: "SlowMovingThreshold" }).query(
+publisher.publish("slow_moving_threshold", publishConfig).query(
   (ctx) => `
 SELECT DISTINCT
   mandt AS Client_MANDT,

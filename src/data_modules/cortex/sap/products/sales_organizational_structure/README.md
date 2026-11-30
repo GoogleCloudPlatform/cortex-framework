@@ -18,7 +18,9 @@ This data product exposes the following BigQuery data assets:
 | :--- | :--- | :--- |
 | `sales_organizations` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD) module in the Sales domain and provides sales organization details and configurations from SAP TVKO, enriched with multi-lingual description texts from TVKOT to support sales territory structure analysis. The data is captured at the granularity of Client (System), Sales Organization, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `distribution_channels` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD) module in the Sales domain and provides a master dictionary of distribution channels from SAP TVTW, enriched with multi-lingual names from TVTWT. The data is captured at the granularity of Client (System), Distribution Channel, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `divisions` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD) module in the Sales domain and provides division master data from SAP TSPA, enriched with localized multi-lingual text descriptions from TSPAT. The data is captured at the granularity of Client (System), Division, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `divisions` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD) module in the Sales domain and provides division master data from SAP TSPA, enriched with localized multi-lingual text descriptions from TSPAT. The data is captured at the granularity of Client (System), Division, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
@@ -98,3 +100,4 @@ This section details the critical engineering and design decisions behind the tr
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 24.06.2026 | Release | Release candidate validation completed. |
+| 17.11.2026 | Bug Fix | Guarded nullable `LEFT JOIN` unique key `language_key_spras` with `COALESCE(..., '')` and added incremental empty-sentinel cleanup across `sales_organizations`, `distribution_channels`, and `divisions`; existing incremental deployments should run a one-time `--full-refresh` to purge legacy NULL-key rows. |

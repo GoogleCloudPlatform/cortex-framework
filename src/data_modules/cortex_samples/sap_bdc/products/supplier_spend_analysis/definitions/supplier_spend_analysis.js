@@ -19,7 +19,9 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "view";
+const date = require("includes/date.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const publishConfig = publish_config.getPublishConfig(
   materializationType,
@@ -27,12 +29,11 @@ const publishConfig = publish_config.getPublishConfig(
   moduleConfig,
   [
     "purchase_order",
-    "purchase_order_item",
-    "language"
+    "purchase_order_item"
   ]
 );
 
-publish("supplier_spend_analysis", publishConfig).query(
+publisher.publish("supplier_spend_analysis", publishConfig).query(
   (ctx) => `
 WITH date_dimension AS (
   ${date.getDateDimension()}

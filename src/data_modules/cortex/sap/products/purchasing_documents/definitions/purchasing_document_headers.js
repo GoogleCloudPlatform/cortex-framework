@@ -19,9 +19,11 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
+const currency = require("includes/currency.js");
 const date = require("includes/date.js");
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -34,10 +36,13 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
   WITH date_dimension as (
     ${date.getDateDimension()}
+  ),
+  currency_decimal as (
+    ${currency.currencyDecimalShift(ctx.ref(moduleConfig.sources.sapModule.datasetId, "tcurx"))}
   )
   SELECT
     ekko.mandt as client_mandt,
@@ -56,11 +61,11 @@ publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).que
     ekko.lifnr as vendor_account_number_lifnr,
     ekko.spras as language_spras,
     ekko.zterm as terms_payment_key_zterm,
-    ekko.zbd1t as discount_days1_zbd1_t,
-    ekko.zbd2t as discount_days2_zbd2_t,
-    ekko.zbd3t as discount_days3_zbd3_t,
-    ekko.zbd1p as cash_discount_percentage1_zbd1_p,
-    ekko.zbd2p as cash_discount_percentage2_zbd2_p,
+    ekko.zbd1t as discount_days1_zbd1t,
+    ekko.zbd2t as discount_days2_zbd2t,
+    ekko.zbd3t as discount_days3_zbd3t,
+    ekko.zbd1p as cash_discount_percentage1_zbd1p,
+    ekko.zbd2p as cash_discount_percentage2_zbd2p,
     ekko.ekorg as purchasing_organization_ekorg,
     ekko.ekgrp as purchasing_group_ekgrp,
     ekko.waers as currency_key_waers,
@@ -85,7 +90,7 @@ publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).que
     ekko.autlf as complete_delivery_stipulated_autlf,
     ekko.weakt as goods_receipt_msg_flag_weakt,
     ekko.reswk as supply_transport_orders_reswk,
-    ekko.ktwrt as area_per_distribution_value_ktwrt,
+    ${currency.amountWithDecimalShift("ekko.ktwrt", "currency_decimal_waers")} as area_per_distribution_value_ktwrt,
     ekko.submi as collective_number_submi,
     ekko.knumv as number_of_the_document_condition_knumv,
     ekko.kalsm as procedure_kalsm,
@@ -93,7 +98,7 @@ publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).que
     ekko.lifre as different_invoicing_party_lifre,
     ekko.exnum as foreign_trade_document_exnum,
     ekko.unsez as our_reference_unsez,
-    ekko.logsy as logical_system_logsy,
+    ekko.logsy as logical_system_logsys,
     ekko.upinc as item_number_interval_upinc,
     ekko.stako as time_dependent_conditions_stako,
     ekko.frggr as release_group_frggr,
@@ -111,7 +116,7 @@ publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).que
     ekko.kornr as correction_misc_provisions_kornr,
     ekko.memory as incomplete_flag_memory,
     ekko.procstat as processing_state_procstat,
-    ekko.rlwrt as value_at_release_rlwrt,
+    ${currency.amountWithDecimalShift("ekko.rlwrt", "currency_decimal_waers")} as value_at_release_rlwrt,
     ekko.revno as version_number_in_purchasing_revno,
     ekko.scmproc as scm_process_scmproc,
     ekko.reason_code as goods_receipt_reason_reason_code,
@@ -147,10 +152,10 @@ publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).que
     ekko.otb_level as otb_check_level_otb_level,
     ekko.otb_cond_type as otb_condition_type_otb_cond_type,
     ekko.key_id as unique_number_budget_key_id,
-    ekko.otb_value as required_budget_otb_value,
+    ${currency.amountWithDecimalShift("ekko.otb_value", "currency_decimal_otb_curr")} as required_budget_otb_value,
     ekko.otb_curr as otb_currency_otb_curr,
-    ekko.otb_res_value as reserved_budget_for_otb_otb_res_value,
-    ekko.otb_spec_value as special_release_budget_otb_spec_value,
+    ${currency.amountWithDecimalShift("ekko.otb_res_value", "currency_decimal_otb_curr")} as reserved_budget_for_otb_otb_res_value,
+    ${currency.amountWithDecimalShift("ekko.otb_spec_value", "currency_decimal_otb_curr")} as special_release_budget_otb_spec_value,
     ekko.budg_type as budget_type_budg_type,
     ekko.otb_status as otb_check_status_otb_status,
     ekko.otb_reason as reason_flag_for_otb_check_status_otb_reason,
@@ -173,6 +178,10 @@ publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).que
     CURRENT_TIMESTAMP() AS bq_loaded_at
   FROM
     ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 'ekko')} as ekko
+  LEFT JOIN currency_decimal as currency_decimal_waers
+    ON ekko.waers = currency_decimal_waers.currkey
+  LEFT JOIN currency_decimal as currency_decimal_otb_curr
+    ON ekko.otb_curr = currency_decimal_otb_curr.currkey
   LEFT JOIN date_dimension as dimensional_date_aedat
     ON ekko.aedat = dimensional_date_aedat.date
   LEFT JOIN date_dimension as dimensional_date_bedat

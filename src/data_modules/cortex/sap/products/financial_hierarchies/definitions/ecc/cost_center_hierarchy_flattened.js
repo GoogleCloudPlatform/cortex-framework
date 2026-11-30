@@ -20,6 +20,7 @@
 const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "table";
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 const language = require("includes/language.js");
 
@@ -43,7 +44,7 @@ const filters = tableConfig.filters || {};
 const setClasses = filters.set_classes || ["0101"];
 const languages = filters.languages || [filters.fallback_language || "E"];
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 WITH RECURSIVE
   language_key AS (

@@ -20,7 +20,6 @@ description: This data product includes information about SAP accounts receivabl
   platforms with insights into DSO (Days Sales Outstanding), aging analyses, and credit-risk
   modeling.
 category: source_aligned_product
-type: accounts_receivable
 dependencies:
   sapModule:
     supportedVersions:
@@ -35,5 +34,9 @@ dependencies:
       - bseg
       common:
       - bkpf
+      - tcurx
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module: sap_fi

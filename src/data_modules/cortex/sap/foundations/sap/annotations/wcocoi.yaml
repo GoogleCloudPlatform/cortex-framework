@@ -45,7 +45,7 @@ fields:
 - name: "unit_of_measure"
   description: "Unit of Measure"
 - name: "dataaging"
-  description: "Dataaging"
+  description: "Data Filter Value for Data Aging"
 - name: "amount"
   description: "Amount"
 - name: "currency"

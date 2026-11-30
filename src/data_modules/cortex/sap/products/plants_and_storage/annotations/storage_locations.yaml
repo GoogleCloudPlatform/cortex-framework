@@ -18,11 +18,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   Plant, and Storage Location, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: plant_werks
-    description: Plant, PK
+    description: Plant
   - name: storage_location_lgort
-    description: Storage Location, PK
+    description: Storage Location
   - name: storage_location_text_lgobe
     description: Description of Storage Location
   - name: source_last_updated_at

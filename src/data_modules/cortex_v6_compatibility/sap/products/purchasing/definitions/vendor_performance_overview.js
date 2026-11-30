@@ -18,7 +18,10 @@
 // ___TABLE_CONFIG___
 
 const moduleConfig = config.product[moduleContext.moduleId];
+const clientHelper = require("includes/cortex_v6_compatibility_client.js");
+const mandt = clientHelper.getSapClient(moduleConfig);
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const currencyHelper = require("includes/cortex_v6_compatibility_currency.js");
 const master_data = require("includes/master_data.js");
 
@@ -31,7 +34,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("vendor_performance_overview", { ...publishConfig, name: "VendorPerformanceOverview" }).query(
+publisher.publish("vendor_performance_overview", publishConfig).query(
   (ctx) => `
 WITH
   currency_decimal AS (
@@ -90,7 +93,7 @@ WITH
     FROM
       ${ctx.ref('VendorPerformance')} AS VendorPerformance
     WHERE
-      VendorPerformance.Client_MANDT = '${moduleConfig.sources.sapModule.mandt}'
+      VendorPerformance.Client_MANDT = '${mandt}'
     GROUP BY
       Client_MANDT,
       PurchasingDocumentDate_BEDAT,
@@ -194,6 +197,6 @@ LEFT JOIN
     AND VendorPerformance.MaterialNumber_MATNR = MaterialLedger.MaterialNumber_MATNR
     AND VendorPerformance.FiscalYear = MaterialLedger.FiscalYear
     AND RIGHT(VendorPerformance.FiscalPeriod, 2) = MaterialLedger.PostingPeriod
-    AND MaterialLedger.ValuationType_BWTAR = ''
+    AND COALESCE(MaterialLedger.ValuationType_BWTAR, '') = ''
 `
 );

@@ -22,8 +22,8 @@ ecc:
       value: sap_sd
     - key: data_class
       value: transactional
-    dataformTags: [sap, sales, sap_sd, source_aligned_product, transactional, 
-        monthly]
+    dataformTags: [sap, sales, sap_sd, source_aligned_product, transactional,
+        hourly]
   billing_document_items:
     materializationType: incremental
     bigQueryLabels:
@@ -33,8 +33,8 @@ ecc:
       value: sap_sd
     - key: data_class
       value: transactional
-    dataformTags: [sap, sales, sap_sd, source_aligned_product, transactional, 
-        monthly]
+    dataformTags: [sap, sales, sap_sd, source_aligned_product, transactional,
+        hourly]
   billing_blocking_reasons:
     materializationType: incremental
     bigQueryLabels:
@@ -56,8 +56,8 @@ s4:
       value: sap_sd
     - key: data_class
       value: transactional
-    dataformTags: [sap, sales, sap_sd, source_aligned_product, transactional, 
-        monthly]
+    dataformTags: [sap, sales, sap_sd, source_aligned_product, transactional,
+        hourly]
   billing_document_items:
     materializationType: incremental
     bigQueryLabels:
@@ -67,8 +67,8 @@ s4:
       value: sap_sd
     - key: data_class
       value: transactional
-    dataformTags: [sap, sales, sap_sd, source_aligned_product, transactional, 
-        monthly]
+    dataformTags: [sap, sales, sap_sd, source_aligned_product, transactional,
+        hourly]
   billing_blocking_reasons:
     materializationType: incremental
     bigQueryLabels:

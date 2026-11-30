@@ -1,0 +1,134 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on SAP ECC Financial Accounting (FI) and Controlling (CO) modules in the
+  Finance domain and provides periodic and year-to-date (YTD) Profit and Loss (Income Statement) amounts
+  mapped across the flattened Financial Statement Version (FSV) hierarchy with Cost Center, Profit Center,
+  and Business Area dimensions, dynamic contra-account balance-side routing, compounded sign-inversion
+  multipliers, fiscal calendar dates, and multi-currency conversion. The data is captured at the granularity
+  of Client (Mandant), Company Code, Chart of Accounts, Financial Statement Version, Language Key, Ledger
+  in General Ledger Accounting, Hierarchy Node, Leaf Financial Statement Item, G/L Account Number, Cost
+  Center, Profit Center, Business Area, Fiscal Year, Posting Period, and Target Currency, ensuring a unique
+  audit trail for every record.
+fields:
+  - name: client_mandt
+    description: Client (Mandant)
+  - name: company_code_bukrs
+    description: Company Code
+  - name: chart_of_accounts_ktopl
+    description: Chart of Accounts
+  - name: financial_statement_version_versn
+    description: Financial Statement Version
+  - name: language_key_spras
+    description: Language Key
+  - name: ledger_rldnr
+    description: Ledger in General Ledger Accounting
+  - name: hierarchy_node
+    description: Hierarchy Node
+  - name: leaf_financial_statement_item_ergsl
+    description: Leaf Financial Statement Item
+  - name: gl_account_number_saknr
+    description: G/L Account Number
+  - name: cost_center_kostl
+    description: Cost Center
+  - name: profit_center_prctr
+    description: Profit Center
+  - name: business_area_gsber
+    description: Business Area
+  - name: fiscal_year_gjahr
+    description: Fiscal Year
+  - name: posting_period_poper
+    description: Posting Period
+  - name: target_currency
+    description: Target Currency
+  - name: company_text_butxt
+    description: Name of Company Code or Company
+  - name: fiscal_year_variant_periv
+    description: Fiscal Year Variant
+  - name: parent_node
+    description: Parent Hierarchy Node
+  - name: hierarchy_name_text
+    description: Financial Statement Version Name Text
+  - name: hierarchy_node_text
+    description: Hierarchy Node Text
+  - name: parent_node_text
+    description: Parent Hierarchy Node Text
+  - name: gl_account_text
+    description: G/L Account Long Text
+  - name: pl_statement_account_type_gvtyp
+    description: P&L Statement Account Type
+  - name: gl_account_type
+    description: Type of a General Ledger Account
+  - name: level
+    description: Bottom-Up Hierarchy Distance from Leaf Node
+  - name: hierarchy_level_stufe
+    description: Hierarchy Level
+  - name: is_leaf_node
+    description: Indicator for Leaf Hierarchy Node
+  - name: node_type_nodetype
+    description: Hierarchy Node Type
+  - name: effective_balance_side
+    description: Effective Balance Side
+  - name: group_balance_indicator_xverd
+    description: Indicator to Consider Group Balance for Contra-Node Switching
+  - name: change_sign_indicator_sign
+    description: Indicator to Reverse Sign for Financial Statement Item
+  - name: cumulative_sign_multiplier
+    description: Cumulative Sign Multiplier from Root to Current Node
+  - name: fiscal_year_period
+    description: Fiscal Year and Posting Period (YYYYPPP)
+  - name: fiscal_quarter
+    description: Fiscal Quarter
+  - name: period_start_date
+    description: Fiscal Period Start Date
+  - name: period_end_date
+    description: Fiscal Period End Date
+  - name: local_currency_hwaer
+    description: Local Currency
+  - name: exchange_rate_type_kurst
+    description: Exchange Rate Type
+  - name: period_end_exchange_rate_ukurs
+    description: Period-End Closing Exchange Rate
+  - name: average_exchange_rate_ukurs
+    description: Period Average Exchange Rate
+  - name: max_exchange_rate_ukurs
+    description: Period Maximum Exchange Rate
+  - name: period_net_amount_in_local_currency
+    description: Period Net Amount in Local Currency
+  - name: cumulative_amount_in_local_currency
+    description: Year-to-Date Cumulative Amount in Local Currency
+  - name: display_period_net_amount_in_local_currency
+    description: Display Period Net Amount in Local Currency
+  - name: display_cumulative_amount_in_local_currency
+    description: Display Year-to-Date Cumulative Amount in Local Currency
+  - name: period_net_amount_in_target_currency
+    description: Period Net Amount in Target Currency at Average Rate
+  - name: cumulative_amount_in_target_currency
+    description: Year-to-Date Cumulative Amount in Target Currency at Average Rate
+  - name: display_period_net_amount_in_target_currency
+    description: Display Period Net Amount in Target Currency at Average Rate
+  - name: display_cumulative_amount_in_target_currency
+    description: Display Year-to-Date Cumulative Amount in Target Currency at Average Rate
+  - name: period_net_amount_in_target_currency_at_closing_rate
+    description: Period Net Amount in Target Currency at Closing Rate
+  - name: cumulative_amount_in_target_currency_at_closing_rate
+    description: Year-to-Date Cumulative Amount in Target Currency at Closing Rate
+  - name: period_net_amount_in_target_currency_at_max_rate
+    description: Period Net Amount in Target Currency at Maximum Rate
+  - name: cumulative_amount_in_target_currency_at_max_rate
+    description: Year-to-Date Cumulative Amount in Target Currency at Maximum Rate
+  - name: source_last_updated_at
+    description: Source Last Updated At
+  - name: bq_loaded_at
+    description: BigQuery Loaded At

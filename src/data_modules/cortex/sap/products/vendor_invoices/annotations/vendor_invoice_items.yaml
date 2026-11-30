@@ -19,13 +19,15 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   Item, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: invoice_document_number_belnr
-    description: Invoice Document Number, PK
+    description: Invoice Document Number
   - name: fiscal_year_gjahr
-    description: Fiscal Year, PK
+    description: Fiscal Year
   - name: invoice_item_buzei
-    description: Invoice Item, PK
+    description: Invoice Item
+  - name: company_code_bukrs
+    description: Company Code
   - name: purchasing_document_number_ebeln
     description: Purchasing Document Number
   - name: purchasing_document_item_ebelp
@@ -123,7 +125,7 @@ fields:
   - name: condition_counter_zaehk
     description: Condition Counter
   - name: stock_posting_incoming_invoice_stock_posting
-    description: Stock Posting of Line From Incoming Invoice
+    description: Stock Posting of Line from Incoming Invoice
   - name: stock_posting_previous_period_stock_posting_pp
     description: Stock Posting Previous Period
   - name: stock_posting_previous_year_stock_posting_py
@@ -168,14 +170,6 @@ fields:
     description: 'Indicator: Invoicing Differential'
   - name: commodity_repricing_indicator_xcprf
     description: 'Indicator: Commodity Repricing'
-  - name: season_year_fsh_season_year
-    description: Season Year
-  - name: season_fsh_season
-    description: Season
-  - name: fashion_collection_fsh_collection
-    description: Fashion Collection
-  - name: fashion_theme_fsh_theme
-    description: Fashion Theme
   - name: internal_license_number_licno
     description: Internal License Number
   - name: item_number_zeile

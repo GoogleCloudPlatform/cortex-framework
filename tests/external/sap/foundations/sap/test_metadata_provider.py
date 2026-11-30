@@ -15,10 +15,11 @@
 from unittest import mock
 
 import pytest
+from cortex.metadata.sap_metadata_provider import BigQueryMetadataProvider
 from google.cloud import bigquery
 
 from common.errors import CortexBuildError
-from data_modules.cortex.sap.foundations.sap.metadata_provider import BigQueryMetadataProvider
+from common.metadata.base import MetadataProvider
 
 
 def test_fetch_with_sap_namespace_logic():
@@ -207,3 +208,14 @@ def test_fetch_with_table_mapping_and_sap_table_name():
     assert columns == ["mandt", "bukrs", "belnr", "gjahr"]
     assert pks == ["mandt", "bukrs", "belnr", "gjahr"]
     assert column_types["mandt"] == "STRING"
+
+
+def test_bigquery_metadata_provider_inherits_from_common_base():
+    mock_client = mock.MagicMock(spec=bigquery.Client)
+    provider = BigQueryMetadataProvider(
+        project_id="test_project",
+        dataset_id="test_dataset",
+        client=mock_client,
+    )
+    assert isinstance(provider, MetadataProvider)
+    assert issubclass(BigQueryMetadataProvider, MetadataProvider)

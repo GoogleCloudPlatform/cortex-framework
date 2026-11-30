@@ -15,10 +15,10 @@
 description: "This view shows the master data related to the Divisions of products in the system. The granularity is Client(system), language key and division."
 fields:
   - name: "Client_MANDT"
-    description: "Client (Mandant), PK"
+    description: "Client (Mandant)"
   - name: "Division_SPART"
-    description: "Division, PK"
+    description: "Division"
   - name: "LanguageKey_SPRAS"
-    description: "Language Key, PK"
+    description: "Language Key"
   - name: "DivisionName_VTEXT"
     description: "Division Name"

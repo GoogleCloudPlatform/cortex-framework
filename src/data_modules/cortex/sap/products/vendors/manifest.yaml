@@ -20,7 +20,6 @@ description: This data product includes information about SAP vendors from the M
   Essential for SRM (Supplier Relationship Management), vendor risk modeling, and
   strategic sourcing.
 category: source_aligned_product
-type: vendors
 dependencies:
   sapModule:
     supportedVersions:
@@ -32,3 +31,10 @@ dependencies:
       - adrc
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business:
+  - finance
+  - supply_chain
+  sap_module:
+  - sap_fi
+  - sap_mm

@@ -14,7 +14,6 @@
 
 displayName: Cortex V6 Compatibility Purchasing
 description: Backward-compatible Purchasing data product from Cortex V6.
-type: purchasing
 category: consumption_product
 dependencies:
   sapMasterData:
@@ -47,4 +46,6 @@ dependencies:
         - mbew
         - t001k
 builder: sap_product
-
+labels:
+  line_of_business: supply_chain
+  sap_module: sap_mm

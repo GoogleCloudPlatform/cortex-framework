@@ -23,7 +23,9 @@ This data product exposes the following BigQuery data assets:
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
 | `product_hierarchies` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD), Materials Management (MM) module in the Sales, Supply Chain domain and provides Master data for product hierarchies, including node codes, levels, and descriptions. The data is captured at the granularity of Client (System), Language Key, and Product Hierarchy, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `flattened_product_hierarchies` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD), Materials Management (MM) module in the Sales, Supply Chain domain and provides Flattened representation of the product hierarchy up to 6 levels, showing codes and descriptions for each level. The data is captured at the granularity of Client (System), Language Key, Product Hierarchy L1 Prodh1, Product Hierarchy L2 Prodh2, Product Hierarchy L3 Prodh3, Product Hierarchy L4 Prodh4, Product Hierarchy L5 Prodh5, and Product Hierarchy L6 Prodh6, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity-Relationship Diagram
+| `flattened_product_hierarchies` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD), Materials Management (MM) module in the Sales, Supply Chain domain and provides Flattened representation of the product hierarchy up to 6 levels, showing codes and descriptions for each level. The data is captured at the granularity of Client (System), Language Key, Product Hierarchy L1 Prodh1, Product Hierarchy L2 Prodh2, Product Hierarchy L3 Prodh3, Product Hierarchy L4 Prodh4, Product Hierarchy L5 Prodh5, and Product Hierarchy L6 Prodh6, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
@@ -92,17 +94,19 @@ This section details the critical engineering and design decisions behind the tr
     *   Joined `t179` with `t179t` on `mandt` and `prodh` using an `INNER JOIN`.
     *   *Rationale:* A node must have a text description to be meaningful in this master data view.
 *   **`flattened_product_hierarchies`**:
-    *   **Why 6 Levels?** Standard SAP product hierarchies typically use a 3-level structure (5/5/8 character split). However, SAP allows customizing the structure (defined via the `PRODHS` DDIC structure) to support up to 9 levels (totaling 18 characters). Typical SAP systems have **6 levels**.
+    *   **Why 6 Levels?** Standard SAP product hierarchies typically use a 3-level structure (5/5/8 character split). However, SAP allows customizing the structure (defined via the `PRODHS` ABAP Data Dictionary (DDIC) structure) to support up to 9 levels (totaling 18 characters). Typical SAP systems have **6 levels**.
     *   **What happens when there are fewer levels?** The flattener uses progressive `LEFT JOIN`s starting from Level 1 (`stufe = '1'`) and joining subsequent levels (`stufe = '2'` to `stufe = '6'`) using `STARTS_WITH(child.prodh, parent.prodh)`.
-        If a system only uses fewer levels (e.g., the standard 3 levels), the CTEs for levels 4, 5, and 6 will return no rows. Because we use `LEFT JOIN`, the columns for these higher levels (`product_hierarchy_l4_prodh4`, `description_l4_vtext`, etc.) will naturally evaluate to `NULL` without causing the query to fail or filter out valid 3-level hierarchy paths.
-    *   **Text Joins:** Each level CTE (`h1` through `h6`) performs an `INNER JOIN` between `t179` and `t179t` to resolve the description for that node. The level CTEs are then joined to each other on `client_mandt` and `language_key_spras` to ensure that all descriptions in a single row are in the same language.
+        If a system only uses fewer levels (e.g., the standard 3 levels), the CTEs for levels 4, 5, and 6 will return no rows. Because we use `LEFT JOIN`, the description columns for these unpopulated deeper levels (`description_l4_vtext`, `description_l5_vtext`, `description_l6_vtext`) remain `NULL`, while the primary key columns (`product_hierarchy_l2_prodh2` through `product_hierarchy_l6_prodh6`) default to `''` in the outer `SELECT` via `COALESCE(..., '')` (and incremental post-operations retire shallower stub paths once deeper descendant rows arrive) without affecting `STARTS_WITH` joins or filtering out valid shallower hierarchy paths.
+    *   **Structure vs. Texts:** The hierarchy paths are built from the language-independent `t179` alone (level CTEs `h1` through `h6`, joined on `client_mandt` and `STARTS_WITH`), matching the SAP Virtual Data Model (VDM), where `I_ProductHierarchyNode` selects from `T179` only and has an optional `[0..*]` text association to `T179T`.
+    *   **Text Joins:** Each structural path is published once per language maintained in `t179t` for the client (`languages` CTE, `INNER JOIN`). A client therefore needs at least one `t179t` row before its paths are published. The description of every level is resolved with a `LEFT JOIN` to `t179t` on `mandt`, `spras`, and `prodh`, so all descriptions in a row are in the same language and a missing translation of one node (for example, an intermediate level that is only maintained in English) leaves only that `description_lN_vtext` `NULL` instead of truncating the path. Hierarchy nodes without any text in a language are still published in that language.
 
 ### C. Incremental Load Strategy
 
 *   **Supported Materialization Types:** `incremental`
 *   **Incremental Logic:**
     *   **`product_hierarchies`**: Delta updates are performed using `GREATEST` of the `recordstamp` from both `t179` and `t179t`.
-    *   **`flattened_product_hierarchies`**: Each level CTE calculates a local `recordstamp` using the `GREATEST` of `t179` and `t179t` for that level. The main query then applies the incremental filter using the `GREATEST` of all level CTE `recordstamp`s: `incremental.getFilter(ctx, ["h1", "h2", "h3", "h4", "h5", "h6"])`.
+    *   **`flattened_product_hierarchies`**: A path is re-emitted when the `GREATEST` of the `t179` `recordstamp` of every level (`h1` to `h6`) and the `t179t` `recordstamp` of every level description (`t1` to `t6`) passes `incremental.getFilter`, so a new or changed node or translation re-emits the affected paths. In addition, every (`client_mandt`, `language_key_spras`) pair that is not yet in the target table (`existing_languages` CTE, incremental runs only) publishes all of its paths regardless of source timestamps, because `t179` and `t179t` replicate independently and a new language or client may arrive with older timestamps.
+    *   **Deletions:** Physical deletions of hierarchy nodes or translations in SAP (transaction `V/76`) are not propagated to the incremental target, because the SAP foundation tables keep no deletion tombstones. Run a `--full-refresh` after such deletions.
 *   **Merge Policy:** `EXTEND` on schema change to allow seamless field additions.
 
 ### D. ERP Source System Differences (ECC vs. S/4HANA)
@@ -121,3 +125,5 @@ This section details the critical engineering and design decisions behind the tr
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 26.06.2026 | Feature | Initial creation of the `product_hierarchies` and `flattened_product_hierarchies` assets with support for up to 6 levels and multilingual descriptions. |
+| 17.11.2026 | Bug Fix | Guarded nullable `LEFT JOIN` unique keys (`product_hierarchy_l2_prodh2` through `product_hierarchy_l6_prodh6`) in `flattened_product_hierarchies` outer projection with `COALESCE(..., '')` and added incremental shallower-stub cleanup; existing incremental deployments should run a one-time `--full-refresh` to purge legacy NULL-key rows. |
+| 18.11.2026 | Bug Fix | `flattened_product_hierarchies` builds the hierarchy paths from `t179` only and `LEFT JOIN`s `t179t` per level and language, so missing intermediate translations no longer truncate paths. Existing incremental deployments should run a one-time `--full-refresh` to remove previously truncated rows. |

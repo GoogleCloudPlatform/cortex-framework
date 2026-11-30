@@ -1,3 +1,4 @@
+<!-- Agent instruction (do not copy into the README): after the README and the unit tests are written, read `.agents/skills/validate_data_product/SKILL.md` and run its gate script (`scripts/run_validation_gate.py`) before writing any Completion Report; the report embeds the generated `validation_ledger.md` verbatim. -->
 # <Data Product Name> Data Product
 
 <A concise paragraph (2-3 sentences) summarizing the Data Product, the business domains it covers, and the overall benefit it provides to enterprise analytics and AI-ready use cases.>
@@ -15,7 +16,7 @@ This data product exposes the following BigQuery data assets:
 
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
-| `<Asset Name>` |  | `SAP ECC` / `SAP S/4HANA` |
+| `<Asset Name>` | <One-line description> | <e.g. `SAP ECC` / `SAP S/4HANA`, `Salesforce`> |
 | ... | ... | ... |
 
 
@@ -25,7 +26,7 @@ To build these assets, the following source tables must be available in the data
 
 | Source Table | Name / Description | System Source | Used by Asset(s) |
 | :--- | :--- | :--- | :--- |
-| `<table_name>` (e.g., `kna1`) | <E.g., Customer Master General Data> | `Common` / `ECC-only` / `S4-only` | `<Asset Name>` |
+| `<table_name>` (e.g., `kna1`, `account`) | <E.g., Customer Master General Data> | SAP: `Common` / `ECC-only` / `S4-only`; other sources: the source name | `<Asset Name>` |
 | ... | ... | ... | ... |
 
 
@@ -46,15 +47,18 @@ This section details the critical engineering and design decisions behind the tr
 
 ### C. Incremental Load Strategy
 
-*   **Supported Materialization Types:** `incremental` | `table` | `view`
+*   **Materialization:** `incremental` for row-level assets; `table` or `view` for aggregations (never incremental).
 *   **Incremental Logic:**
-    *   **`<Asset Name>`**: Delta updates are performed using `<recordstamp column or GREATEST recordstamp comparison>`.
+    *   **`<Asset Name>`**: Delta updates use `<recordstamp (SAP) / SystemModstamp (Salesforce), or GREATEST(...) over the joined tables>`, projected as `source_last_updated_at`.
     *   **Merge Policy:** `EXTEND` on schema change to allow seamless field additions.
 
-### D. ERP Source System Differences (ECC vs. S/4HANA)
+### D. Source Variants
 
-*   **`<Asset Name>`**:
-    *   *Comparison:* <E.g., "No schema differences" OR "S/4HANA features consolidated tables where status columns reside directly in the main table. Separate JS definitions are maintained in `ecc/` and `s4/` folders to handle this.">
+<Keep the block that matches the source and delete the others.>
+
+*   **SAP (ECC vs. S/4HANA) - `<Asset Name>`:** <E.g., "No differences; one shared definition" OR "S/4HANA stores the status in the main table, so `definitions/ecc/` and `definitions/s4/` hold separate files.">
+*   **Salesforce - `<Asset Name>`:** <Custom fields (`__c`) used or excluded, 1:1 foreign-key display name lookups, record types, corporate currency conversion (`includes/sfdc_currency.js`), and soft-delete handling (source-aligned products pass through `IsDeleted AS is_deleted` unfiltered and describe the asset without "active" qualifiers, whereas consumption products conditionally exclude `is_deleted = TRUE` in 1:N child rollups and `*_overview` cohorts; document full-refresh requirements for physical deletions on setup SObjects lacking `IsDeleted` and standalone child soft-deletes on append-only `CreatedDate` SObjects such as `CaseHistory`).>
+*   **Other / single source:** <"Single source, no variants.">
 
 ### E. Field Conversions & Calculations
 
@@ -62,24 +66,54 @@ This section details the critical engineering and design decisions behind the tr
 *   **Fallbacks & Logic:** <E.g., "Postal code uses kna1.pstlz as a primary source and adrc.post_code1 as a fallback if kna1.pstlz is not maintained (using COALESCE(...))">
 
 
-## 5. Unit Testing & Validation
+## 5. Entity Relationship Diagram (ERD)
+
+<!-- Generated with: uv run cortex-metadata erd --config <config_path> --module-id <product_module_id> --format markdown -->
+<!-- Replace this whole section with the command output. Example shape: -->
+
+```mermaid
+erDiagram
+  TARGET_PRODUCT {
+    STRING client_mandt PK "from source_table_1.mandt"
+    STRING document_number PK "from source_table_1.docnr"
+  }
+  SOURCE_TABLE_1 {
+    STRING mandt PK
+    STRING docnr PK
+    STRING partner_id FK
+  }
+  SOURCE_TABLE_2 {
+    STRING mandt PK
+    STRING partner_id PK
+  }
+  SOURCE_TABLE_1 }o--o| SOURCE_TABLE_2 : "LEFT: mandt=mandt AND partner_id=partner_id"
+  SOURCE_TABLE_1 ||--|| TARGET_PRODUCT : "grain: client_mandt, document_number"
+```
+
+| From | To | Join | Condition | Cardinality | Key coverage | Evidence |
+|:---|:---|:---|:---|:---|:---|:---|
+| `SOURCE_TABLE_1` | `SOURCE_TABLE_2` | LEFT | `mandt` = `mandt` AND `partner_id` = `partner_id` | many : 0..one | 2/2 | <product_module_id>.<table> |
+
+
+## 6. Unit Testing & Validation
 
 Each data product includes dedicated unit tests to validate schema correctness, filters, and transformations.
 
-*   **Test File:** `tests/unit/<namespace>/test_<type>.py`
+*   **Test File:** `tests/unit/<custom_namespace>/test_<data_product_name>.py`
 *   **Key Validation Points:**
     1.  **Join keys integrity:** Ensures joins do not lead to row multiplication.
     2.  **Edge cases & Null values:** Validates `COALESCE` fallbacks and date default values.
-    3.  **Target columns check:** Ensures both ECC and S/4HANA compile to standard target schemas.
+    3.  **Target columns check:** Ensures every source variant (e.g. ECC and S/4HANA) compiles to the same target schema.
 *   **How to Run Tests:**
     ```shell
-    pytest tests/unit/<namespace>/test_<type>.py
+    uv run pytest tests/unit/<custom_namespace>/test_<data_product_name>.py
     ```
+*   **Data Quality Assertions:** `<rules per table (ruleType / custom rule name, blocking or audit), or "none">`. Assertion views are written to the `data.defaultAssertionDataset` dataset (default `dataform_assertions`).
+*   **Row- and Column-Level Security:** `<Tier 2 rules / Tier 3 overrides configured in <config_path>, or "none">`.
 
 
-## 6. Change Log
+## 7. Change Log
 
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
-| 15.06.2026 | <Feature, Fix, Change, Known Issue, Deprecation> | <E.g., "Added `vendor_category` column to align with the updated MDM schema. Fixed `COALESCE` logic to handle null values in `dispatch_date`"> |
-
+| <YYYY-MM-DD> | Initial Creation | Initial scaffolding and validation of the data product. |

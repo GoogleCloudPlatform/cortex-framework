@@ -19,8 +19,10 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const master_data = require("includes/master_data.js");
 const finance = require("includes/finance.js");
+const rateType = moduleConfig.moduleSettings?.rateType || 'M';
 
 const materializationType = tableConfig.materializationType || "table";
 
@@ -31,7 +33,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("cash_discount_utilization", { ...publishConfig, name: "CashDiscountUtilization" }).query(
+publisher.publish("cash_discount_utilization", publishConfig).query(
   (ctx) => `
 WITH
   AccountingDocuments AS (
@@ -58,26 +60,24 @@ WITH
       AccountingDocumentsCDU.PostingDateInTheDocument_BUDAT,
 
       IF(
-        AccountingDocumentsCDU.PostingKey_BSCHL = '31'
-        AND
-        AccountingDocumentsCDU.ClearingDate_AUGDT < DATE_ADD(
-          AccountingDocumentsCDU.BaselineDateForDueDateCalculation_ZFBDT,
-          INTERVAL CAST(AccountingDocumentsCDU.CashDiscountDays1_ZBD1T AS INT64) DAY
-        ),
+        -- Eligible (target) discount for every cleared vendor invoice with discount terms,
+        -- whether it was taken or expired (cleared after ZFBDT + ZBD1T), so expired
+        -- discounts stay in the utilization denominator.
+        AccountingDocumentsCDU.PostingKey_BSCHL = '31',
         (
           AccountingDocumentsCDU.AmountEligibleForCashDiscountInDocumentCurrency_SKFBT * AccountingDocumentsCDU.CashDiscountPercentage1_ZBD1P
         ) / 100, 0
       ) AS TargetCashDiscountInSourceCurrency,
 
       IF(
-        AccountingDocumentsCDU.PostingKey_BSCHL = '31'
-        AND
-        AccountingDocumentsCDU.ClearingDate_AUGDT < DATE_ADD(
-          AccountingDocumentsCDU.BaselineDateForDueDateCalculation_ZFBDT,
-          INTERVAL CAST(AccountingDocumentsCDU.CashDiscountDays1_ZBD1T AS INT64) DAY
-        ),
+        -- Eligible (target) discount for every cleared vendor invoice with discount terms,
+        -- whether it was taken or expired (cleared after ZFBDT + ZBD1T), so expired
+        -- discounts stay in the utilization denominator.
+        AccountingDocumentsCDU.PostingKey_BSCHL = '31',
         (
-          AccountingDocumentsCDU.AmountEligibleForCashDiscountInDocumentCurrency_SKFBT * AccountsPayable.ExchangeRate_UKURS * AccountingDocumentsCDU.CashDiscountPercentage1_ZBD1P
+          AccountingDocumentsCDU.AmountEligibleForCashDiscountInDocumentCurrency_SKFBT
+          * IF(AccountingDocumentsCDU.CurrencyKey_WAERS = AccountsPayable.TargetCurrency_TCURR, 1, DocumentCurrencyConversion.ExchangeRate_UKURS)
+          * AccountingDocumentsCDU.CashDiscountPercentage1_ZBD1P
         ) / 100, 0
       ) AS TargetCashDiscountInTargetCurrency
 
@@ -89,13 +89,21 @@ WITH
         AND AccountsPayable.AccountingDocumentNumber_BELNR = AccountingDocumentsCDU.DocumentNumberOfTheClearingDocument_AUGBL
         AND AccountingDocumentsCDU.AccountType_KOART = 'K'
         AND AccountingDocumentsCDU.PostingKey_BSCHL = '31'
+    -- SKFBT is in the cleared invoice's document currency (BKPF-WAERS): convert it with the
+    -- invoice currency and posting date into each AccountsPayable target currency (one
+    -- AccountsPayable row per configured target currency; rate 1 for the same currency above).
+    LEFT JOIN ${ctx.ref(moduleConfig.sources.sapMasterData.datasetId, 'CurrencyConversion')} AS DocumentCurrencyConversion
+      ON
+        AccountingDocumentsCDU.Client_MANDT = DocumentCurrencyConversion.Client_MANDT
+        AND AccountingDocumentsCDU.CurrencyKey_WAERS = DocumentCurrencyConversion.FromCurrency_FCURR
+        AND AccountsPayable.TargetCurrency_TCURR = DocumentCurrencyConversion.ToCurrency_TCURR
+        AND AccountingDocumentsCDU.PostingDateInTheDocument_BUDAT = DocumentCurrencyConversion.ConvDate
+        AND DocumentCurrencyConversion.ExchangeRateType_KURST = '${rateType}'
   ),
+  -- master_data.getVendorsMD returns one address version per vendor (1:1 per LIFNR).
   Vendors AS (
     SELECT Client_MANDT, AccountNumberOfVendorOrCreditor_LIFNR, NAME1
     FROM VendorsMD
-    WHERE
-      ValidToDate_DATE_TO = '9999-12-31'
-      AND COALESCE(VersionIdForInternationalAddresses_NATION, '') = ''
   )
 
 SELECT
@@ -120,11 +128,11 @@ LEFT OUTER JOIN Vendors
   ON
     AccountingDocumentsKPI.Client_MANDT = Vendors.Client_MANDT
     AND AccountingDocumentsKPI.AccountNumberOfVendorOrCreditor_LIFNR = Vendors.AccountNumberOfVendorOrCreditor_LIFNR
+-- Keep discount-eligible invoices even when no discount was received (missed discounts);
+-- requiring CashDiscountReceived != 0 made the utilization ratio ~100% by construction.
 WHERE
   AccountingDocumentsKPI.TargetCashDiscountInSourceCurrency != 0
-  AND AccountingDocumentsKPI.CashDiscountReceivedInSourceCurrency != 0
   AND AccountingDocumentsKPI.TargetCashDiscountInTargetCurrency != 0
-  AND AccountingDocumentsKPI.CashDiscountReceivedInTargetCurrency != 0
 GROUP BY
   AccountingDocumentsKPI.Client_MANDT,
   AccountingDocumentsKPI.CompanyCode_BUKRS,

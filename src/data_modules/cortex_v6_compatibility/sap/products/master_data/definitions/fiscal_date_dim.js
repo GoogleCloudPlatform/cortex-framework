@@ -18,12 +18,14 @@
 // ___TABLE_CONFIG___
 
 const moduleConfig = config.product[moduleContext.moduleId];
+const clientHelper = require("includes/cortex_v6_compatibility_client.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const finance = require("includes/finance.js");
 
 const materializationType = tableConfig.materializationType || "table";
 
-const mandt = moduleConfig.sources.sapModule.mandt || '100';
+const mandt = clientHelper.getSapClient(moduleConfig);
 
 const publishConfig = publish_config.getPublishConfig(
   materializationType,
@@ -32,7 +34,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("fiscal_date_dim", { ...publishConfig, name: "fiscal_date_dim" }).query(
+publisher.publish("fiscal_date_dim", publishConfig).query(
   (ctx) => `
 -- CASE 1: If t009.xkale = 'X', Fiscal year is the same as calendar year.
 (

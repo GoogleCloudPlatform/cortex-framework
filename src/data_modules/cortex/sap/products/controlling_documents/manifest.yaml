@@ -18,7 +18,6 @@ description: This data product includes information about SAP controlling docume
   comprehensive views for SAP Controlling (CO) transactions, including document headers,
   line items, external and internal cost totals, and commitments.
 category: source_aligned_product
-type: controlling_documents
 dependencies:
   sapModule:
     supportedVersions:
@@ -34,3 +33,6 @@ dependencies:
       - tcurx
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module: sap_co

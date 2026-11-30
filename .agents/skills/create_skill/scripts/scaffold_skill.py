@@ -23,6 +23,7 @@ import argparse
 import os
 import sys
 
+
 def normalize_skill_name(name: str) -> str:
     """Normalizes a skill name to snake_case."""
     name = name.strip().lower().replace('-', '_').replace(' ', '_')
@@ -43,13 +44,13 @@ def scaffold_custom_instructions(
     """Creates a custom instructions override file in an existing skill's custom/ directory."""
     snake_name = normalize_skill_name(existing_skill_name)
     skill_dir = os.path.join(target_base_dir, snake_name)
-    
+
     if not os.path.exists(skill_dir):
         raise ValueError(f"Target skill '{snake_name}' does not exist in {target_base_dir}.")
 
     custom_dir = os.path.join(skill_dir, "custom")
     os.makedirs(custom_dir, exist_ok=True)
-    
+
     target_file = os.path.join(custom_dir, instruction_file_name)
     if not title:
         title = f"Custom Instructions for {snake_name.replace('_', ' ').title()}"
@@ -94,7 +95,10 @@ def scaffold_skill(
     kebab_name = get_kebab_name(snake_name)
 
     if not description:
-        description = f"Instructions and automated workflow for {kebab_name.replace('-', ' ')}."
+        description = (
+            f"Instructions and automated workflow for {kebab_name.replace('-', ' ')}. "
+            f"Use when the user asks to {kebab_name.replace('-', ' ')}."
+        )
 
     if len(description) > 1024:
         raise ValueError(f"Description length ({len(description)} chars) exceeds maximum allowed 1024 characters.")
@@ -117,7 +121,7 @@ def scaffold_skill(
         report_template = os.path.join(assets_dir, 'report_template.md')
         if not os.path.exists(report_template):
             with open(report_template, 'w', encoding='utf-8') as f:
-                f.write(f"# {kebab_name.replace('-', ' ').title()} Execution Report\n\n## Summary\n\n- **Status**: Complete\n- **Details**: Workflow executed successfully.\n")
+                f.write(f"# {kebab_name.replace('-', ' ').title()} Execution Report\n\n## Summary\n\n- **Status**: [Complete / Failed / Blocked]\n- **Details**: [What ran, and the evidence]\n")
 
     if with_references:
         references_dir = os.path.join(skill_dir, 'references')
@@ -138,16 +142,23 @@ def scaffold_skill(
         if with_references:
             ref_link_section = "\n## References\n\n- Refer to [guidelines.md](references/guidelines.md) for detailed requirements.\n"
 
+        report_link = " following [report_template.md](assets/report_template.md)" if with_assets else ""
         content = f"""---
-name: {kebab_name}
+name: {snake_name}
 description: {description}
 ---
 
-# {kebab_name.replace('-', ' ').title()}
+# {snake_name.replace('_', ' ').title()}
 
 ## Overview
 
 {description}
+
+---
+
+## Step 0: Check for Custom Organizational Overrides (MANDATORY)
+
+Read every file in `.agents/skills/{snake_name}/custom/` except `.keep` and apply it (instruction files are merged into this workflow; custom scripts are used as they specify). **Custom instructions and scripts take precedence** over this skill. If the folder only holds `.keep`, continue with the steps below. See *Skill Customization & Extensibility* in `AGENTS.md`.
 
 ---
 
@@ -167,16 +178,17 @@ description: {description}
 ### Step 3: Automated Validation & Quality Gate
 
 1. Run all relevant automated tests, linters, and verification commands.
-2. Generate an execution report documenting results and validation status.
+2. Generate an execution report documenting results and validation status{report_link}.
 {ref_link_section}"""
         with open(skill_md_path, 'w', encoding='utf-8') as f:
             f.write(content)
 
     return skill_dir
 
+
 def main():
     parser = argparse.ArgumentParser(description="Scaffold a new Cortex developer agent skill or custom override.")
-    parser.add_argument("skill_name", help="Name of the skill (e.g., my_custom_skill)")
+    parser.add_argument("skill_name", nargs="?", help="Name of the new skill (e.g., my_custom_skill). Not needed with --custom-for.")
     parser.add_argument("--description", "-d", default="", help="Description for YAML frontmatter (under 1024 chars)")
     parser.add_argument("--target-dir", "-t", default="", help="Base directory where skills are placed (defaults to .agents/skills)")
     parser.add_argument("--custom-for", help="Target an existing skill to create a custom/ instruction override file instead of a new skill")
@@ -186,6 +198,8 @@ def main():
     parser.add_argument("--with-scripts", action="store_true", help="Create scripts/ directory")
 
     args = parser.parse_args()
+    if not args.custom_for and not args.skill_name:
+        parser.error("skill_name is required unless --custom-for is used")
 
     if not args.target_dir:
         script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -209,8 +223,8 @@ def main():
                 with_scripts=args.with_scripts,
             )
             print(f"✓ Successfully scaffolded skill at: {skill_dir}")
-            print(f"  - SKILL.md: Created")
-            print(f"  - custom/.keep: Created")
+            print("  - SKILL.md: Created")
+            print("  - custom/.keep: Created")
     except Exception as e:
         print(f"ERROR: {e}", file=sys.stderr)
         sys.exit(1)

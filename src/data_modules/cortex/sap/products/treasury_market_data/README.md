@@ -17,7 +17,9 @@ This data product exposes the following BigQuery data assets:
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
 | `security_classes` | This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Management (TRM) module in the Treasury domain and provides Represents security master data, including names, product types, issuers, and classification details. The data is captured at the granularity of Client (System) and Security Class Id Number, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `security_prices` | This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Management (TRM) module in the Treasury domain and provides daily market prices (closing, opening, high, low) for securities across different exchanges. The data is captured at the granularity of Client (System), Contract Type Rantyp, Security Class Id Number, Exchange Rhandpl, Rate Price Type Skursart, and Rate Price Date, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `security_prices` | This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Management (TRM) module in the Treasury domain and provides daily market prices (closing, opening, high, low) for securities across different exchanges. The data is captured at the granularity of Client (System), Contract Type Rantyp, Security Class Id Number, Exchange Rhandpl, Rate Price Type Skursart, and Rate Price Date, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 <!-- ERD_START -->
 ```mermaid

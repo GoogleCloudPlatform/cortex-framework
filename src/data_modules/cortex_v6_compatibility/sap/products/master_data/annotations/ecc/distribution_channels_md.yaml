@@ -15,10 +15,10 @@
 description: "This view shows the master data about the different distribution channels. The granularity is client(System), language key and distribution channel."
 fields:
   - name: "Client_MANDT"
-    description: "Client (Mandant), PK"
+    description: "Client (Mandant)"
   - name: "DistributionChannel_VTWEG"
-    description: "Distribution Channel, PK"
+    description: "Distribution Channel"
   - name: "Language_SPRAS"
-    description: "Language Key, PK"
+    description: "Language Key"
   - name: "DistributionChannelName_VTEXT"
     description: "Distribution Channel Name"

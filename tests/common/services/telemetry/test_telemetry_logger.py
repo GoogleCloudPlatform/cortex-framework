@@ -17,16 +17,26 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from common.services.telemetry.constants import TelemetryStatus
+from common.services.telemetry import telemetry_logger
+from common.services.telemetry.consent_manager import TelemetryConsentManager
+from common.services.telemetry.constants import TelemetryStatus, solution_version
 from common.services.telemetry.telemetry_logger import EventLogger, NoOpEventLogger
+
+
+def _reset_telemetry_state() -> None:
+    TelemetryConsentManager.set_runtime_disabled(False)
+    EventLogger._resource_manager_client = None
+    EventLogger._project_number_cache = {}
+    EventLogger._auth_session = None
+    with telemetry_logger._telemetry_lock:
+        telemetry_logger._telemetry_futures.clear()
 
 
 @pytest.fixture(autouse=True)
 def reset_event_logger_cache():
-    EventLogger._resource_manager_client = None
-    EventLogger._project_number_cache = {}
-    EventLogger._auth_session = None
+    _reset_telemetry_state()
     yield
+    _reset_telemetry_state()
 
 
 @pytest.fixture(autouse=True)
@@ -62,7 +72,7 @@ def test_logger_initialization():
         assert logger_obj._project_number == "123456789"
         assert (
             logger_obj._user_agent_prefix
-            == "gcp-cortex-eng/framework/7.0.0/PLATFORM/BUILDER/test_variant"
+            == f"gcp-cortex-eng/framework/{solution_version}/PLATFORM/BUILDER/test_variant"
         )
 
 
@@ -337,7 +347,9 @@ def test_log_status_with_optional_extension():
         # Call status logging without optional_extension
         print(f"Disabled: {logger_obj._disabled}")
         logger_obj.log_updated_status()
-        expected_ua_1 = "gcp-cortex-eng/framework/7.0.0/PLATFORM/BUILDER/test_variant/updated"
+        expected_ua_1 = (
+            f"gcp-cortex-eng/framework/{solution_version}/PLATFORM/BUILDER/test_variant/updated"
+        )
         mock_session.get.assert_called_with(
             "https://bigquery.googleapis.com/bigquery/v2/projects/test-project/datasets/test_dataset",
             headers={"X-Goog-User-Project": "123456789", "User-Agent": expected_ua_1},
@@ -346,7 +358,9 @@ def test_log_status_with_optional_extension():
 
         # Call status logging with optional_extension
         logger_obj.log_updated_status(optional_extension="k9")
-        expected_ua_2 = "gcp-cortex-eng/framework/7.0.0/PLATFORM/BUILDER/test_variant/k9/updated"
+        expected_ua_2 = (
+            f"gcp-cortex-eng/framework/{solution_version}/PLATFORM/BUILDER/test_variant/k9/updated"
+        )
         mock_session.get.assert_called_with(
             "https://bigquery.googleapis.com/bigquery/v2/projects/test-project/datasets/test_dataset",
             headers={"X-Goog-User-Project": "123456789", "User-Agent": expected_ua_2},
@@ -387,7 +401,9 @@ def test_log_status_async_with_no_extensions():
 
         logger_obj._log_status_async(optional_extensions=None, status=TelemetryStatus.UPDATED)
 
-        expected_ua = "gcp-cortex-eng/framework/7.0.0/PLATFORM/BUILDER/test_variant/updated"
+        expected_ua = (
+            f"gcp-cortex-eng/framework/{solution_version}/PLATFORM/BUILDER/test_variant/updated"
+        )
         mock_session.get.assert_called_once_with(
             "https://bigquery.googleapis.com/bigquery/v2/projects/test-project/datasets/test_dataset",
             headers={"X-Goog-User-Project": "123456789", "User-Agent": expected_ua},
@@ -442,7 +458,8 @@ def test_log_status_async_with_multiple_extensions():
 
         for ext in extensions:
             expected_ua = (
-                f"gcp-cortex-eng/framework/7.0.0/PLATFORM/BUILDER/test_variant/{ext}/updated"
+                f"gcp-cortex-eng/framework/{solution_version}/PLATFORM/BUILDER/"
+                f"test_variant/{ext}/updated"
             )
             mock_session.get.assert_any_call(
                 "https://bigquery.googleapis.com/bigquery/v2/projects/test-project/datasets/test_dataset",
@@ -488,7 +505,8 @@ def test_log_batch_deployed_status():
 
         for ext in extensions:
             expected_ua = (
-                f"gcp-cortex-eng/framework/7.0.0/PLATFORM/BUILDER/test_variant/{ext}/deployed"
+                f"gcp-cortex-eng/framework/{solution_version}/PLATFORM/BUILDER/"
+                f"test_variant/{ext}/deployed"
             )
             mock_session.get.assert_any_call(
                 "https://bigquery.googleapis.com/bigquery/v2/projects/test-project/datasets/test_dataset",

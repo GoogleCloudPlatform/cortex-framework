@@ -1,0 +1,214 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+ecc:
+  balance_sheet:
+    assertions:
+      customRules:
+      - name: cumulative_sign_reconciliation
+        templateFile: cumulative_sign_reconciliation.sql
+      enabled: true
+      standardRules:
+      - ruleType: unique_key
+      - columns:
+        - client_mandt
+        - company_code_bukrs
+        - chart_of_accounts_ktopl
+        - financial_statement_version_versn
+        - language_key_spras
+        - ledger_rldnr
+        - hierarchy_node
+        - leaf_financial_statement_item_ergsl
+        - gl_account_number_saknr
+        - business_area_gsber
+        - fiscal_year_gjahr
+        - posting_period_poper
+        - target_currency
+        ruleType: non_null
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_fi
+    - key: data_class
+      value: reporting
+    clusterDetails:
+      columns:
+      - client_mandt
+      - company_code_bukrs
+      - fiscal_year_gjahr
+      - financial_statement_version_versn
+    dataformTags: [sap, finance, sap_fi, consumption_product, reporting, daily]
+    filters:
+      ecc_gl_mode: auto
+      exchange_rate_type: M
+      include_carry_forward_period_000: false
+      ledgers:
+      - 0L
+      - '00'
+      target_currencies:
+      - USD
+      - EUR
+    materializationType: table
+  profit_and_loss:
+    assertions:
+      customRules:
+      - name: cumulative_sign_reconciliation
+        templateFile: cumulative_sign_reconciliation.sql
+      enabled: true
+      standardRules:
+      - ruleType: unique_key
+      - columns:
+        - client_mandt
+        - company_code_bukrs
+        - chart_of_accounts_ktopl
+        - financial_statement_version_versn
+        - language_key_spras
+        - ledger_rldnr
+        - hierarchy_node
+        - leaf_financial_statement_item_ergsl
+        - gl_account_number_saknr
+        - cost_center_kostl
+        - profit_center_prctr
+        - business_area_gsber
+        - fiscal_year_gjahr
+        - posting_period_poper
+        - target_currency
+        ruleType: non_null
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_fi
+    - key: data_class
+      value: reporting
+    clusterDetails:
+      columns:
+      - client_mandt
+      - company_code_bukrs
+      - fiscal_year_gjahr
+      - financial_statement_version_versn
+    dataformTags: [sap, finance, sap_fi, consumption_product, reporting, daily]
+    filters:
+      ecc_gl_mode: auto
+      exchange_rate_type: M
+      ledgers:
+      - 0L
+      - '00'
+      target_currencies:
+      - USD
+      - EUR
+    materializationType: table
+s4:
+  balance_sheet:
+    assertions:
+      customRules:
+      - name: cumulative_sign_reconciliation
+        templateFile: cumulative_sign_reconciliation.sql
+      enabled: true
+      standardRules:
+      - ruleType: unique_key
+      - columns:
+        - client_mandt
+        - company_code_bukrs
+        - chart_of_accounts_ktopl
+        - financial_statement_version_versn
+        - language_key_spras
+        - ledger_rldnr
+        - hierarchy_node
+        - leaf_financial_statement_item_ergsl
+        - gl_account_number_saknr
+        - business_area_gsber
+        - fiscal_year_gjahr
+        - posting_period_poper
+        - target_currency
+        ruleType: non_null
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_fi
+    - key: data_class
+      value: reporting
+    clusterDetails:
+      columns:
+      - client_mandt
+      - company_code_bukrs
+      - fiscal_year_gjahr
+      - financial_statement_version_versn
+    dataformTags: [sap, finance, sap_fi, consumption_product, reporting, daily]
+    filters:
+      bs_gl_account_types:
+      - X
+      - C
+      exchange_rate_type: M
+      include_carry_forward_period_000: false
+      ledgers:
+      - 0L
+      - '00'
+      target_currencies:
+      - USD
+      - EUR
+    materializationType: table
+  profit_and_loss:
+    assertions:
+      customRules:
+      - name: cumulative_sign_reconciliation
+        templateFile: cumulative_sign_reconciliation.sql
+      enabled: true
+      standardRules:
+      - ruleType: unique_key
+      - columns:
+        - client_mandt
+        - company_code_bukrs
+        - chart_of_accounts_ktopl
+        - financial_statement_version_versn
+        - language_key_spras
+        - ledger_rldnr
+        - hierarchy_node
+        - leaf_financial_statement_item_ergsl
+        - gl_account_number_saknr
+        - cost_center_kostl
+        - profit_center_prctr
+        - business_area_gsber
+        - fiscal_year_gjahr
+        - posting_period_poper
+        - target_currency
+        ruleType: non_null
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_fi
+    - key: data_class
+      value: reporting
+    clusterDetails:
+      columns:
+      - client_mandt
+      - company_code_bukrs
+      - fiscal_year_gjahr
+      - financial_statement_version_versn
+    dataformTags: [sap, finance, sap_fi, consumption_product, reporting, daily]
+    filters:
+      exchange_rate_type: M
+      ledgers:
+      - 0L
+      - '00'
+      pnl_gl_account_types:
+      - P
+      - N
+      target_currencies:
+      - USD
+      - EUR
+    materializationType: table

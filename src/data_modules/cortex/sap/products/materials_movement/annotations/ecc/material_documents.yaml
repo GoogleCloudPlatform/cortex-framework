@@ -19,13 +19,13 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   Item, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: document_number_mblnr
-    description: Number of Material Document, PK
+    description: Number of Material Document
   - name: document_year_mjahr
-    description: Material Document Year, PK
+    description: Material Document Year
   - name: document_item_zeile
-    description: Item in Material Document, PK
+    description: Item in Material Document
   - name: material_number_matnr
     description: Material Number
   - name: batch_number_charg

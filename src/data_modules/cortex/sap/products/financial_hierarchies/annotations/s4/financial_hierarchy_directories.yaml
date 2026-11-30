@@ -18,13 +18,13 @@ description: This view is based on SAP S/4HANA Financial Accounting (FI), Contro
   record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: hierarchy_id_hryid
-    description: Hierarchy Id, PK
+    description: Hierarchy Id
   - name: hierarchy_version_hryver
-    description: Hierarchy Version, PK
+    description: Hierarchy Version
   - name: valid_to_hryvalto
-    description: Valid to, PK
+    description: Valid to
   - name: valid_from_hryvalfrom
     description: Valid From
   - name: hierarchy_type_hrytyp

@@ -1,0 +1,111 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Service Cloud module in the Service
+  domain and provides Email Messages (`EmailMessage`) transactional data, including
+  inbound customer emails and outbound agent responses associated with support cases,
+  resolved parent case numbers, sender and recipient addresses, subject lines and
+  plain-text or HTML message bodies, email thread and message correlation identifiers,
+  delivery and open tracking timestamps, Email-to-Case routing references, and audit
+  metadata. The data is captured at the granularity of Email Message Identifier
+  (`email_message_id`), ensuring a unique audit trail for every record.
+fields:
+  - name: email_message_id
+    description: 'Unique 18-Character Salesforce Email Message Record Identifier'
+  - name: is_deleted
+    description: 'Indicator: Email Message Record Has Been Soft-Deleted'
+  - name: parent_id
+    description: 'Identifier of the Parent Case Record Associated with the Email Message'
+  - name: case_number
+    description: 'Auto-Generated Sequential Case Number of the Associated Parent Case'
+  - name: activity_id
+    description: 'Identifier of the Task Activity Record Associated with the Email Message'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Email Message Record'
+  - name: created_date
+    description: 'Date and Time When the Email Message Record Was Created'
+  - name: last_modified_date
+    description: 'Date and Time When the Email Message Record Was Last Modified'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified the Email Message Record'
+  - name: text_body
+    description: 'Plain-Text Body Content of the Email Message'
+  - name: html_body
+    description: 'HTML-Formatted Body Content of the Email Message'
+  - name: headers
+    description: 'Raw Internet RFC 2822 Headers of the Email Message'
+  - name: subject
+    description: 'Subject Line of the Email Message'
+  - name: name
+    description: 'Auto-Generated Reference Name of the Email Message Record'
+  - name: from_name
+    description: 'Display Name of the Email Sender'
+  - name: from_address
+    description: 'Email Address of the Email Sender'
+  - name: validated_from_address
+    description: 'Validated Organization-Wide Email Address From Which the Message Was Sent'
+  - name: to_address
+    description: 'Semicolon-Delimited Recipient Email Addresses on the Message'
+  - name: cc_address
+    description: 'Semicolon-Delimited Carbon Copy (CC) Email Addresses on the Message'
+  - name: bcc_address
+    description: 'Semicolon-Delimited Blind Carbon Copy (BCC) Email Addresses on the Message'
+  - name: incoming
+    description: 'Indicator: Email Message Was Inbound Rather Than Outbound'
+  - name: has_attachment
+    description: 'Indicator: Email Message Includes One or More File Attachments'
+  - name: status
+    description: 'Delivery and Read Status Code of the Email Message'
+  - name: message_date
+    description: 'Date and Time When the Email Message Was Sent or Received'
+  - name: reply_to_email_message_id
+    description: 'Identifier of the Parent Email Message to Which This Message Replied'
+  - name: is_externally_visible
+    description: 'Indicator: Email Message Is Visible to External Portal Users'
+  - name: message_identifier
+    description: 'RFC 2822 Message-ID Header Identifier of the Email Message'
+  - name: thread_identifier
+    description: 'Correlation Identifier Grouping Related Email Messages into a Thread'
+  - name: client_thread_identifier
+    description: 'Email Client Thread Correlation Identifier'
+  - name: from_id
+    description: 'Identifier of the User or Contact Who Sent the Email Message'
+  - name: is_client_managed
+    description: 'Indicator: Email Message Is Managed by an External Email Client Integration'
+  - name: attachment_ids
+    description: 'Semicolon-Delimited List of Attachment Record Identifiers Associated with the Email Message'
+  - name: related_to_id
+    description: 'Identifier of the Related Non-Human Salesforce Record Associated with the Email Message'
+  - name: is_tracked
+    description: 'Indicator: Email Open and Click Tracking Is Enabled for the Message'
+  - name: is_opened
+    description: 'Indicator: Recipient Has Opened the Email Message'
+  - name: first_opened_date
+    description: 'Date and Time When the Email Message Was First Opened by the Recipient'
+  - name: last_opened_date
+    description: 'Date and Time When the Email Message Was Most Recently Opened by the Recipient'
+  - name: is_bounced
+    description: 'Indicator: Delivery of the Email Message Bounced'
+  - name: email_template_id
+    description: 'Identifier of the Salesforce Email Template Used to Compose the Message'
+  - name: email_routing_address_id
+    description: 'Identifier of the Email-to-Case Routing Address Configuration Used to Ingest the Message'
+  - name: automation_type
+    description: 'Automation Source Category That Generated the Email Message'
+  - name: source
+    description: 'Originating Channel Through Which the Email Message Was Captured'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

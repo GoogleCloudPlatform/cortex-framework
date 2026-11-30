@@ -13,6 +13,16 @@
 # limitations under the License.
 
 ecc:
+  classic_general_ledger_totals:
+    materializationType: incremental
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_fi
+    - key: data_class
+      value: transactional
+    dataformTags: [sap, finance, sap_fi, source_aligned_product, transactional, daily]
   general_ledger_line_items:
     materializationType: incremental
     bigQueryLabels:
@@ -22,6 +32,15 @@ ecc:
       value: sap_fi
     - key: data_class
       value: transactional
-    dataformTags: [sap, finance, sap_fi, source_aligned_product, transactional, 
-        hourly]
+    dataformTags: [sap, finance, sap_fi, source_aligned_product, transactional, hourly]
+  new_general_ledger_totals:
+    materializationType: incremental
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_fi
+    - key: data_class
+      value: transactional
+    dataformTags: [sap, finance, sap_fi, source_aligned_product, transactional, daily]
 

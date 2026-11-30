@@ -19,23 +19,30 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
+
+const materializationType = tableConfig.materializationType || "view";
 
 const publishConfig = publish_config.getPublishConfig(
-  "view",
+  materializationType,
   tableConfig,
   moduleConfig,
   []
 );
 
-publish("stock_characteristics_config", { ...publishConfig, name: "StockCharacteristicsConfig" }).query(
+publisher.publish("stock_characteristics_config", publishConfig).query(
   (ctx) => `
 SELECT DISTINCT
   mandt AS Client_MANDT,
-  bstaus_sg AS StockCharacteristic_BSTAUS_SG,
-  sobkz AS SpecialStockIndicator_SOBKZ,
+  -- Project the same blank-normalized keys that the snapshot joins compare
+  -- (IFNULL(..., '')), so '' and NULL source values yield one config row.
+  COALESCE(bstaus_sg, '') AS StockCharacteristic_BSTAUS_SG,
+  COALESCE(sobkz, '') AS SpecialStockIndicator_SOBKZ,
   CASE
     WHEN sobkz = 'K' AND bstaus_sg = 'A' THEN 'VendorManaged'
-    WHEN sobkz != 'K' AND bstaus_sg = 'A' THEN 'Unrestricted'
+    -- SOBKZ blank (no special stock) arrives as '' or NULL after replication;
+    -- NULL != 'K' is NULL, so blank-SOBKZ unrestricted stock was left unmapped.
+    WHEN COALESCE(sobkz, '') != 'K' AND bstaus_sg = 'A' THEN 'Unrestricted'
     WHEN bstaus_sg = 'B' THEN 'QualityInspection'
     WHEN bstaus_sg = 'D' THEN 'Blocked'
     WHEN bstaus_sg = 'H' THEN 'InTransit'

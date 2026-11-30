@@ -20,7 +20,6 @@ description: This data product includes information about SAP material ledger fr
   S/4HANA). It abstracts the complexities of SAP's material ledger architecture, allowing
   easy consumption of material cost details, valuation history, and period-end totals.
 category: source_aligned_product
-type: material_ledger
 dependencies:
   sapModule:
     supportedVersions:
@@ -39,3 +38,10 @@ dependencies:
       - tcurx
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business:
+  - finance
+  - supply_chain
+  sap_module:
+  - sap_co
+  - sap_mm

@@ -13,17 +13,6 @@
 # limitations under the License.
 
 ecc:
-  financial_statement_structure_texts:
-    bigQueryLabels:
-    - key: line_of_business
-      value: finance
-    - key: sap_module
-      value: sap_fi
-    - key: data_class
-      value: masterdata
-    dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata, 
-        monthly]
-    materializationType: incremental
   financial_statement_structure_items:
     bigQueryLabels:
     - key: line_of_business
@@ -32,7 +21,18 @@ ecc:
       value: sap_fi
     - key: data_class
       value: masterdata
-    dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata, 
+    dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata,
+        monthly]
+    materializationType: incremental
+  financial_statement_structure_texts:
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_fi
+    - key: data_class
+      value: masterdata
+    dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata,
         monthly]
     materializationType: incremental
   financial_statement_version_assignments:
@@ -43,21 +43,32 @@ ecc:
       value: sap_fi
     - key: data_class
       value: masterdata
-    dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata, 
+    dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata,
         monthly]
     materializationType: incremental
+  financial_statement_version_hierarchy_flattened:
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_fi
+    - key: data_class
+      value: masterdata
+    clusterDetails:
+      columns:
+      - client_mandt
+      - chart_of_accounts_ktopl
+      - financial_statement_version_versn
+    dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata,
+        monthly]
+    filters:
+      fsv_text_type: K
+      include_unassigned: false
+      languages:
+      - E
+      - D
+    materializationType: table
 s4:
-  financial_statement_structure_texts:
-    bigQueryLabels:
-    - key: line_of_business
-      value: finance
-    - key: sap_module
-      value: sap_fi
-    - key: data_class
-      value: masterdata
-    dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata, 
-        monthly]
-    materializationType: incremental
   financial_statement_structure_items:
     bigQueryLabels:
     - key: line_of_business
@@ -66,7 +77,18 @@ s4:
       value: sap_fi
     - key: data_class
       value: masterdata
-    dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata, 
+    dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata,
+        monthly]
+    materializationType: incremental
+  financial_statement_structure_texts:
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_fi
+    - key: data_class
+      value: masterdata
+    dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata,
         monthly]
     materializationType: incremental
   financial_statement_version_assignments:
@@ -77,6 +99,32 @@ s4:
       value: sap_fi
     - key: data_class
       value: masterdata
-    dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata, 
+    dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata,
         monthly]
     materializationType: incremental
+  financial_statement_version_hierarchy_flattened:
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_fi
+    - key: data_class
+      value: masterdata
+    clusterDetails:
+      columns:
+      - client_mandt
+      - chart_of_accounts_ktopl
+      - financial_statement_version_versn
+    dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata,
+        monthly]
+    filters:
+      fsv_text_type: K
+      hierarchy_source_mode: auto
+      hierarchy_types:
+      - FSVN
+      - '0109'
+      include_unassigned: false
+      languages:
+      - E
+      - D
+    materializationType: table

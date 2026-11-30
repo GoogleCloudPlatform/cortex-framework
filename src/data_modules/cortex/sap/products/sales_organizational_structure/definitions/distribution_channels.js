@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -34,12 +35,12 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 SELECT
   tvtw.mandt as client_mandt,
   tvtw.vtweg as distribution_channel_vtweg,
-  tvtwt.spras as language_key_spras,
+  COALESCE(tvtwt.spras, '') as language_key_spras,
   tvtwt.vtext as name_vtext,
   GREATEST(
     IFNULL(tvtw.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')),
@@ -55,5 +56,15 @@ LEFT JOIN
 ${sql_helper.buildDynamicWhere([
   incremental.getFilter(ctx, ["tvtw", "tvtwt"])
 ])}
-`,
+`
+).postOps((ctx) =>
+  materializationType === "incremental" && ctx.incremental()
+    ? [
+        sql_helper.buildSentinelCleanupPostOp(
+          ctx.self(),
+          ["client_mandt", "distribution_channel_vtweg"],
+          ["language_key_spras"]
+        ),
+      ]
+    : []
 );

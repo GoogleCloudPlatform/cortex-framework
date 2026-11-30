@@ -19,6 +19,13 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
+// BKPF.BLART document types counted as supplier invoices / credit memos in PeriodAP and ClosingAP
+// (SAP T003: RE Invoice - Gross, RN Invoice - Net, KR Vendor Invoice, KG Vendor Credit Memo,
+// RA Subsequent Credit Memo Settlement). Uses the FI document type so direct FI invoices
+// (no RBKP document) are included.
+const invoiceDocTypes = moduleConfig.moduleSettings?.invoiceDocTypes || ['RE', 'RN', 'KR', 'KG', 'RA'];
+const invoiceDocTypeList = invoiceDocTypes.map(x => `'${x}'`).join(', ');
 
 const materializationType = tableConfig.materializationType || "table";
 const publishConfig = publish_config.getPublishConfig(
@@ -28,7 +35,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("accounts_payable_turnover", { ...publishConfig, name: "AccountsPayableTurnover" }).query(
+publisher.publish("accounts_payable_turnover", publishConfig).query(
   (ctx) => `
 WITH AccountsPayable AS (
   SELECT
@@ -76,8 +83,8 @@ WITH AccountsPayable AS (
     SUM(
       IF(
         AccountsPayable.Accounttype_KOART = 'K'
-        AND AccountsPayable.InvoiceDocumenttype_BLART = 'RE'
-        AND AccountsPayable.ClearingDate_AUGDT IS NULL,
+        AND AccountsPayable.AccountingDocumenttype_BLART IN (${invoiceDocTypeList})
+        AND (AccountsPayable.ClearingDate_AUGDT IS NULL OR AccountsPayable.ClearingDate_AUGDT > CURRENT_DATE()),
         AccountsPayable.AmountInLocalCurrency_DMBTR,
         0
       )
@@ -88,8 +95,8 @@ WITH AccountsPayable AS (
     SUM(
       IF(
         AccountsPayable.Accounttype_KOART = 'K'
-        AND AccountsPayable.InvoiceDocumenttype_BLART = 'RE'
-        AND AccountsPayable.ClearingDate_AUGDT IS NULL,
+        AND AccountsPayable.AccountingDocumenttype_BLART IN (${invoiceDocTypeList})
+        AND (AccountsPayable.ClearingDate_AUGDT IS NULL OR AccountsPayable.ClearingDate_AUGDT > CURRENT_DATE()),
         AccountsPayable.AmountInTargetCurrency_DMBTR,
         0
       )
@@ -100,8 +107,8 @@ WITH AccountsPayable AS (
     SUM(
       IF(
         AccountsPayable.Accounttype_KOART = 'K'
-        AND AccountsPayable.InvoiceDocumenttype_BLART = 'RE'
-        AND AccountsPayable.ClearingDate_AUGDT IS NULL,
+        AND AccountsPayable.AccountingDocumenttype_BLART IN (${invoiceDocTypeList})
+        AND (AccountsPayable.ClearingDate_AUGDT IS NULL OR AccountsPayable.ClearingDate_AUGDT > CURRENT_DATE()),
         AccountsPayable.AmountInLocalCurrency_DMBTR,
         0
       )
@@ -113,8 +120,8 @@ WITH AccountsPayable AS (
     SUM(
       IF(
         AccountsPayable.Accounttype_KOART = 'K'
-        AND AccountsPayable.InvoiceDocumenttype_BLART = 'RE'
-        AND AccountsPayable.ClearingDate_AUGDT IS NULL,
+        AND AccountsPayable.AccountingDocumenttype_BLART IN (${invoiceDocTypeList})
+        AND (AccountsPayable.ClearingDate_AUGDT IS NULL OR AccountsPayable.ClearingDate_AUGDT > CURRENT_DATE()),
         AccountsPayable.AmountInTargetCurrency_DMBTR,
         0
       )

@@ -19,7 +19,6 @@ description: This data product includes information about sales performance
   the organization. It integrates data from various foundational SAP data products to enable strategic
   sales insights and performance analysis.
 category: consumption_product
-type: sales_performance
 dependencies:
   sapCustomers:
     modulePath: cortex.sap.products.customers
@@ -32,3 +31,6 @@ dependencies:
   sapMaterials:
     modulePath: cortex.sap.products.materials
 builder: sap_product
+labels:
+  line_of_business: sales
+  sap_module: sap_sd

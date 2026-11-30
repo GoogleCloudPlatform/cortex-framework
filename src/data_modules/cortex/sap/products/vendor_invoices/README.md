@@ -18,7 +18,9 @@ This data product exposes the following BigQuery data assets:
 | :--- | :--- | :--- |
 | `vendor_invoice_headers` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM), Financial Accounting (FI) module in the Finance, Supply Chain domain and provides a unified header-level transaction view of supplier incoming invoices from SAP RBKP, enabling auditing of gross amounts, tax details, and cash discounts. The data is captured at the granularity of Client (System), Invoice Document Number, and Fiscal Year, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `vendor_invoice_items` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM), Financial Accounting (FI) module in the Finance, Supply Chain domain and provides line-item details of supplier incoming invoices from SAP RSEG, tracking invoiced quantities, materials, and purchase order references. The data is captured at the granularity of Client (System), Invoice Document Number, Fiscal Year, and Invoice Item, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `vendor_invoice_account_assignments` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM), Financial Accounting (FI) module in the Finance, Supply Chain domain and provides financial account assignments for invoice line items from SAP RBCO, mapping transactions directly to cost centers, profit centers, G/L accounts, and WBS elements. The data is captured at the granularity of Client (System), Invoice Document Number, Fiscal Year, Invoice Item, Sequential Number Account Assignment, and Sequential Number Cobl, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `vendor_invoice_account_assignments` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM), Financial Accounting (FI) module in the Finance, Supply Chain domain and provides financial account assignments for invoice line items from SAP RBCO, mapping transactions directly to cost centers, profit centers, G/L accounts, and WBS elements. The data is captured at the granularity of Client (System), Invoice Document Number, Fiscal Year, Invoice Item, and Sequential Number in Account Assignment Document, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
@@ -27,7 +29,6 @@ erDiagram
         string invoice_document_number_belnr PK
         integer fiscal_year_gjahr PK
         string invoice_item_buzei PK
-        string sequential_number_account_assignment_zekkn PK
         string sequential_number_cobl_nr PK
     }
     vendor_invoice_headers {
@@ -64,7 +65,7 @@ This section details the critical engineering and design decisions behind the tr
 
 * **vendor_invoice_headers:** Client (`client_mandt`), Invoice Document Number (`invoice_document_number_belnr`), and Fiscal Year (`fiscal_year_gjahr`).
 * **vendor_invoice_items:** Client (`client_mandt`), Invoice Document Number (`invoice_document_number_belnr`), Fiscal Year (`fiscal_year_gjahr`), and Invoice Item Number (`invoice_item_buzei`).
-* **vendor_invoice_account_assignments:** Client (`client_mandt`), Invoice Document Number (`invoice_document_number_belnr`), Fiscal Year (`fiscal_year_gjahr`), Invoice Item Number (`invoice_item_buzei`), Sequence Number of Account Assignment (`sequential_number_account_assignment_zekkn`), and Sequential Number (`sequential_number_cobl_nr`).
+* **vendor_invoice_account_assignments:** Client (`client_mandt`), Invoice Document Number (`invoice_document_number_belnr`), Fiscal Year (`fiscal_year_gjahr`), Invoice Item Number (`invoice_item_buzei`), and Sequential Number (`sequential_number_cobl_nr`). Non-key `sequential_number_account_assignment_zekkn` is excluded from `uniqueKey` because `ZEKKN` is not part of SAP `RBCO`'s primary key and can be `NULL`.
 
 ### B. Joins & Relationship Logic
 
@@ -86,8 +87,8 @@ This section details the critical engineering and design decisions behind the tr
 * `vendor_invoice_items`: None.
 * `vendor_invoice_account_assignments`: None.
 * **Field Selections:**
-* `vendor_invoice_headers`: Exposes gross amount `rmwwr`, unplanned delivery costs `beznk`, value-added tax `wmwst1`, and discount amount `wskto` shifted to correct decimals. Selects key fields and all business-relevant fields aliased to standard V7 `snake_case`.
-* `vendor_invoice_items`: Exposes line amount `wrbtr` and delivery costs `bnkan` shifted to correct decimals.
+* `vendor_invoice_headers`: Exposes company code (`company_code_bukrs`), gross amount `rmwwr`, unplanned delivery costs `beznk`, value-added tax `wmwst1`, and discount amount `wskto` shifted to correct decimals. Selects key fields and all business-relevant fields aliased to standard V7 `snake_case`.
+* `vendor_invoice_items`: Exposes company code (`company_code_bukrs`), line amount `wrbtr`, and delivery costs `bnkan` shifted to correct decimals.
 * `vendor_invoice_account_assignments`: Exposes transaction amount `wrbtr` and distribution amount `bnkan_fw` shifted to correct decimals. Selects WBS element, cost centers, and G/L accounts.
 
 ### E. Field Conversions & Calculations
@@ -99,4 +100,5 @@ This section details the critical engineering and design decisions behind the tr
 
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
-| 24.06.2026 | Release | Release candidate validation completed. |
+| 24.06.2026 | Release 7.0 | Release candidate validation completed. |
+| 27.11.2026 | Release 7.1 | - Exposed `company_code_bukrs` on `vendor_invoice_headers` and `vendor_invoice_items`, removed 4 `fsh_*` columns from `vendor_invoice_items`, and renamed `logical_system_logsy` to `logical_system_logsys` on `vendor_invoice_headers`.<br>- Restricted `vendor_invoice_account_assignments` `uniqueKey` to the 5 non-null SAP `RBCO` keys (excluding `sequential_number_account_assignment_zekkn`).<br>- **IMPORTANT:** Existing 7.0.x deployments require a one-time targeted `--full-refresh` on `vendor_invoice_headers` and `vendor_invoice_items` (and recommended on `vendor_invoice_account_assignments`; use `--vars='cortex_full_refresh=...'` if `data.security` is enabled). |

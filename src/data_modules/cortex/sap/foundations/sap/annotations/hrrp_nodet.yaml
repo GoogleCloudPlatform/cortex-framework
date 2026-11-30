@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-description: HR Object Hierarchy Node Text
+description: Hierarchy Node Text
 fields:
 - name: mandt
   description: Client

@@ -12,27 +12,27 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI), Controlling (CO)
+description: This view is based on SAP S/4HANA or SAP ECC Controlling (CO)
   module in the Finance domain and provides Flattened cost center hierarchy mapping each cost center to
   all its ancestor nodes with texts. The data is captured at the granularity of system default keys, ensuring
   a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: hierarchy_class_setclass
-    description: Hierarchy Class (Set Class), PK
+    description: Hierarchy Class (Set Class)
   - name: hierarchy_subclass_subclass
-    description: Hierarchy Subclass (Controlling Area), PK
+    description: Hierarchy Subclass (Controlling Area)
   - name: hierarchy_type_hierbase
-    description: Hierarchy Name (Root Set), PK
+    description: Hierarchy Name (Root Set)
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: cost_center_kostl
-    description: Cost Center, PK
+    description: Cost Center
   - name: cost_center_node
-    description: Cost Center Node, PK
+    description: Cost Center Node
   - name: parent_node
-    description: Parent Node, PK
+    description: Parent Node
   - name: parent_node_text
     description: Parent Node Text
   - name: cost_center_node_text

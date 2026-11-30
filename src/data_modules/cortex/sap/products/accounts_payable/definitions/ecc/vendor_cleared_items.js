@@ -19,8 +19,10 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
+const currency = require("includes/currency.js");
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -30,20 +32,17 @@ const publishConfig = publish_config.getPublishConfig(
   [
     "client_mandt",
     "company_code_bukrs",
-    "vendor_lifnr",
-    "special_gl_transaction_type_umsks",
-    "special_gl_indicator_umskz",
-    "clearing_date_augdt",
-    "clearing_document_augbl",
-    "assignment_zuonr",
     "fiscal_year_gjahr",
     "document_number_belnr",
     "line_item_buzei"
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
+WITH currency_decimal AS (
+  ${currency.currencyDecimalShift(ctx.ref(moduleConfig.sources.sapModule.datasetId, "tcurx"))}
+)
 SELECT
   bsak.mandt AS client_mandt,
   bsak.bukrs AS company_code_bukrs,
@@ -68,12 +67,12 @@ SELECT
   bsak.shkzg AS debit_credit_indicator_shkzg,
   bsak.gsber AS business_area_gsber,
   bsak.mwskz AS tax_code_mwskz,
-  bsak.dmbtr AS amount_in_local_currency_dmbtr,
-  bsak.wrbtr AS amount_wrbtr,
-  bsak.mwsts AS local_currency_tax_amount_mwsts,
-  bsak.wmwst AS tax_amount_wmwst,
-  bsak.bdiff AS valuation_difference_bdiff,
-  bsak.bdif2 AS valuation_difference_2_bdif2,
+  ${currency.amountWithDecimalShift("bsak.dmbtr", "currency_decimal_bkpf_hwaer")} AS amount_in_local_currency_dmbtr,
+  ${currency.amountWithDecimalShift("bsak.wrbtr", "currency_decimal_bsak_waers")} AS amount_wrbtr,
+  ${currency.amountWithDecimalShift("bsak.mwsts", "currency_decimal_bkpf_hwaer")} AS local_currency_tax_amount_mwsts,
+  ${currency.amountWithDecimalShift("bsak.wmwst", "currency_decimal_bsak_waers")} AS tax_amount_wmwst,
+  ${currency.amountWithDecimalShift("bsak.bdiff", "currency_decimal_bkpf_hwaer")} AS valuation_difference_bdiff,
+  ${currency.amountWithDecimalShift("bsak.bdif2", "currency_decimal_bkpf_hwae2")} AS valuation_difference_2_bdif2,
   bsak.sgtxt AS text_sgtxt,
   bsak.projn AS not_in_use_projn,
   bsak.aufnr AS order_aufnr,
@@ -92,9 +91,9 @@ SELECT
   bsak.zbd3t AS days_net_zbd3t,
   bsak.zbd1p AS cash_discount_percent_1_zbd1p,
   bsak.zbd2p AS cash_discount_percent_2_zbd2p,
-  bsak.skfbt AS cash_discount_base_skfbt,
-  bsak.sknto AS cash_discount_amount_sknto,
-  bsak.wskto AS cash_discount_amount_wskto,
+  ${currency.amountWithDecimalShift("bsak.skfbt", "currency_decimal_bsak_waers")} AS cash_discount_base_skfbt,
+  ${currency.amountWithDecimalShift("bsak.sknto", "currency_decimal_bkpf_hwaer")} AS cash_discount_amount_sknto,
+  ${currency.amountWithDecimalShift("bsak.wskto", "currency_decimal_bsak_waers")} AS cash_discount_amount_wskto,
   bsak.zlsch AS payment_method_zlsch,
   bsak.zlspr AS payment_block_zlspr,
   bsak.zbfix AS fixed_zbfix,
@@ -119,17 +118,17 @@ SELECT
   bsak.xcpdd AS individ_set_xcpdd,
   bsak.xzahl AS payment_transaction_xzahl,
   bsak.mwsk1 AS tax_code_mwsk1,
-  bsak.dmbt1 AS amount_dmbt1,
-  bsak.wrbt1 AS amount_wrbt1,
+  ${currency.amountWithDecimalShift("bsak.dmbt1", "currency_decimal_bkpf_hwaer")} AS amount_dmbt1,
+  ${currency.amountWithDecimalShift("bsak.wrbt1", "currency_decimal_bsak_waers")} AS amount_wrbt1,
   bsak.mwsk2 AS tax_code_mwsk2,
-  bsak.dmbt2 AS amount_dmbt2,
-  bsak.wrbt2 AS amount_wrbt2,
+  ${currency.amountWithDecimalShift("bsak.dmbt2", "currency_decimal_bkpf_hwaer")} AS amount_dmbt2,
+  ${currency.amountWithDecimalShift("bsak.wrbt2", "currency_decimal_bsak_waers")} AS amount_wrbt2,
   bsak.mwsk3 AS tax_code_mwsk3,
-  bsak.dmbt3 AS amount_dmbt3,
-  bsak.wrbt3 AS amount_wrbt3,
+  ${currency.amountWithDecimalShift("bsak.dmbt3", "currency_decimal_bkpf_hwaer")} AS amount_dmbt3,
+  ${currency.amountWithDecimalShift("bsak.wrbt3", "currency_decimal_bsak_waers")} AS amount_wrbt3,
   bsak.qsskz AS withholding_tax_code_qsskz,
-  bsak.qsshb AS withholding_tax_base_qsshb,
-  bsak.qbshb AS withholding_tax_amnt_qbshb,
+  ${currency.amountWithDecimalShift("bsak.qsshb", "currency_decimal_bsak_waers")} AS withholding_tax_base_qsshb,
+  ${currency.amountWithDecimalShift("bsak.qbshb", "currency_decimal_bsak_waers")} AS withholding_tax_amnt_qbshb,
   bsak.bstat AS document_status_bstat,
   bsak.anfbn AS bill_of_exchange_payment_request_anfbn,
   bsak.anfbj AS fiscal_year_of_the_bill_of_exchange_payment_request_document_anfbj,
@@ -140,7 +139,7 @@ SELECT
   bsak.egbld AS country_of_destinat_egbld,
   bsak.eglld AS supplying_country_eglld,
   bsak.qsznr AS exemption_number_qsznr,
-  bsak.qsfbt AS w_tax_exempt_amount_qsfbt,
+  ${currency.amountWithDecimalShift("bsak.qsfbt", "currency_decimal_bsak_waers")} AS w_tax_exempt_amount_qsfbt,
   bsak.xinve AS investment_id_xinve,
   bsak.projk AS wbs_element_projk,
   bsak.fipos AS commitment_item_fipos,
@@ -148,31 +147,31 @@ SELECT
   bsak.aufpl AS operation_task_list_number_aufpl,
   bsak.aplzl AS counter_aplzl,
   bsak.xegdr AS eu_triangular_deal_xegdr,
-  bsak.dmbe2 AS lc2_amount_dmbe2,
-  bsak.dmbe3 AS lc3_amount_dmbe3,
-  bsak.dmb21 AS amount_dmb21,
-  bsak.dmb22 AS amount_dmb22,
-  bsak.dmb23 AS amount_dmb23,
-  bsak.dmb31 AS amount_dmb31,
-  bsak.dmb32 AS amount_dmb32,
-  bsak.dmb33 AS amount_dmb33,
-  bsak.mwst2 AS lc2_tax_amount_mwst2,
-  bsak.mwst3 AS lc3_tax_amount_mwst3,
-  bsak.sknt2 AS lc2_cash_discount_amnt_sknt2,
-  bsak.sknt3 AS lc3_cash_discount_amnt_sknt3,
-  bsak.bdif3 AS valuation_difference_3_bdif3,
+  ${currency.amountWithDecimalShift("bsak.dmbe2", "currency_decimal_bkpf_hwae2")} AS lc2_amount_dmbe2,
+  ${currency.amountWithDecimalShift("bsak.dmbe3", "currency_decimal_bkpf_hwae3")} AS lc3_amount_dmbe3,
+  ${currency.amountWithDecimalShift("bsak.dmb21", "currency_decimal_bkpf_hwae2")} AS amount_dmb21,
+  ${currency.amountWithDecimalShift("bsak.dmb22", "currency_decimal_bkpf_hwae2")} AS amount_dmb22,
+  ${currency.amountWithDecimalShift("bsak.dmb23", "currency_decimal_bkpf_hwae2")} AS amount_dmb23,
+  ${currency.amountWithDecimalShift("bsak.dmb31", "currency_decimal_bkpf_hwae3")} AS amount_dmb31,
+  ${currency.amountWithDecimalShift("bsak.dmb32", "currency_decimal_bkpf_hwae3")} AS amount_dmb32,
+  ${currency.amountWithDecimalShift("bsak.dmb33", "currency_decimal_bkpf_hwae3")} AS amount_dmb33,
+  ${currency.amountWithDecimalShift("bsak.mwst2", "currency_decimal_bkpf_hwae2")} AS lc2_tax_amount_mwst2,
+  ${currency.amountWithDecimalShift("bsak.mwst3", "currency_decimal_bkpf_hwae3")} AS lc3_tax_amount_mwst3,
+  ${currency.amountWithDecimalShift("bsak.sknt2", "currency_decimal_bkpf_hwae2")} AS lc2_cash_discount_amnt_sknt2,
+  ${currency.amountWithDecimalShift("bsak.sknt3", "currency_decimal_bkpf_hwae3")} AS lc3_cash_discount_amnt_sknt3,
+  ${currency.amountWithDecimalShift("bsak.bdif3", "currency_decimal_bkpf_hwae3")} AS valuation_difference_3_bdif3,
   bsak.xragl AS reverse_clearing_xragl,
   bsak.rstgr AS reason_code_rstgr,
   bsak.uzawe AS payment_meth_supplement_uzawe,
   bsak.kostl AS cost_center_kostl,
   bsak.lnran AS sequence_number_lnran,
   bsak.xstov AS reversal_flag_xstov,
-  bsak.kzbtr AS orig_reduction_amnt_kzbtr,
+  ${currency.amountWithDecimalShift("bsak.kzbtr", "currency_decimal_bkpf_hwaer")} AS orig_reduction_amnt_kzbtr,
   bsak.xref1 AS reference_key_1_xref1,
   bsak.xref2 AS reference_key_2_xref2,
   bsak.xarch AS archived_xarch,
   bsak.pswsl AS general_ledger_currency_pswsl,
-  bsak.pswbt AS general_ledger_amount_pswbt,
+  ${currency.amountWithDecimalShift("bsak.pswbt", "currency_decimal_bsak_pswsl")} AS general_ledger_amount_pswbt,
   bsak.imkey AS real_estate_key_imkey,
   bsak.zekkn AS seq_number_of_account_assgt_zekkn,
   bsak.fistl AS funds_center_fistl,
@@ -189,16 +188,16 @@ SELECT
   bsak.xpypr AS payment_sent_xpypr,
   bsak.kidno AS payment_reference_kidno,
   bsak.pycur AS payment_currency_pycur,
-  bsak.pyamt AS payment_curr_amnt_pyamt,
+  ${currency.amountWithDecimalShift("bsak.pyamt", "currency_decimal_bsak_pycur")} AS payment_curr_amnt_pyamt,
   bsak.bupla AS business_place_bupla,
   bsak.secco AS section_code_secco,
-  bsak.ppdiff AS difference_realized_ppdiff,
-  bsak.ppdif2 AS difference_realized_ppdif2,
-  bsak.ppdif3 AS difference_realized_ppdif3,
-  bsak.penlc1 AS penalty_chge_in_local_currency_penlc1,
-  bsak.penlc2 AS pen_charge_in_lc2_penlc2,
-  bsak.penlc3 AS pen_charge_in_lc3_penlc3,
-  bsak.penfc AS penalty_charge_penfc,
+  ${currency.amountWithDecimalShift("bsak.ppdiff", "currency_decimal_bkpf_hwaer")} AS difference_realized_ppdiff,
+  ${currency.amountWithDecimalShift("bsak.ppdif2", "currency_decimal_bkpf_hwae2")} AS difference_realized_ppdif2,
+  ${currency.amountWithDecimalShift("bsak.ppdif3", "currency_decimal_bkpf_hwae3")} AS difference_realized_ppdif3,
+  ${currency.amountWithDecimalShift("bsak.penlc1", "currency_decimal_bkpf_hwaer")} AS penalty_chge_in_local_currency_penlc1,
+  ${currency.amountWithDecimalShift("bsak.penlc2", "currency_decimal_bkpf_hwae2")} AS pen_charge_in_lc2_penlc2,
+  ${currency.amountWithDecimalShift("bsak.penlc3", "currency_decimal_bkpf_hwae3")} AS pen_charge_in_lc3_penlc3,
+  ${currency.amountWithDecimalShift("bsak.penfc", "currency_decimal_bsak_waers")} AS penalty_charge_penfc,
   bsak.pendays AS days_in_arrears_pendays,
   bsak.penrc AS reason_for_late_payment_penrc,
   bsak.vertt AS contract_type_vertt,
@@ -225,12 +224,32 @@ SELECT
   bsak.egrup AS equity_group_egrup,
   bsak.btype AS billing_indicator_btype,
   bsak.propmano AS mandate_propmano,
-  IFNULL(bsak.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')) AS source_last_updated_at,
+  GREATEST(
+    IFNULL(bsak.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')),
+    IFNULL(bkpf.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00'))
+  ) AS source_last_updated_at,
   CURRENT_TIMESTAMP() AS bq_loaded_at
 FROM
   ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "bsak")} AS bsak
+LEFT JOIN ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "bkpf")} AS bkpf
+  ON bsak.mandt = bkpf.mandt
+  AND bsak.bukrs = bkpf.bukrs
+  AND bsak.belnr = bkpf.belnr
+  AND bsak.gjahr = bkpf.gjahr
+LEFT JOIN currency_decimal AS currency_decimal_bsak_waers
+  ON bsak.waers = currency_decimal_bsak_waers.currkey
+LEFT JOIN currency_decimal AS currency_decimal_bkpf_hwaer
+  ON bkpf.hwaer = currency_decimal_bkpf_hwaer.currkey
+LEFT JOIN currency_decimal AS currency_decimal_bkpf_hwae2
+  ON bkpf.hwae2 = currency_decimal_bkpf_hwae2.currkey
+LEFT JOIN currency_decimal AS currency_decimal_bkpf_hwae3
+  ON bkpf.hwae3 = currency_decimal_bkpf_hwae3.currkey
+LEFT JOIN currency_decimal AS currency_decimal_bsak_pswsl
+  ON bsak.pswsl = currency_decimal_bsak_pswsl.currkey
+LEFT JOIN currency_decimal AS currency_decimal_bsak_pycur
+  ON bsak.pycur = currency_decimal_bsak_pycur.currkey
 ${sql_helper.buildDynamicWhere([
-  incremental.getFilter(ctx, ["bsak"])
+  incremental.getFilter(ctx, ["bsak", "bkpf"])
 ])}
 `
 );
