@@ -23,6 +23,7 @@ const currency = require("includes/currency.js");
 const date = require("includes/date.js");
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -37,7 +38,7 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
   WITH date_dimension AS (
     ${date.getDateDimension()}
@@ -50,6 +51,7 @@ publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).que
     rseg.belnr AS invoice_document_number_belnr,
     rseg.gjahr AS fiscal_year_gjahr,
     rseg.buzei AS invoice_item_buzei,
+    rseg.bukrs AS company_code_bukrs,
     rseg.ebeln AS purchasing_document_number_ebeln,
     rseg.ebelp AS purchasing_document_item_ebelp,
     rseg.zekkn AS sequential_number_account_assignment_zekkn,
@@ -121,10 +123,6 @@ publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).que
     rseg.invrel AS grouping_characteristic_invrel,
     rseg.xdinv AS invoicing_differential_indicator_xdinv,
     rseg.xcprf AS commodity_repricing_indicator_xcprf,
-    rseg.fsh_season_year AS season_year_fsh_season_year,
-    rseg.fsh_season AS season_fsh_season,
-    rseg.fsh_collection AS fashion_collection_fsh_collection,
-    rseg.fsh_theme AS fashion_theme_fsh_theme,
     rseg.licno AS internal_license_number_licno,
     rseg.zeile AS item_number_zeile,
     rseg.sgt_scat AS stock_segment_sgt_scat,

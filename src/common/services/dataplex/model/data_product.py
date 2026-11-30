@@ -12,7 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
@@ -20,15 +21,12 @@ class ManifestInfo:
     """Represents the manifest information of a data product.
 
     Attributes:
-        owner_emails: The list of email addresses of the owners.
-        dependencies: A tuple of dependencies definitions (the name of the depeendency
-                      in the manifest.yaml file) of the data product.
+        category: Module category string from manifest.yaml.
         display_name: An optional display name of the data product.
         description: An optional description of the data product.
         documentation: An optional link to the documentation of the data product.
     """
 
-    module_type: str
     category: str
     display_name: str | None = None
     description: str | None = None
@@ -46,6 +44,7 @@ class DeploymentInfo:
         bigquery_dataset_id: The id of the bigquery dataset.
         bigquery_table_ids: The ids of the bigquery tables created in the above dataset.
         manifest_info: The manifest information of the data product.
+        labels: Static and dynamic Knowledge Catalog labels for the data product.
     """
 
     id: str
@@ -54,3 +53,4 @@ class DeploymentInfo:
     bigquery_dataset_id: str
     manifest_info: ManifestInfo
     bigquery_table_ids: tuple[str, ...] = ()
+    labels: Mapping[str, str] = field(default_factory=dict, compare=False, hash=False)

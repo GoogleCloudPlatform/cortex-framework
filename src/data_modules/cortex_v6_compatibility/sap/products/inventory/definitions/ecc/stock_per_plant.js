@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const master_data = require("includes/master_data.js");
 
 const materializationType = tableConfig.materializationType || "table";
@@ -30,7 +31,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("stock_per_plant", { ...publishConfig, name: "Stock_PerPlant" }).query(
+publisher.publish("stock_per_plant", publishConfig).query(
   (ctx) => `
 WITH
   MaterialsMD AS (
@@ -50,7 +51,7 @@ SELECT
   MARA.MaterialType_MTART AS MaterialType_MTART,
   MARA.MaterialGroup_MATKL AS MaterialGroup_MATKL,
   MARC.WERKS AS Plant_WERKS,
-  T001W.Name_NAME1 AS Plant_Name,
+  COALESCE(NULLIF(TRIM(T001W.Name_NAME1), ''), T001W.Name2_NAME2) AS Plant_Name,
   T001W.Region_County__REGIO AS Plant_Region,
   T001W.CountryKey_LAND1 AS Plant_Country,
   MARC.PSTAT AS MaintenanceStatus_PSTAT,

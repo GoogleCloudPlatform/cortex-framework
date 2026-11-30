@@ -16,17 +16,17 @@ description: Exposes historical valuation details for ECC. Union of current (MBE
   valuation tables, limited to core valuation fields.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: material_number_matnr
-    description: Material Number, PK
+    description: Material Number
   - name: valuation_area_bwkey
-    description: Valuation Area, PK
+    description: Valuation Area
   - name: valuation_type_bwtar
-    description: Valuation Type, PK
+    description: Valuation Type
   - name: fiscal_year_lfgja
-    description: Fiscal Year, PK
+    description: Fiscal Year
   - name: posting_period_lfmon
-    description: Posting Period, PK
+    description: Posting Period
   - name: price_unit_peinh
     description: Price Unit
   - name: price_control_indicator_vprsv

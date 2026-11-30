@@ -20,7 +20,6 @@ description: This data product includes information about SAP business partners 
   Partners (individuals, organizations, or groups), including physical addresses,
   contact information, and registered bank details.
 category: source_aligned_product
-type: business_partners
 dependencies:
   sapModule:
     supportedVersions:
@@ -36,3 +35,12 @@ dependencies:
       - but0bk
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business:
+  - finance
+  - sales
+  - supply_chain
+  sap_module:
+  - sap_fi
+  - sap_mm
+  - sap_sd

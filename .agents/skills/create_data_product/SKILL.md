@@ -1,119 +1,241 @@
 ---
-name: create-data-product
-description: Instructions on how to create and scaffold a new data product in Cortex Framework V7.
+name: create_data_product
+description: Plans, scaffolds, models, tests and registers a net-new Cortex data product in a custom namespace (SAP, Salesforce, BigLake BDC or multi-source), behind a plan approval and the validate_data_product gate. Use when the user wants a new data product that does not exist yet; use extend_data_product to change a shipped cortex product.
 ---
 
-# Creating a New Data Product
+# Create Cortex Data Product
 
-**CRITICAL OPERATIONAL RULE:** You are an end-to-end deployment agent, not just a code generator. Your task is NOT complete until the Quality Gate (Build and Validate) has been executed. You MUST NOT stop after writing the files.
+## Overview
+This skill guides the creation of net-new (greenfield) Cortex Framework V7 data products in custom namespaces, generating Dataform definitions, schema annotations, table settings, ER diagrams, unit tests, and verifying with `cortex-compile`, `cortex-build`, and `pytest`.
 
-**CRITICAL ISOLATION RULE (ZERO-TRUST FOR PLATFORM CODE):** When creating or scaffolding a new data product, you **MUST** not modify or create files in the platform codebase (e.g., `cortex-framework-core/src/common/`, `src/common/`). Your edits must be strictly isolated to your custom data product directories (`config/<namespace>/`, `src/data_modules/<namespace>/`) and the main configuration file (`config/config.yaml`). Under no circumstances should you edit common platform utility functions, environment checkers, or services unless explicitly asked to do so by the user.
+---
+
+## Step 0: Check for Custom Organizational Overrides (MANDATORY)
+
+Read every file in `.agents/skills/create_data_product/custom/` except `.keep` and apply it (instruction files are merged into this workflow; custom scripts are used as they specify). **Custom instructions and scripts take precedence** over this skill. If the folder only holds `.keep`, continue with the steps below. See *Skill Customization & Extensibility* in `AGENTS.md`.
+
+---
+
+## Non-Skippable Steps (re-read after any context compaction)
+
+1. Before writing any `definitions/*.js` / `.sqlx`, read `.agents/skills/data_modeling_standards/SKILL.md` with your file-read tool (Step 4d).
+2. Before reporting completion, read `.agents/skills/validate_data_product/SKILL.md` with your file-read tool and run its gate script (Step 8); the Completion Report embeds the generated `logs/validation/<product_module_id>/validation_ledger.md` verbatim. Never write the ledger by hand.
+3. The plan (Step 3) and the Completion Report (Step 9) each contain the *Standards & Gate Evidence* block; a report without it is incomplete and must not be presented.
+4. Keep tool output compact: use `pytest -q` (never `-v`) and `cortex-metadata show --format markdown`; `run_validation_gate.py` writes build/compile/test logs to files automatically. Wait for a command once instead of polling logs or looping on `sleep`.
+
+---
+
+## Interactive Requirements & Slot Filling
+
+Before writing any files, interactively confirm all required parameters with the user. Ask these as questions and wait for the answers before presenting the plan. Never fill a slot with an assumed value (e.g. namespace `custom`, or a made-up grantee or principal).
+1. **Source System & Tables:** Identify the underlying source system (SAP S/4HANA, SAP ECC, Salesforce CRM, BigLake BDC) and table names.
+2. **Target SAP Version (if SAP):** Explicitly confirm whether the target is `ECC`, `S/4HANA`, or `Both`.
+3. **Custom Namespace (MANDATORY):** Obtain the exact custom namespace from the user (e.g. `custom_test`, `acme_analytics`).
+   > [!IMPORTANT]
+   > You MUST use the exact custom namespace string provided by the user across all directory paths and configurations. NEVER substitute or default to `custom` if the user gave a specific name (e.g. `custom_test`).
+4. **Data Quality Assertions (optional):** Ask whether the product should get Dataform assertions. Offer the baseline (`unique_key` on the model's `uniqueKeys` + `non_null` on the key columns, non-blocking) plus any business invariants, and whether a failure should block downstream tables (`blocking`). Check `data.assertionsEnabled` in `<config_path>` (default `true`; `false` switches every assertion off). See [data_quality_assertions.md](references/data_quality_assertions.md).
+5. **Row- and Column-Level Security (optional):** Ask whether any table needs Row Access Policies (RLS) or Policy Tags (CLS). If yes, collect the predicates, grantees, Policy Tags and the tier (Tier 2 domain rule or Tier 3 table override), and check whether `data.security` already exists in `<config_path>`. See [row_and_column_security.md](references/row_and_column_security.md).
+
+---
+
+## Modular Source System Guides
+
+Consult the corresponding source guide in `references/sources/` for the builder to use, the source-specific template values (dependency key, keys, timestamp column, row filters) and the source quirks. The file templates themselves are per builder (Step 4d):
+* [SAP S/4HANA Guide](references/sources/sap_s4.md)
+* [SAP ECC Guide](references/sources/sap_ecc.md)
+* [Salesforce CRM Guide](references/sources/salesforce.md)
+* [BigLake / SAP BDC Guide](references/sources/biglake_bdc.md)
+* [Custom / Multi-Source Guide](references/sources/custom.md)
+
+---
+
+## Development & Verification Workflow
+
+### Step 1: Baseline Health Check
+Before starting new modifications, establish that the baseline workspace is healthy (and record any pre-existing failures for Step 8):
+```bash
+uv run python .agents/skills/validate_data_product/scripts/run_validation_gate.py --write-baseline logs/pytest_baseline.log
+```
+Record any pre-existing failures (if any fail, pass `--baseline-log logs/pytest_baseline.log` to the gate in Step 8); do not run the full suite again before the gate.
+
+### Step 2: Contract-First Source Schema & DDIC Inspection (MANDATORY)
+Before drafting your plan or authoring any SQL logic, you MUST inspect the physical source table definitions and data types directly from the conformed upstream layer using `cortex-metadata show` (which automatically fetches from source on demand if missing from local cache; full workspace bulk pre-fetching is NOT recommended):
+
+1. **Inspect Upstream Layer by Architecture & Dependency Binding:**
+   * **Conformed Foundation Layer (SAP / Salesforce products):**
+     * Products depend on a foundation module in `data.modules.foundations` (read its `moduleId` from `<config_path>`).
+     * Inspect conformed typed schema (auto-fetches on cache miss):
+       ```bash
+       uv run cortex-metadata show --config <config_path> --module-id <foundation_module_id> --table <table_name> --format markdown
+       ```
+       Default to `--format markdown` (compact; includes the SAP DDIC section). Use `--format yaml` only when you need per-field labels or nested RECORD subfields.
+     * ⛔ **NEVER** model product SQL from the raw dataset's schema (uncast ingestion strings, no conformed typing). A raw-source call is only allowed for the SAP DDIC lookup in item 2 (keys and semantics only).
+   * **Lakehouse / Delta Sharing Catalogs (BigLake BDC / Analytics Hub):**
+     * Products depend on a catalog in `data.modules.catalogs` (read its `moduleId` from `<config_path>`).
+     * Inspect catalog schema:
+       ```bash
+       uv run cortex-metadata show --config <config_path> --module-id <catalog_id> --table <share_or_table_name> --format markdown
+       ```
+   * **Upstream Data Products (Consumption Products & Reporting Marts):**
+     * Products depend on upstream products in `data.modules.products` (read their `moduleId`s from `<config_path>`).
+     * Inspect upstream product schema:
+       ```bash
+       uv run cortex-metadata show --config <config_path> --module-id <upstream_product_module_id> --table <table_name> --format markdown
+       ```
+
+2. **SAP DDIC Inspection (MANDATORY if SAP):**
+   - Read `.agents/skills/inspect_cortex_metadata/references/sap_ddic.md`.
+   - `cortex-metadata show --module-id <foundation_module_id>` (item 1) already merges DDIC from the foundation's raw `dataSourceId`: check the primary keys and the DDIC column details in the output (`tableProperties.primaryKeys` / `columns[].sap` in yaml; the key line and DDIC section in markdown: ABAP type and length, check table, field texts) for every referenced table and use them for keys and semantics.
+   - Only when those DDIC details are missing (e.g. the table is not in the foundation yet), run the raw DDIC lookup:
+     ```bash
+     uv run cortex-metadata fetch --config <config_path> --module-id <sap_data_source_id> --table <raw_table> --strict
+     uv run cortex-metadata show --config <config_path> --module-id <sap_data_source_id> --table <raw_table> --format markdown
+     ```
+     (`<sap_data_source_id>` is the SAP foundation's `dataSourceId` in `<config_path>`.)
+
+3. **Authority order:** the cached schema is the column contract, DDIC gives SAP keys and semantics, annotations give descriptions only (see *Source Metadata: Authority Order* in `AGENTS.md`).
+
+4. **Layer Boundary Invariant:** Remember that Foundation tables are strongly typed. Never assume string dates or string dummy comparisons (`'00000000'`).
+
+5. **Inspect each table once, then read the cache:** the first look at a table is one `show --format markdown` (it fetches on a cache miss). The cache already stores one YAML file per table at `.cortex/cache/<layer>/<module_id>/<table_name>.yaml` (`<layer>` = `foundations`, `raw`, `products` or `catalogs`, with `<module_id>` and `<table_name>` lowercased; `cortex-metadata list` prints the cache path). For later lookups, search or read that file directly instead of re-running `show` or saving extra copies:
+   ```bash
+   grep -n -i -A3 '<column_name>' .cortex/cache/foundations/<module_id>/<table_name>.yaml
+   ```
+   Never run a separate `fetch` for a table that is already cached (check with `uv run cortex-metadata list --config <config_path> --module-id <module_id> --table <table_name>` or `show --no-auto-fetch`).
+
+*(Note: Bulk pre-fetching via `uv run cortex-metadata fetch --config <config_path>` is available for offline cache warming, but is not recommended or required.)*
 
 
-## Step 1: Plan and Confirm
+### Step 3: Mandatory Implementation Plan Proposal
+Present a structured implementation plan adhering strictly to [plan_template.md](assets/plan_template.md). Your plan MUST contain these 4 explicit section headers in your message to the user (plus the *Standards & Gate Evidence* block from the template):
+1. **Goals & Requirements:** Custom namespace (`<custom_namespace>`), target SAP version, and requirements.
+2. **Proposed Changes:** Scaffolding paths (`src/data_modules/<custom_namespace>/<source>/products/<data_product_name>/`), annotations, and `README.md`, plus the chosen assertions per table and any `<config_path>` security entries (or "none requested").
+3. **Field Mappings & Reasoning:** Source-to-target field mapping table with transformation logic.
+4. **Verification Plan:** Path of proposed unit test (`tests/unit/<custom_namespace>/test_<data_product_name>.py`), SQL quality gate audit, local verification (`cortex-compile`, `cortex-build`, `pytest`), and gated Dataform deployment/execution.
 
-1.  **Determine SAP Source Version (CRITICAL):** You **MUST** explicitly ask and establish with the user whether the data product is designed for **ECC**, **S/4HANA**, or **Both**. Without this knowledge, proper implementation is impossible.
-2.  **SAP DDIC Metadata Retrieval (CRITICAL):** You **MUST** use the `query-sap-ddic` skill (via the `python3 external-skills/.agents/skills/query_sap_ddic/scripts/query_sap_ddic.py` script) to query and retrieve ALL exhaustive details for each involved SAP table directly from the replicated SAP Data Dictionary (DDIC) metadata datasets in BigQuery.
-3.  **Handle Custom SAP Fields (Z-fields, ZZ-fields, YY-fields):** Verify if any custom SAP fields are required or exist in the raw replication schema. You **MUST** use the `query-sap-ddic` skill to lookup their metadata structure, ABAP technical types, lengths, and check tables, and explicitly document their mapping in your implementation plan.
-4.  **Handle Schema Differences Explicitly:** Analyze the retrieved schema specs and explicitly identify and list any structural, field name, or data type differences between ECC and S/4HANA. Your implementation plan must explicitly handle these differences (e.g., using separate folders like `annotations/ecc/` vs `annotations/s4/`, or conditional logic in the SQL definitions).
-5.  **Identify and Validate Foundations:** Check available data foundations in `src/data_modules/<namespace>/<source>/foundations/sap/` and `config/<namespace>/<source>/foundations/sap/`. You **MUST** verify all required tables exist in `src/data_modules/<namespace>/<source>/foundations/sap/table_settings.default.yaml`. If any tables are missing, explicitly document them in your implementation plan and define a sub-plan to manually scaffold them:
-    - **Developer Role (extending the codebase):** Modify `table_settings.default.yaml` directly to add the missing tables.
-    - **End User/Deployer Role (configuring a target deployment):** Do NOT modify `table_settings.default.yaml` directly. Instead, make a copy of `table_settings.default.yaml` with a custom name (e.g., `table_settings.yaml`), add the missing tables to it, and reference this new file in the active `config.yaml` using the `tableSettings` property.
-    *Ensure any new tables are inserted at the correct position to preserve alphabetical sorting by `tableName` within `s4`, `ecc`, and `common`. Fetch their schema via DDIC lookup skills, and generate their `annotations.yaml` files in the foundation directory.*
-6.  **Verify Custom Namespace:** In accordance with the Cortex V7 Extensibility Guide, custom development **MUST** be placed in a custom namespace (e.g., `custom`, `myorg`) rather than the standard `cortex` namespace to prevent conflicts and ensure clean upgrades.
-    - If a custom namespace has not been specified, you **MUST** explicitly ask the user to provide a custom namespace name before proposing the plan.
-    - If the user explicitly instructs you to use the standard `cortex` namespace, you **MUST** warn them that modifying the standard namespace is against extensibility best practices and risks being overwritten during future upgrades. Obtain explicit confirmation before proceeding with the `cortex` namespace.
-7.  **Propose Name:** Suggest a descriptive name using snake_case.
-8.  **Legacy Model Reference:** If legacy specifications or references are available, check if the data product models an existing or similar legacy data model.
-9.  **Research Field Mappings:** Research the relevant field mappings between the data foundation and the new data product models, including the reasoning for each mapping, so the user can adjust them if needed.
-10. **Evaluate Need for ABAP Source Code (CRITICAL):** Depending on the user-provided requirements, your general understanding of SAP systems, the target version (ECC/S4HANA), and the business logic/modeling goals, evaluate if custom or standard ABAP program details are necessary to model the data product correctly (e.g. to replicate complex transaction statuses, calculations, or custom business rules). If required, you **MUST** explicitly ask the user for the relevant ABAP program names, specifications, or source code blocks.
-11. **Propose Unit Tests Structure:** Formulate the strategy for verifying the product via automated testing by proposing a dedicated Python unit test. Specify the target `pytest` paths and the relational assertions required to validate the compiled SQL joins, filters, and primary transformations.
-12. **Propose Plan**: You **MUST** read the template file using your file reading tool at `assets/plan_template.md`. The plan you propose **MUST** exactly follow the markdown headings and structure outlined in that file. Do not invent your own structure.
-13. **WAIT for user confirmation on the plan before writing any code.**
+> [!CAUTION]
+> Even if the user's initial prompt provides complete specifications, table names, or requirements, you MUST ALWAYS present this 4-section implementation plan and wait for the user's confirmation before creating or modifying any workspace files. Never bypass plan presentation.
 
-## Step 2: Scaffold Directories
+### Step 4: Scaffolding Directory Structure
+> [!CAUTION]
+> **NEVER MODIFY FRAMEWORK TEST FILES OR TEST CONFIGS!** These ship with the framework under `tests/` (e.g. `tests/config.unittest.yaml`, `tests/conftest.py`, `tests/common/`, `tests/external/`).
+> All configuration for custom namespaces and data products belongs strictly in `<config_path>` (or [assets/config.yaml.md](assets/config.yaml.md)).
+> Custom tests only add new files under `tests/unit/<custom_namespace>/`.
 
-Create the required target directories isolation framework, replacing `<namespace>`, `<source>`, and `<type>`:
-- `src/data_modules/<namespace>/<source>/products/<type>/`
-- `src/data_modules/<namespace>/<source>/products/<type>/annotations/` (Add `ecc/` and `s4/` subdirectories if there are differences between the source systems)
-- `src/data_modules/<namespace>/<source>/products/<type>/definitions/` (Add `ecc/` and `s4/` subdirectories if there are differences between the source systems)
-- `config/<namespace>/<source>/products/<type>/` (Optional: only needed if creating custom config overrides)
+Scaffold files strictly within the user's custom namespace. The layout depends on the `builder` declared in `manifest.yaml` (see the source guide). Never add `__init__.py` files anywhere under the namespace; shared Dataform JS helpers belong only in `src/data_modules/<custom_namespace>/includes/` and shared SQL assertion templates only in `src/data_modules/<custom_namespace>/assertions/` (or the product's own `assertions/` folder), never in intermediate `<namespace>/<segment>/` folders.
 
-## Step 3: Create Files
+**4a. `builder: sap_product` (SAP ECC / S/4HANA)**
+```
+src/data_modules/<custom_namespace>/sap/products/<data_product_name>/
+├── annotations/
+│   ├── <table_name>.yaml          # shared annotation (fallback)
+│   ├── ecc/<table_name>.yaml      # optional ECC-specific override
+│   └── s4/<table_name>.yaml       # optional S/4-specific override
+├── definitions/
+│   ├── <table_name>.js            # shared definition (used for both versions)
+│   ├── ecc/<table_name>.js        # ECC-only / ECC override (same file name wins)
+│   └── s4/<table_name>.js         # S/4-only / S/4 override
+├── manifest.yaml
+├── table_settings.default.yaml    # keys: common / ecc / s4
+└── README.md
+```
+* One definition file per output table; the file stem **is** the table name, and the annotation file must use the same stem.
+* The builder reads `definitions/*.js` and then `definitions/<sap_version>/*.js` (a version file with the same name replaces the shared one). Annotations are looked up in `annotations/<sap_version>/` first, then `annotations/`.
+* Only create `ecc/` / `s4/` folders when the logic actually differs between versions.
 
-**CRITICAL:** You MUST strictly follow the formatting and styling rules defined in [style_guide.md](references/style_guide.md).
+**4b. `builder: flat_product` (Salesforce, BigLake/BDC, custom, multi-source)**
+```
+src/data_modules/<custom_namespace>/<source>/products/<data_product_name>/
+├── annotations/<table_name>.yaml
+├── definitions/<table_name>.js    # flat - no version sub-folders
+├── manifest.yaml
+├── table_settings.default.yaml    # flat: <table_name>: {...}
+└── README.md
+```
 
-### 1. `manifest.yaml` (`src/data_modules/<namespace>/<source>/products/<type>/`)
-Use the template found at: [manifest.yaml.md](assets/manifest.yaml.md)
+**4c. Register the namespace and product in `<config_path>` (MANDATORY)**
+A product that is not registered is silently ignored by `cortex-build` / `cortex-compile`. Using [assets/config.yaml.md](assets/config.yaml.md):
+1. Add the namespace under `data.namespaces` (`path: ../src/data_modules/<custom_namespace>`) if it is not already there.
+2. Add the product under `data.modules.products` with `moduleId`, `modulePath` (`<custom_namespace>.<source>.products.<data_product_name>`), `dataTargetId` and `dependencyBindings`.
+3. Every key in the manifest `dependencies:` block must have a matching `dependencyBindings` entry pointing at an existing foundation/product `moduleId`, and `dataTargetId` must exist under `data.datasets`.
+4. Show the user the config diff as part of the plan; do not edit any other module entries.
 
-### 2. Table Settings (e.g., `table_settings.default.yaml` or custom `table_settings.yaml`)
-Depending on your role, choose the correct approach:
-* **Developer Role (building/extending data modules in the codebase):**
-  - **New Product (Scenario A):** Create a new `table_settings.default.yaml` containing the default configuration for the product. Use the template: [table_settings.yaml.md](assets/table_settings.yaml.md)
-  - **Adding Assets (Scenario B):** Update the existing `table_settings.default.yaml` directly to add the new tables/views to the default distribution (for both product and foundation modules).
-* **End User/Deployer Role (configuring a target deployment or overriding settings):**
-  - **NEVER** modify `table_settings.default.yaml` directly. Instead, make a copy named `table_settings.yaml` (or target-specific name) in the same directory, make your custom changes there, and point to it using the `tableSettings` property in your active configuration file (e.g., `config.yaml`).
-*Note: Refer to [style_guide.md](references/style_guide.md) for configuration rules and partitioning guidance. In case of new tables getting inserted into table settings, make sure to insert them at the correct position to preserve alphabetical sorting of `tableName` within `s4`, `ecc`, and `common`.*
+**4d. Author the files from the templates**
+> [!IMPORTANT]
+> Before writing any `definitions/*.js` or `.sqlx` file, read `.agents/skills/data_modeling_standards/SKILL.md` ([data_modeling_standards](../data_modeling_standards/SKILL.md)) with your file-read tool, plus the source pattern it links for your source. Do not rely on memory or on the summary in this skill.
 
-### 3. `annotations/[ecc|s4]/<table_name_snake_case>.yaml` (`src/data_modules/<namespace>/<source>/products/.../annotations/[ecc|s4]/`)
-Use the template found at: [annotations.yaml.md](assets/annotations.yaml.md)
-*Note: Refer to [style_guide.md](references/style_guide.md) for Folder Structure Rules.*
+Pick the template folder by **builder**, then fill in the source-specific values from the source guide (see "Modular Source System Guides" above). Every definition follows the shared [definition rules](assets/definitions_rules.md).
 
-### 4. `definitions/[ecc|s4]/<table_name_snake_case>.js` (`src/data_modules/<namespace>/<source>/products/.../definitions/[ecc|s4]/`)
-**IMPORTANT:** You MUST include namespaced `require` statements at the top of your `.js` definitions to access includes that are referenced in the definitions. Common includes can be found in `src/data_modules/<namespace>/includes/` (e.g., `currency.js`, `date.js`, `incremental.js`, `publish_config.js`).
-Use the template snippets found at: [definitions.js.md](assets/definitions.js.md)
-*Note: Refer to [style_guide.md](references/style_guide.md) for Folder Structure Rules, Field Naming Conventions, and Coding Guidelines.*
-*   **Excluded System Fields (`_dataaging`):** You **MUST** exclude the SAP S/4HANA internal system field `_dataaging` in accordance with the [Data Modeling Standards](../data_modeling_standards/SKILL.md) guide.
+| File | `sap_product` | `flat_product` (Salesforce, BigLake/BDC, custom, multi-source) |
+|:---|:---|:---|
+| `manifest.yaml` | [sap_product/manifest.yaml.md](assets/sap_product/manifest.yaml.md) | [flat_product/manifest.yaml.md](assets/flat_product/manifest.yaml.md) |
+| `table_settings.default.yaml` | [sap_product/table_settings.yaml.md](assets/sap_product/table_settings.yaml.md) | [flat_product/table_settings.yaml.md](assets/flat_product/table_settings.yaml.md) |
+| `definitions/<table_name>.js` | [sap_product/definitions.js.md](assets/sap_product/definitions.js.md) | [flat_product/definitions.js.md](assets/flat_product/definitions.js.md) |
+| `annotations/<table_name>.yaml` | [annotations.yaml.md](assets/annotations.yaml.md) | [annotations.yaml.md](assets/annotations.yaml.md) |
+| `README.md` | [readme.md.md](assets/readme.md.md) | [readme.md.md](assets/readme.md.md) |
 
-### 5. `test_[data_product_name].py` (`tests/unit/<namespace>/`)
-**MANDATORY:** Immediately invoke the `create-python-tests` skill to generate the complete `pytest` unit test suite for the data product. Follow its workflow to incorporate all assertions for join criteria, filtering logic, and projected columns identified during your Planning phase. **Whenever the user provides new requirements or changes to the data model during iteration, you MUST update the corresponding Python unit test file for the data product accordingly.**
+BigLake / SAP BDC (Delta Share views): use `builder: flat_product` with `materializationType: view` — see [biglake_bdc.md](references/sources/biglake_bdc.md).
 
-## Step 4: Documentation
+**4e. Row- and Column-Level Security Boundary (when security governance is requested)**
+Follow [row_and_column_security.md](references/row_and_column_security.md) for the YAML, the build rules and the deploy order.
+- **Never** write `security` blocks, Policy Tag URIs, or IAM principals (`user:`, `group:`, `serviceAccount:`, `domain:`) into `manifest.yaml` or reusable `table_settings.default.yaml` blueprints.
+- Configure Tier 1/Tier 2 workspace and domain rules under `data.security` in `<config_path>`, and Tier 3 table overrides via `inlineTableSettings` or a custom `tableSettings` file referenced from `<config_path>` (`target.security` on foundations; `<table_name>.security` on materialized `table` or `incremental` products).
+- Never declare explicit `security` on `materializationType: view` models (or target views inside `${ref(...)}` RLS subqueries), and keep `annotations/<table_name>.yaml` complete so Tier 2 column selectors (`matchExact`, `matchSuffix`, `applyIfColumnsExist`) evaluate offline during `cortex-build`.
+- If `data.security` already governs the upstream tables, a new materialized table without its own CLS/RLS triggers a `cortex-build` warning (BigQuery does not propagate tags or policies downstream). Cover the new product with a Tier 2 match or Tier 3 override, or record the user's decision to leave it ungoverned.
 
-Immediately create or update the `README.md` file within the product's root directory utilizing the [readme.md.md](assets/readme.md.md) template. Clearly document the targeted business purposes, transformation heuristics, and dependency granularities.
+**4f. Data Quality Assertions (when requested)**
+Add an `assertions:` block to each table in `table_settings.default.yaml` (baseline: `unique_key` without columns + `non_null` on the key columns, `blocking: false`), plus the agreed business rules. Custom SQL templates go in the product's `assertions/` folder (or `src/data_modules/<custom_namespace>/assertions/` when shared). Do not change `data.assertionsEnabled` or the severity keys in `<config_path>` unless the user asks. See [data_quality_assertions.md](references/data_quality_assertions.md).
 
-## Step 5: Update Main Configuration
+### Step 5: SQL Modeling Quality Gate Audit (MANDATORY)
+After drafting the Dataform `.js` definition, you **MUST** open [data_modeling_standards](../data_modeling_standards/SKILL.md) and conduct a rigorous adversarial audit against the complete [Data Modeling Quality Gate Checklist](../data_modeling_standards/SKILL.md#quality-gate-checklist) before proceeding to tests or builds.
 
-Register the custom namespace and the new data product target under the `data.namespaces` and `data.modules.product` blocks inside the active `config.yaml` file.
+> [!IMPORTANT]
+> This quality gate is **MANDATORY**. You must be deeply critical and skeptical of your own work to eliminate confirmation bias, catch silent logic bugs, and ensure full adherence to standards before compilation or testing.
 
-## Step 6: The Quality Gate (MANDATORY EXECUTION)
+1. **Perform Adversarial Audit:**
+   Rigorously evaluate all authored models against every checkpoint in the [Data Modeling Quality Gate Checklist](../data_modeling_standards/SKILL.md#quality-gate-checklist). Do not assume correctness or accept loose approximations—scrutinize the physical source schemas, unique keys, CTE projections, table aliases, and type invariants.
 
-**DO NOT ASK FOR PERMISSION.** Directly execute all automated quality gates:
-1. **EXECUTE BUILD**: Run `uv run cortex-build --config <active_config.yaml>`. Analyze and correct any compilation logs.
-2. **RUN PYTHON UNIT TESTS**: Execute the full test suite using `uv run pytest` (without targeting a single file). You **MUST** ensure that both your newly generated unit tests and all existing platform unit tests in the workspace pass successfully with a 100% success rate to prevent regressions.
-3. **TRIGGER VALIDATION SKILL**: You MUST read and execute the validation instructions located in skill `validate_data_product`. Follow all of its steps to perform exhaustive Field Parity and Naming Convention audits, and ensure you create the `validation_report.md` artifact as instructed.
-4. **FINAL QUALITY LEDGER**: Summarize the Build, Test, and Validation statuses into a green Pass/Fail report.
+2. **Remediate Findings:**
+   If any defects, naming inconsistencies, alias mismatches, or missing filters/invariants are detected, fix them immediately in the code before proceeding to Step 6.
 
-## Step 7: ER Diagram Generation
+### Step 6: Generate Entity Relationship Diagram (MANDATORY)
+Generate the ER diagram (entities, keys, joins, cardinality and grain) from the compiled SQL with `cortex-metadata erd`:
+```bash
+# The cache holds the compiled SQL, so refresh it after every change to the product
+uv run cortex-metadata fetch --config <config_path> --module-id <product_module_id>
+uv run cortex-metadata erd --config <config_path> --module-id <product_module_id> --format markdown --no-auto-fetch
+```
+- Paste the output into `README.md` §5 (`## 5. Entity Relationship Diagram (ERD)`), replacing the previous diagram.
+- Every line under **Warnings** is a finding. *Possible fan-out* means a join matches several rows and the missing key columns are not in `uniqueKeys`: fix the join, the filters or `uniqueKeys`. *Not in the metadata cache* means a dependency must be fetched first (`cortex-metadata fetch --config <config_path> --module-id <module_id>`).
+- See [generate_er_diagram](../generate_er_diagram/SKILL.md) for other formats (`mermaid`, `json`, `dot`).
 
-You **MUST** generate an ER diagram for the new data product by running the following script:
-`cortex-framework-core/.venv/bin/python external-skills/.agents/skills/generate_er_diagram/scripts/generate_er_diagram.py -p <type> -f mermaid`
-Store the diagram directly alongside the product's documentation.
+### Step 7: Author Custom Python Unit Tests
+Create modular unit tests adhering to [test_template.py.md](../create_python_tests/assets/test_template.py.md) under `tests/unit/<custom_namespace>/test_<data_product_name>.py`.
 
-## Step 8: Artifact & Action Completeness Verification
+### Step 8: Verification Quality Gate & Active Remediation Loop
+> [!CAUTION]
+> **MANDATORY QUALITY GATE. DO NOT SKIP.** Before reporting completion, you MUST run the full `validate_data_product` gate and show its ledger. Skipping, shortening or reordering steps, or reporting success while any step fails, counts as a failed task. If a step cannot run (e.g. no GCP access), stop and report it as **BLOCKED**. Never report it as passed.
 
-Before compiling the completion report, perform a mandatory checklist audit of the workspace filesystem to ensure zero missing deliverables:
+Read `.agents/skills/validate_data_product/SKILL.md` with your file-read tool, do its Step 1 (structure) and Step 8 (source quirks) reviews, then run its gate script once from the project root:
+```bash
+uv run python .agents/skills/validate_data_product/scripts/run_validation_gate.py --config <config_path> --module-id <product_module_id> --test-path tests/unit/<custom_namespace>/test_<data_product_name>.py --step1 PASS|FAIL --step1-evidence "<files checked>" --step8 PASS|FAIL --step8-evidence "<checks applied>"
+```
+If Step 1 had pre-existing test failures, add `--baseline-log <baseline_log>` pointing to the baseline `pytest -q` log taken before your change so pre-existing failures do not fail gate Step 3.
+The script runs gate Steps 2-7 (targeted and full `pytest -q`, `cortex-build`, `cortex-compile`, BigQuery dry run `fetch --strict`, ERD grain check) with all logs in files, prints only the ledger (plus the tail of a failing step) and writes it to `logs/validation/<product_module_id>/validation_ledger.md`. Exit code: 0 PASSED, 1 FAILED, 2 BLOCKED, 3 INCOMPLETE. The ledger in the Completion Report is that file, embedded verbatim; never write or edit ledger rows by hand. Do not pass `--create-datasets`; dataset creation belongs to `build_and_deploy_data_product`.
 
-1. **CONFIG & MANIFEST CHECK**:
-   - [ ] `manifest.yaml` exists in the data product directory.
-   - [ ] `table_settings.default.yaml` exists in the data product directory (or `table_settings.yaml` if explicit override specified).
-   - [ ] Product is registered inside `config.yaml`.
-2. **MODEL & ANNOTATION CHECK**:
-   - [ ] JS materialization models exist under `definitions/`.
-   - [ ] Column descriptions and metadata exist under `annotations/`.
-3. **DOCUMENTATION & DIAGRAM CHECK**:
-   - [ ] Data product `README.md` is compiled using the standard template.
-   - [ ] One or more ER diagram formats are present.
-4. **QUALITY GATES VERIFICATION**:
-   - [ ] `uv run pytest` executed with 100% success rate.
-   - [ ] `validate-data-product` executed with zero field parity errors.
+Common failure causes and fixes:
+- *Alias mismatch in `incremental.getFilter`*: every alias in `incremental.getFilter(ctx, ["tbl1", "tbl2"])` must exist in the SQL (`FROM ${ctx.ref(...)} AS tbl1`).
+- *Unique key mismatch*: `uniqueKeys` passed to `getPublishConfig` must exactly match projected column aliases (e.g. `client_mandt`, `customer_number_kunnr`).
+- *Missing audit columns*: project `source_last_updated_at` and `bq_loaded_at`.
+- *Missing documentation / ERD*: `README.md` and the ER diagram must exist.
+- *Product not built*: the product is missing from `data.modules.products` in the config (Step 4c).
+- *Assertion errors*: a rule declares `severity` but `data.assertionSeverities` / `data.defaultAssertionSeverity` are not set; a `unique_key` rule has no `columns` and the model no `uniqueKeys`; an unknown key in a rule (assertion blocks reject unknown keys).
+- *Security errors*: explicit `security` on a `view`; an enabled Tier 2 rule matches zero materialized tables; a Tier 3 override of a Tier 2 rule without `allowTableOverride: true`; a `${ref(...)}` RLS lookup that points to a view or a disabled table; no Dataform service account (`targetSettings.serviceAccount` / `data.security.pipelineServiceAccount`) while `autoGrantDataformServiceAccount` is `true`.
 
-*If any check fails, resolve the missing action immediately before proceeding.*
+After any fix, re-run the gate script until it exits 0 (every ledger row PASS).
 
-## Step 9: Completion Report
-
-Compile the final **Data Product Creation Completion Report** artifact and save it inside the standard brain artifacts directory using the [completion_report_template.md](assets/completion_report_template.md) template. Save this artifact with the exact filename `completion_report.md`. Sections and bullets inside the report **MUST NOT BE REMOVED**; if a section does not apply, mark it explicitly as "Not Applicable", "Missing", or "None".
-
-## Step 10: Deploy
-
-Present the completed, validated product and its visual ER diagram to the user. **REQUEST EXPLICIT APPROVAL** before initiating live workspace deployment.
+### Step 9: Final Completion Report (MANDATORY)
+You MUST present a structured completion report titled `# 📋 Completion Report` adhering strictly to [completion_report_template.md](assets/completion_report_template.md). Your report MUST contain these exact section headers:
+1. **Deliverables Summary:** Table listing created data product files, config registration, README.md, ER diagram, and unit tests.
+2. **Quality Gate Verification:** The contents of `logs/validation/<product_module_id>/validation_ledger.md` written by the gate script, embedded verbatim, with the script's exit code and the *Standards & Gate Evidence* block (Quality Gate Checklist items 1-12 from `data_modeling_standards`, each applied / N/A with evidence). A report without this block is incomplete and must not be presented.
+3. **Next Steps:** Guidance for deployment (`build_and_deploy_data_product`) and consuming downstream. If security was configured, include running `uv run cortex-apply-security --config <config_path>` after the first Dataform workflow execution, before granting end users read access.

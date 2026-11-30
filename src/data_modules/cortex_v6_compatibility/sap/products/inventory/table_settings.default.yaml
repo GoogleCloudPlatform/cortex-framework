@@ -13,55 +13,73 @@
 # limitations under the License.
 
 ecc:
-  InventoryByPlant:
+  inventory_by_plant:
+    tableName: InventoryByPlant
     materializationType: table
-  Stock_NonValuated:
+  stock_non_valuated:
+    tableName: Stock_NonValuated
     materializationType: table
-  SlowMovingThreshold:
+  slow_moving_threshold:
+    tableName: SlowMovingThreshold
     materializationType: view
   stock_monthly_snapshots:
     materializationType: incremental
-  StockMonthlySnapshots:
+  stock_monthly_snapshots_legacy:
+    tableName: StockMonthlySnapshots
     materializationType: view
-  InventoryKeyMetrics:
+  inventory_key_metrics:
+    tableName: InventoryKeyMetrics
     materializationType: table
-  Stock_Unrestricted_vs_Sales:
+  stock_unrestricted_vs_sales:
+    tableName: Stock_Unrestricted_vs_Sales
     materializationType: table
-  Stock_PerPlant:
+  stock_per_plant:
+    tableName: Stock_PerPlant
     materializationType: table
-  StockInHand:
+  stock_in_hand:
+    tableName: StockInHand
     materializationType: table
   stock_weekly_snapshots:
     materializationType: incremental
-  StockWeeklySnapshots:
+  stock_weekly_snapshots_legacy:
+    tableName: StockWeeklySnapshots
+    materializationType: view
+  stock_characteristics_config:
+    tableName: StockCharacteristicsConfig
     materializationType: view
 
 s4:
-  InventoryByPlant:
+  inventory_by_plant:
+    tableName: InventoryByPlant
     materializationType: table
-  Stock_NonValuated:
+  stock_non_valuated:
+    tableName: Stock_NonValuated
     materializationType: table
-  SlowMovingThreshold:
+  slow_moving_threshold:
+    tableName: SlowMovingThreshold
     materializationType: view
   stock_monthly_snapshots:
     materializationType: incremental
-  StockMonthlySnapshots:
+  stock_monthly_snapshots_legacy:
+    tableName: StockMonthlySnapshots
     materializationType: view
-  InventoryKeyMetrics:
+  inventory_key_metrics:
+    tableName: InventoryKeyMetrics
     materializationType: table
-  Stock_Unrestricted_vs_Sales:
+  stock_unrestricted_vs_sales:
+    tableName: Stock_Unrestricted_vs_Sales
     materializationType: table
-  Stock_PerPlant:
+  stock_per_plant:
+    tableName: Stock_PerPlant
     materializationType: table
-  StockInHand:
+  stock_in_hand:
+    tableName: StockInHand
     materializationType: table
   stock_weekly_snapshots:
     materializationType: incremental
-  StockWeeklySnapshots:
+  stock_weekly_snapshots_legacy:
+    tableName: StockWeeklySnapshots
     materializationType: view
-
-
-
-
-
-
+  stock_characteristics_config:
+    tableName: StockCharacteristicsConfig
+    materializationType: view

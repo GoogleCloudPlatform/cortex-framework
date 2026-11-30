@@ -15,31 +15,31 @@
 description: This view is based on SAP ECC Financial Accounting (FI) module in the Finance
   domain and provides a detailed view of open customer transaction line items from SAP ECC (BSID) to support
   operational tracking and outstanding invoice analysis. The data is captured at the granularity of Client
-  (System), Company Code, Customer Number, Accounting Document Number, Fiscal Year, and Document Line
-  Item, ensuring a unique audit trail for every record.
+  (System), Company Code, Fiscal Year, Accounting Document Number, and Document Line Item, ensuring a
+  unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: company_code_bukrs
-    description: Company Code, PK
+    description: Company Code
   - name: customer_kunnr
-    description: Customer Number, PK
+    description: Customer Number
   - name: special_gl_transaction_type_umsks
-    description: Special G/L Transaction Type, PK
+    description: Special G/L Transaction Type
   - name: special_gl_indicator_umskz
-    description: Special G/L Indicator, PK
+    description: Special G/L Indicator
   - name: clearing_date_augdt
-    description: Clearing Date, PK
+    description: Clearing Date
   - name: clearing_document_augbl
-    description: Document Number of the Clearing Document, PK
+    description: Document Number of the Clearing Document
   - name: assignment_zuonr
-    description: Assignment Number, PK
+    description: Assignment Number
   - name: fiscal_year_gjahr
-    description: Fiscal Year, PK
+    description: Fiscal Year
   - name: document_number_belnr
-    description: Accounting Document Number, PK
+    description: Accounting Document Number
   - name: line_item_buzei
-    description: Number of Line Item Within Accounting Document, PK
+    description: Number of Line Item Within Accounting Document
   - name: posting_date_budat
     description: Posting Date in the Document
   - name: document_date_bldat

@@ -16,7 +16,9 @@ This data product exposes the following BigQuery data assets:
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
 | `accounting_documents_header` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides accounting document header metadata from SAP BKPF (e.g., posting dates, entry dates, user details, document status, and currency keys), enriched with calendar date dimensions for financial reporting. The data is captured at the granularity of Client (System), Company Code, Accounting Document Number, and Fiscal Year, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `accounting_documents_item` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides detailed accounting document line items from SAP BSEG (e.g., amounts, taxes, accounts, and order details) with dynamically adjusted currency decimal shifts, enriched with calendar date dimensions. The data is captured at the granularity of Client (System), Company Code, Accounting Document Number, Fiscal Year, and Line Item, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `accounting_documents_item` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides detailed accounting document line items from SAP BSEG (e.g., amounts, taxes, accounts, and order details) with dynamically adjusted currency decimal shifts, enriched with calendar date dimensions. The data is captured at the granularity of Client (System), Company Code, Accounting Document Number, Fiscal Year, and Line Item, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram

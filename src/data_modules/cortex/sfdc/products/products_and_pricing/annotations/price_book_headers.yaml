@@ -1,0 +1,53 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales
+  domain and provides Price Book Headers (`Pricebook2`) master data, including price
+  book display names, text descriptions, ISO 4217 currency codes, standard organization
+  price book flags, active and archive status indicators, and audit metadata. The
+  data is captured at the granularity of Price Book Header Identifier
+  (`price_book_header_id`), ensuring a unique audit trail for every record.
+fields:
+  - name: price_book_header_id
+    description: 'Unique 18-Character Salesforce Price Book Header Record Identifier'
+  - name: is_deleted
+    description: 'Indicator: Price Book Header Record Has Been Soft-Deleted'
+  - name: name
+    description: 'Display Name of the Price Book Header'
+  - name: currency_iso_code
+    description: 'Three-Letter ISO 4217 Currency Code Associated with the Price Book Header'
+  - name: created_date
+    description: 'Date and Time When the Price Book Header Record Was Created'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Price Book Header Record'
+  - name: last_modified_date
+    description: 'Date and Time When the Price Book Header Record Was Last Modified'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified the Price Book Header Record'
+  - name: last_viewed_date
+    description: 'Date and Time When the Price Book Header Record Was Last Viewed by the Current User'
+  - name: last_referenced_date
+    description: 'Date and Time When the Price Book Header Record Was Last Referenced by the Current User'
+  - name: is_active
+    description: 'Indicator: Price Book Is Active for Sales and Quoting'
+  - name: is_archived
+    description: 'Indicator: Price Book Header Record Is Archived'
+  - name: description
+    description: 'Text Description of the Price Book Header'
+  - name: is_standard
+    description: 'Indicator: Price Book Is the Organization Standard Price Book'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

@@ -19,7 +19,6 @@ description: This data product includes information about SAP treasury positions
   flows, activities, and net present values (NPV) from SAP Treasury and Risk Management
   (TRM).
 category: source_aligned_product
-type: treasury_positions
 dependencies:
   sapModule:
     supportedVersions:
@@ -35,3 +34,6 @@ dependencies:
       - vtvbar
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module: sap_trm

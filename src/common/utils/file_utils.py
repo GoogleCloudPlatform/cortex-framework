@@ -14,6 +14,8 @@
 
 """File utility functions."""
 
+from __future__ import annotations
+
 import pathlib
 from typing import Any
 
@@ -21,10 +23,11 @@ import yaml
 
 from common.errors import CortexConfigError
 
+SafeLoader: type[yaml.CSafeLoader] | type[yaml.SafeLoader]
 try:
-    from yaml import CSafeLoader as SafeLoader
-except ImportError:
-    from yaml import SafeLoader  # type: ignore[assignment]
+    SafeLoader = yaml.CSafeLoader
+except AttributeError:
+    SafeLoader = yaml.SafeLoader
 
 
 def load_yaml(filepath: pathlib.Path | str) -> dict[str, Any]:

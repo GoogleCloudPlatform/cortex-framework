@@ -12,14 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-description: Sales Performance reporting view providing insights into sales documents, delivery statuses, customer and product dimensions, and overdue delivery tracking.
+description: This view is based on the SAP S/4HANA or SAP ECC Sales and Distribution (SD) module and provides detailed performance metrics across sales organizations, divisions, customers, and materials. The data is captured at the granularity of Client, Sales Document Number, and Sales Document Item Number.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: sales_document_number_vbeln
-    description: Sales Document Number, PK
+    description: Sales Document Number
   - name: sales_document_item_number_posnr
-    description: Sales Document Item Number, PK
+    description: Sales Document Item Number
   - name: language_key_spras
     description: Language Key
   - name: sales_organization_vkorg
@@ -67,8 +67,28 @@ fields:
   - name: quarter_of_requested_delivery
     description: Quarter of Requested Delivery
   - name: is_delivery_overdue
-    description: Overdue Delivery Indicator
+    description: "Indicator: Delivery Is Overdue (Header Requested Delivery Date Passed with Open Item Quantity)"
+  - name: document_category_vbtyp
+    description: Sales and Delivery Document Category
+  - name: document_type_auart
+    description: Sales Document Type
+  - name: rejection_reason_abgru
+    description: Reason for Rejection of Sales Documents
+  - name: is_rejected
+    description: "Indicator: Sales Document Item Is Rejected"
+  - name: returns_item_shkzg
+    description: Returns Item
+  - name: statistical_values_kowrr
+    description: Statistical Values
+  - name: cumulative_order_quantity_kwmeng
+    description: Cumulative Order Quantity in Sales Units
+  - name: sales_unit_vrkme
+    description: Sales Unit
+  - name: delivered_quantity_lfimg
+    description: Outbound Non-Returns Quantity Delivered in Sales Units (0 for Return Items)
+  - name: signed_net_value_in_document_currency
+    description: Signed Net Value in Document Currency
   - name: source_last_updated_at
     description: Source Last Updated At
   - name: bq_loaded_at
-    description: Bigquery Loaded At
+    description: BigQuery Loaded At

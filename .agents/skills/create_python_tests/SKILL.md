@@ -1,50 +1,65 @@
 ---
-name: create-python-tests
-description: Instructions on how to write Python unit tests to verify a Cortex data product's transformation logic, filters, and field mappings.
+name: create_python_tests
+description: Authors and runs pytest unit tests that compile the Dataform project and assert keys, joins, filters and projected columns of a data product. Use when a data product needs new or updated unit tests, or when the validate_data_product gate asks for them.
 ---
 
-# Creating Python Unit Tests for a Data Product
+# Create Python Unit Tests for Cortex Data Products
 
-When a new data product is created or updated, you **MUST** create a corresponding Python unit test using `pytest`. This test ensures that the compiled SQL query correctly implements the business logic, transformations, joins, and filtering criteria documented in the implementation plan.
-
----
-
-## Workflow
-
-### Step 1: Analyze the Implementation Plan and Code
-1.  **Retrieve Assumptions & Transformations:** Read the implementation plan (from `/create-data-product`) to identify:
-    *   Which source tables are joined (e.g., `KNA1` and `ADRC`).
-    *   What filtering rules are applied (e.g., `mandt = '100'`, specific system versions).
-    *   What columns are expected and how they are transformed (e.g., coalesced fields, calculations).
-2.  **Locate Scaffolding Files:** Locate the custom data product's definition file (`src/data_modules/<namespace>/<source>/products/<type>/definitions/*.js`).
-3.  **Leverage SAP & Domain Knowledge (CRITICAL):** Apply your technical understanding of SAP DDIC structures (e.g., how client-specific data is separated, document lines vs headers, translation checks) and the business domain (e.g., Order-to-Cash, Procure-to-Pay, General Ledger) to design meaningful assertions. If any transformations or business rules are complex, custom, or ambiguous, you **MUST** ask the user for clarifying inputs on how those requirements should be verified in the unit tests before writing the test file.
-
-### Step 2: Scaffold the Test File
-1.  **Test Location:** Create the test file under `tests/unit/<namespace>/` named `test_<type>.py`.
-2.  **Template Reference:** Use the base test template in [test_template.py.md](assets/test_template.py.md) to structure the test file.
-
-### Step 3: Implement Test Assertions
-Write assertions to verify the following from the compiled query:
-1.  **Join Logic Verification:** Parse the query to assert that the correct source tables are joined on the appropriate keys.
-    *   *Example:* Verify that `KNA1` is joined with `ADRC` on `kunnr`.
-2.  **Filter Logic Verification:** Assert that filtering constraints from the user profile or assumptions are present in the SQL.
-    *   *Example:* Verify that `mandt = '100'` or `mandt = "100"` is enforced in the `WHERE` or `ON` clauses.
-3.  **Field Transformations Verification:** Verify that specific aliased or transformed fields exist in the SELECT statement.
-    *   *Example:* Verify that `COALESCE` is used on postal code fields or region fields.
-4.  **Important Field Existence Verification:** Verify that key or important fields (like primary keys, key foreign relations, and required business dimensions) are actively selected and projected in the final SQL statement.
-    *   *Example:* Verify that fields like `customer_number_kunnr` or `valid_from_date` are selected.
-5.  **Custom Z-Fields Assertions:** If the data product maps custom SAP fields (Z-fields, ZZ-fields, or YY-fields), write explicit assertions to verify that these custom columns are correctly projected in the SELECT query and adhere to the snake_case description mapping convention (e.g., asserting that `'zz_'` or `'yy_'` matches are present).
-
-### Step 4: Run the Unit Tests
-1.  Compile the workspace first: `uv run cortex-build --config config/config.yaml`.
-2.  Execute the unit tests using `pytest`. You **MUST** run the targeted test file for your custom data product to verify assertions quickly and efficiently:
-    ```bash
-    uv run pytest tests/unit/<namespace>/test_<type>.py -s
-    ```
-3.  **If any Test Fails:** Fix the query definitions, configs, or test assertions and recompile/retest until the targeted test passes cleanly.
-4.  **Full Suite Verification (CRITICAL):** Once the targeted test passes, you **MUST** run the entire suite (`uv run pytest`) to ensure you haven't broken any other existing tests or core functionalities. ALL available unit tests must pass.
+## Overview
+This skill guides authoring automated Python unit tests using `pytest` and `sqlglot` to verify Dataform SQL models offline without connecting to live BigQuery.
 
 ---
 
-## 📊 Quality Gate Integration
-Any Python unit tests created with this skill must be included in the **Final Quality Report** as part of the Quality Gate execution. Report the number of unit tests executed, passed, and failed.
+## Step 0: Check for Custom Organizational Overrides (MANDATORY)
+
+Read every file in `.agents/skills/create_python_tests/custom/` except `.keep` and apply it (instruction files are merged into this workflow; custom scripts are used as they specify). **Custom instructions and scripts take precedence** over this skill. If the folder only holds `.keep`, continue with the steps below. See *Skill Customization & Extensibility* in `AGENTS.md`.
+
+---
+
+## Test Execution & Authoring Sequence
+
+### Step 1: Baseline Verification
+Always start by verifying that the existing test baseline is healthy:
+```bash
+uv run python .agents/skills/validate_data_product/scripts/run_validation_gate.py --write-baseline logs/pytest_baseline.log
+```
+
+> [!TIP]
+> Always use `pytest -q` (never `-v`). If a command runs in the background, wait for it once; do not poll its log repeatedly or loop on `sleep`.
+
+### Step 2: Follow Modular Test Template
+> [!CAUTION]
+> **NEVER MODIFY FRAMEWORK TEST FILES OR TEST CONFIGS!** These ship with the framework under `tests/` (e.g. `tests/conftest.py`, `tests/common/`, `tests/dataform_includes/`, `tests/external/`, `tests/tools/`).
+> All configuration for custom namespaces and data products belongs strictly in `<config_path>`.
+> Unit tests must adhere to [test_template.py.md](assets/test_template.py.md) which independently resolves `<config_path>` (`ConfigLoader.load_and_resolve`), builds it with `DataformWorkspaceBuilder` in an ephemeral workspace (foundation metadata providers stubbed, so no BigQuery access is needed) and compiles it with `DataformCompiler`.
+
+When creating a unit test file under `tests/unit/<custom_namespace>/test_<data_product_name>.py`, you MUST adhere to [test_template.py.md](assets/test_template.py.md):
+- Set `CONFIG_FILE_PATH` to the configuration file path decided with the user (defaulting to `<config_path>`).
+- Set `SOURCE` (`sap`, `sfdc`, `bdc` or `custom`), `EXPECTED_TYPE` (`incremental`, `table` or `view`) and `EXPECTED_UNIQUE_KEY` (the `uniqueKeys` passed to `getPublishConfig`, in order). The checks read `type` and `uniqueKey` from the **compiled** Dataform action, not from text matching. Keep the logical type when `data.security` (RLS/CLS) governs the table: Cortex then compiles the `table` / `incremental` model as a Dataform `operation`, and the template accepts that automatically (checking the key columns in the MERGE script instead of `uniqueKey`).
+- Implement the 5 modular test functions:
+  1. `test_target_model_compiled()` – The model compiles with the expected action `type` (BDC: `view`).
+  2. `test_projected_schema_columns()` – Business and mandatory audit columns exist (`source_last_updated_at`, `bq_loaded_at`).
+  3. `test_unique_key_grain_and_client_isolation()` – The compiled `uniqueKey` equals `EXPECTED_UNIQUE_KEY`, every key column is projected, and for SAP the client column (`client_mandt` / `client_rclnt`) is part of the key.
+  4. `test_source_joins_and_filters()` – Source tables are read (via the action's dependencies); SAP excludes `_dataaging`.
+  5. `test_documentation_and_erd_diagram_exist()` – Verifies product `README.md` and ER diagram (`.mmd` or embedded mermaid) exist.
+
+
+
+
+### Step 3: Execute Targeted & Full Quality Gate & Active Remediation
+```bash
+# 1. Run the newly created data product test
+uv run pytest -q tests/unit/<custom_namespace>/test_<data_product_name>.py
+
+# 2. Once the new test passes, run the full regression suite once
+uv run pytest -q
+```
+
+> [!IMPORTANT]
+> **ZERO-FAILURE QUALITY GATE & AUTOMATIC REMEDIATION LOOP:**
+> You MUST NOT conclude your work while any tests are failing.
+> If ANY test fails during `pytest`:
+> 1. Read the exact failure traceback from the pytest output.
+> 2. Fix the corresponding `.js`, `.yaml`, or test files.
+> 3. Re-run only the failing tests (`uv run pytest -q <test_file>::<test_name>`), then the full suite once more, until **100% of tests PASS with 0 failures**.
+

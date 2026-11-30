@@ -18,7 +18,6 @@ description: This data product includes information about supplier spend
   (SAP BDC) catalog sharing. It combines data from multiple SAP BDC data
   products to provide a comprehensive view of supplier spend.
 category: consumption_product
-type: supplier_spend_analysis
 dependencies:
   sapBdcSupplier:
     modulePath: sap_bdc.supplier
@@ -28,5 +27,8 @@ dependencies:
     modulePath: sap_bdc.purchasingorganization
   sapBdcPurchaseOrder:
     modulePath: sap_bdc.purchaseorder
-builder: sap_bdc_product
+builder: flat_product
   
+labels:
+  line_of_business: supply_chain
+  sap_module: sap_mm

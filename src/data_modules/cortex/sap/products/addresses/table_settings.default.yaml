@@ -24,6 +24,14 @@ ecc:
       value: masterdata
     dataformTags: [sap, cross_domain, sap_fi, sap_sd, sap_mm, 
         source_aligned_product, masterdata, daily]
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+          blocking: false
+        - ruleType: non_null
+          columns: [client_client, address_number_addrnumber, valid_from_date_date_from, version_id_for_international_addresses_nation]
+          blocking: false
 s4:
   addresses:
     materializationType: incremental
@@ -36,3 +44,11 @@ s4:
       value: masterdata
     dataformTags: [sap, cross_domain, sap_fi, sap_sd, sap_mm, 
         source_aligned_product, masterdata, daily]
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+          blocking: false
+        - ruleType: non_null
+          columns: [client_client, address_number_addrnumber, valid_from_date_date_from, version_id_for_international_addresses_nation]
+          blocking: false

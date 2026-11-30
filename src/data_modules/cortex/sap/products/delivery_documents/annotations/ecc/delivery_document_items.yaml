@@ -19,11 +19,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   Number, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: document_number_vbeln
-    description: Delivery Document Number, PK
+    description: Delivery Document Number
   - name: item_number_posnr
-    description: Item Number, PK
+    description: Item Number
   - name: item_category_pstyv
     description: Item Category
   - name: created_by_ernam
@@ -374,13 +374,13 @@ fields:
     description: Value Contract Number
   - name: value_contract_item_wktps
     description: Value Contract Item
-  - name: cfop_code_and_extension_j_1_bcfop
+  - name: cfop_code_and_extension_j_1bcfop
     description: Cfop Code and Extension
-  - name: tax_law_icms_j_1_btaxlw1
+  - name: tax_law_icms_j_1btaxlw1
     description: Tax Law Icms
-  - name: tax_law_ipi_j_1_btaxlw2
+  - name: tax_law_ipi_j_1btaxlw2
     description: Tax Law Ipi
-  - name: sd_tax_code_j_1_btxsdc
+  - name: sd_tax_code_j_1btxsdc
     description: SD Tax Code
   - name: indicator_for_situation_situa
     description: Indicator for Situation
@@ -572,11 +572,11 @@ fields:
     description: Delivery Version At Confirmation
   - name: completion_of_goods_movements_after_difference_postings_spe_compl_mvt
     description: Completion of Goods Movements After Difference Postings
-  - name: cofins_tax_law_j_1_btaxlw4
+  - name: cofins_tax_law_j_1btaxlw4
     description: Cofins Tax Law
-  - name: pis_tax_law_j_1_btaxlw5
+  - name: pis_tax_law_j_1btaxlw5
     description: Pis Tax Law
-  - name: iss_tax_law_j_1_btaxlw3
+  - name: iss_tax_law_j_1btaxlw3
     description: Iss Tax Law
   - name: fm_budget_period_budget_pd
     description: Budget Period

@@ -15,10 +15,10 @@
 description: "This view stores the configurations for various stock characteristics (blocked, restricted etc) and their associated movement types. The granularity is at Client(System), stock characteristic type and Special Stock Indicator"
 fields:
   - name: "Client_MANDT"
-    description: "Client (Mandant), PK"
+    description: "Client (Mandant)"
   - name: "StockCharacteristic_BSTAUS_SG"
-    description: "Stock Characteristic Type, PK"
+    description: "Stock Characteristic Type"
   - name: "SpecialStockIndicator_SOBKZ"
-    description: "Special Stock Indicator, PK"
+    description: "Special Stock Indicator"
   - name: "StockCharacteristic"
     description: "The characteristics/categories of Inventory the materials are moving into/out of"

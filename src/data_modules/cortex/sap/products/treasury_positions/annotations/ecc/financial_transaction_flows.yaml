@@ -18,19 +18,19 @@ description: This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Mana
   Tcrtim, and Flow Rfhazb, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: company_code_bukrs
-    description: Company Code, PK
+    description: Company Code
   - name: transaction_rfha
-    description: Transaction, PK
+    description: Transaction
   - name: activity_rfhazu
-    description: Activity, PK
+    description: Activity
   - name: entered_on_dcrdat
-    description: Entered on, PK
+    description: Entered on
   - name: entry_time_tcrtim
-    description: Entry Time, PK
+    description: Entry Time
   - name: flow_rfhazb
-    description: Flow, PK
+    description: Flow
   - name: entered_by_cruser
     description: Entered by
   - name: last_changed_by_upuser

@@ -19,9 +19,9 @@ description: This view is based on SAP S/4HANA or SAP ECC Project System (PS), C
   Wbs Element Internal Id, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: project_internal_id_pspnr
-    description: Internal Project Number, PK
+    description: Internal Project Number
   - name: project_id_pspid
     description: Project Definition
   - name: project_description_post1
@@ -73,7 +73,7 @@ fields:
   - name: division_spart
     description: Division
   - name: wbs_element_internal_id_pspnr
-    description: WBS Element Internal Number, PK
+    description: WBS Element Internal Number
   - name: wbs_element_id_posid
     description: WBS Element
   - name: wbs_description_post1

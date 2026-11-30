@@ -19,17 +19,17 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: material_number_matnr
-    description: Material Number, PK
+    description: Material Number
   - name: plant_werks
-    description: Plant, PK
+    description: Plant
   - name: bom_usage_stlan
-    description: Bom Usage, PK
+    description: Bom Usage
   - name: bill_of_material_stlnr
-    description: Bill of Material, PK
+    description: Bill of Material
   - name: alternative_bom_stlal
-    description: Alternative Bom, PK
+    description: Alternative Bom
   - name: from_lot_size_losvn
     description: From Lot Size
   - name: to_lot_size_losbs

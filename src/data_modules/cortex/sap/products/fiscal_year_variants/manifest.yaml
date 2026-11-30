@@ -19,7 +19,6 @@ description: This data product includes information about SAP fiscal year varian
   modeling assets for SAP Fiscal Year Variants (`T009`) and their associated period
   definitions (`T009B`) across ECC and S/4HANA systems.
 category: source_aligned_product
-type: fiscal_year_variants
 dependencies:
   sapModule:
     supportedVersions:
@@ -31,3 +30,6 @@ dependencies:
       - t009b
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module: sap_fi

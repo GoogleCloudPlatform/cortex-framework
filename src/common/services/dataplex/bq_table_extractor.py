@@ -66,6 +66,11 @@ class DataProductTableResolver:
                 table_infos = self._table_cache[cache_key]
 
         canonical_module_type = labels.get_canonical_module_type(data_product_type_fqn)
+        canonical_module_type_label_value = (
+            labels.sanitize_label_value(canonical_module_type)
+            if canonical_module_type is not None
+            else None
+        )
         data_product_type_fqn_label_value = labels.get_module_labels(
             namespaced_type=data_product_type_fqn
         )[labels.LABEL_NAMESPACED_MODULE_TYPE]
@@ -95,7 +100,7 @@ class DataProductTableResolver:
             if (
                 table_labels.get(labels.LABEL_NAMESPACED_MODULE_TYPE)
                 == data_product_type_fqn_label_value
-                or table_labels.get(labels.LABEL_MODULE_TYPE) == canonical_module_type
+                or table_labels.get(labels.LABEL_MODULE_TYPE) == canonical_module_type_label_value
             ):
                 filtered_tables.append(table_info.id)
 

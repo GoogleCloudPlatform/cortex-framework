@@ -18,17 +18,17 @@ description: This view is based on SAP ECC Materials Management (MM), Sales and 
   Indicator, and Customer, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: material_matnr
-    description: Material, PK
+    description: Material
   - name: plant_werks
-    description: Plant, PK
+    description: Plant
   - name: batch_charg
-    description: Batch, PK
+    description: Batch
   - name: special_stock_indicator_sobkz
-    description: Special Stock, PK
+    description: Special Stock
   - name: customer_kunnr
-    description: Customer, PK
+    description: Customer
   - name: fiscal_year_current_period_lfgja
     description: Fiscal Year of Current Period
   - name: current_period_lfmon
@@ -71,16 +71,6 @@ fields:
     description: Stock in Transfer
   - name: stock_segment_sgt_scat
     description: Stock Segment
-  - name: season_year_fsh_season_year
-    description: Season Year
-  - name: season_fsh_season
-    description: Season
-  - name: collection_fsh_collection
-    description: Collection
-  - name: theme_fsh_theme
-    description: Theme
-  - name: allocated_stock_quantity_fsh_salloc_qty
-    description: Allocated Stock Quantity
   - name: source_last_updated_at
     description: Source Last Updated At
   - name: bq_loaded_at

@@ -20,6 +20,7 @@
 const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 const incremental = require("includes/incremental.js");
 
@@ -36,11 +37,9 @@ const publishConfig = publish_config.getPublishConfig(
 
 const filters = tableConfig.filters || {};
 const targetLanguage = filters.language ?? "E";
-const targetNation = filters.address_version_nation ?? "";
 const safeLanguage = String(targetLanguage).replace(/'/g, "''");
-const safeNation = String(targetNation).replace(/'/g, "''");
 
-publish("supplier_spend_analysis", publishConfig).query(
+publisher.publish("supplier_spend_analysis", publishConfig).query(
   (ctx) => `
 WITH purchasing_items AS (
   SELECT
@@ -81,9 +80,6 @@ vendor_data AS (
     source_last_updated_at
   FROM
     ${ctx.ref(moduleConfig.sources.sapVendors.datasetId,'vendors')}
-  WHERE
-    COALESCE(version_id_for_international_addresses_nation, '') = '${safeNation}'
-    AND valid_to_date_date_to = CAST('9999-12-31' AS DATE)
 ),
 
 material_data AS (
@@ -206,7 +202,7 @@ ${sql_helper.buildDynamicWhere([
     "m.source_last_updated_at",
     "o.source_last_updated_at",
     "oq.source_last_updated_at"
-  ], "source_last_updated_at")
+  ])
 ])}
 `
 );

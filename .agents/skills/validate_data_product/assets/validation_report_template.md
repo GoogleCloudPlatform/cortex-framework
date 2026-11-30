@@ -1,53 +1,52 @@
 # Data Product Validation Report
 
-The modular data product validation checks have been successfully executed and verified using the `validate-data-product` developer skill.
-
 > [!IMPORTANT]
-> **Validation Environment & Target:**
-> *   **Data Product Module ID:** `[DATA_PRODUCT_ID]`
+> **Validation Target:**
+> *   **Module ID:** `[MODULE_ID]`
 > *   **Active Config File:** `[CONFIG_FILE_PATH]`
-> *   **GCP Project ID:** `[GCP_PROJECT_ID]`
-> *   **BigQuery Target Dataset:** `[TARGET_DATASET_ID]`
+> *   **Build Project ID:** `[BUILD_PROJECT_ID]`
+> *   **Target Dataset:** `[TARGET_DATASET_ID]`
+
+**Gate result:** `[PASSED / FAILED / BLOCKED]`
 
 ---
 
-## 📋 Final Validation Ledger
+## 📋 Validation Ledger
 
-The validation results for every sub-step of the Quality Gate are detailed in the ledger below:
+One row per `validate_data_product` step. Status is `PASS`, `FAIL` or `BLOCKED` (`N/A` only for Steps 2 and 7 in foundation mode) — never leave a row empty and never mark a step PASS that did not run.
 
-| ID | Check Category | Sub-Step | Status | Key Findings / Fixes |
+Paste `logs/validation/<module_id>/validation_ledger.md`, written by `run_validation_gate.py`, here verbatim (gate result line plus table); the rows below only show its shape. A `NOT RUN` or `PENDING` row means the gate is incomplete.
+
+| Step | Check | Command / Method | Status | Evidence |
 | :--- | :--- | :--- | :--- | :--- |
-| **1.1** | Compilation | Cortex Build | `[Pass / Fail]` | `[Describe findings, errors, or fixes]` |
-| **1.2** | Compilation | Dataform Compile | `[Pass / Fail]` | `[Describe findings, errors, or fixes]` |
-| **2.1** | Testing | Pytest | `[Pass / Fail]` | `[Describe unit tests run/failed]` |
-| **2.2** | Testing | Mypy | `[Pass / Fail]` | `[Describe static typing errors/results]` |
-| **2.3** | Testing | Dataform Test | `[Pass / Fail]` | `[Describe Dataform unit test results]` |
-| **3.1** | Structure | moduleConfig & Refs | `[Pass / Fail]` | `[Verify correct refs rather than hardcoding]` |
-| **3.2** | Structure | Naming & Filenames | `[Pass / Fail]` | `[Confirm snake_case & camelCase rules]` |
-| **4.1** | Integrity | Field Verification | `[Pass / Fail]` | `[Verify fields exist in source annotations]` |
-| **4.2** | Integrity | SAP Logic/Types | `[Pass / Fail]` | `[Ensure dates and empty values match SAP logic]` |
-| **5.1** | Config | Table Settings (ECC/S4) | `[Pass / Fail]` | `[Confirm YAML target mappings]` |
-| **6.1** | Execution | Dataform Run | `[Pass / Fail]` | `[Output details of Dataform run execution]` |
+| **1** | Structure & static review | manual review + config check | `[PASS/FAIL/BLOCKED]` | `[files checked, issues fixed]` |
+| **2** | Targeted unit tests | `uv run pytest -q tests/unit/<ns>/test_<product>.py` | `[PASS/FAIL/BLOCKED]` | `[X passed / Y failed]` |
+| **3** | Full regression suite | `uv run pytest -q` | `[PASS/FAIL/BLOCKED]` | `[X passed / Y failed]` |
+| **4** | Distribution build | `uv run cortex-build --config <config>` | `[PASS/FAIL/BLOCKED]` | `[summary or error excerpt]` |
+| **5** | Dataform compilation | `uv run cortex-compile --config <config> --module-id <product>` | `[PASS/FAIL/BLOCKED]` | `[summary or error excerpt]` |
+| **6** | BigQuery dry run | `uv run cortex-metadata fetch --config <config> --module-id <product> --strict` | `[PASS/FAIL/BLOCKED]` | `[models dry-run, failures or reason]` |
+| **7** | Unique key & grain | `uniqueKeys` review + `cortex-metadata erd --format json` | `[PASS/FAIL/BLOCKED]` | `[grain statement, fan-out warnings]` |
+| **8** | Source quirks & audit columns | review against Step 8 checklist | `[PASS/FAIL/BLOCKED]` | `[checks applied]` |
 
 > [!CAUTION]
-> If any ledger item is marked as **Fail**, you must implement the required code correction, rebuild, and re-run the Quality Gate validators before requesting deployment approval.
+> If any row is **FAIL**, fix the root cause and re-run the gate from Step 1. If any row is **BLOCKED**, stop and tell the user what is needed (e.g. GCP access) — do not report the gate as passed.
 
 ---
 
-## 📊 Validation Details & Logs
+## 📊 Logs
 
-### 1. Syntax & Compilation Logs
+### Tests
 ```
-[Insert relevant snippets from `cortex-build` or `dataform compile` console outputs]
+[Pytest summary lines; for a failure, the failing test's excerpt from logs/validation/<module_id>/step2.log or step3.log]
 ```
 
-### 2. Test Suite Execution Output
+### Build, Compile & Dry Run
 ```
-[Insert relevant snippets from `pytest` or `mypy` console outputs]
+[cortex-build warnings printed by the gate script; for a failure, the tail of the failing step's log]
 ```
 
 ---
 
 ## 🚀 Next Steps
-*   **If 100% Green (Passed):** Propose deployment to the live development environment using the `build-and-deploy-data-product` skill.
-*   **If Failures Exist:** Correct the failing definitions or settings and re-run the validation checks.
+*   **Gate PASSED:** propose deployment with the `build_and_deploy_data_product` skill (it has its own user approval gates).
+*   **Gate FAILED / BLOCKED:** list the remaining fixes or the missing prerequisite.

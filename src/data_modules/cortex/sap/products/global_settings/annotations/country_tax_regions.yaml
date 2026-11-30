@@ -20,13 +20,13 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: country_key_land1
-    description: Country Key, PK
+    description: Country Key
   - name: region_bland
-    description: Region Key (State / Province / County), PK
+    description: Region Key (State / Province / County)
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: region_name_bezei
     description: Region / State / Province Description
   - name: provincial_tax_code_fprcd

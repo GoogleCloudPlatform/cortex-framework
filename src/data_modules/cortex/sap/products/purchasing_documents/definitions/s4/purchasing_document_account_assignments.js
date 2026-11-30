@@ -22,6 +22,7 @@ const materializationType = tableConfig.materializationType || "incremental";
 const currency = require("includes/currency.js");
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -36,7 +37,7 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 WITH currency_decimal AS (
   ${currency.currencyDecimalShift(ctx.ref(moduleConfig.sources.sapModule.datasetId, "tcurx"))}
@@ -79,9 +80,9 @@ SELECT
   ekkn.vptnr AS partner_vptnr,
   ekkn.fipos AS commitment_item_fipos,
   ekkn.recid AS recovery_indicator_recid,
-  ekkn.service_doc_type AS service_document_type_service_document_type,
-  ekkn.service_doc_id AS service_document_service_document_id,
-  ekkn.service_doc_item_id AS service_document_item_service_document_item_id,
+  ekkn.service_doc_type AS service_document_type_service_doc_type,
+  ekkn.service_doc_id AS service_document_service_doc_id,
+  ekkn.service_doc_item_id AS service_document_item_service_doc_item_id,
   ekkn.dummy_incl_eew_cobl AS dummy_dummy_incl_eew_cobl,
   ekkn.fistl AS funds_center_fistl,
   ekkn.geber AS fund_geber,

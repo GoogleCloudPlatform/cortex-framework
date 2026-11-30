@@ -23,7 +23,7 @@ ecc:
     - key: data_class
       value: transactional
     dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, 
-        transactional, hourly]
+        transactional, daily]
   material_valuation_history:
     materializationType: incremental
     bigQueryLabels:
@@ -34,7 +34,7 @@ ecc:
     - key: data_class
       value: transactional
     dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, 
-        transactional, hourly]
+        transactional, daily]
   material_valuation_area:
     materializationType: incremental
     bigQueryLabels:

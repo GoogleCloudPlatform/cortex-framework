@@ -15,23 +15,24 @@
 description: This view is based on SAP S/4HANA or SAP ECC Materials Management (MM) module in the Supply
   Chain domain and provides a system-wide dictionary of SAP material movement type keys from T156 enriched
   with multilingual description texts from T156T. The data is captured at the granularity of Client (System),
-  Language Key, and Material Movement Type, ensuring a unique audit trail for every record.
+  Language Key, Movement Type, Special Stock Indicator, Movement Indicator, Receipt Indicator, and
+  Consumption-Related Movement Type, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: movement_type_bwart
-    description: Movement Type (Inventory Management), PK
+    description: Movement Type (Inventory Management)
   - name: special_stock_sobkz
-    description: Special Stock Indicator, PK
+    description: Special Stock Indicator
   - name: movement_indicator_kzbew
-    description: Movement Indicator, PK
+    description: Movement Indicator
   - name: receipt_indicator_kzzug
-    description: Receipt Indicator, PK
+    description: Receipt Indicator
   - name: consumption_related_movement_type_kzvbr
     description: Consumption Related Movement Type (Determines If the Movement Is Registered in Material
-      Consumption Statistics), PK
+      Consumption Statistics)
   - name: movement_type_text_btext
     description: Movement Type Text (Inventory Management)
   - name: posting_string_ref_bustr

@@ -19,11 +19,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   Billing Document, and Item, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: billing_document_vbeln
-    description: Billing Document, PK
+    description: Billing Document
   - name: item_posnr
-    description: Billing Document Item, PK
+    description: Billing Document Item
   - name: higher_level_item_uepos
     description: Higher-Level Item
   - name: billed_quantity_fkimg
@@ -426,14 +426,6 @@ fields:
     description: Period of Performance End Date
   - name: us_government_fields_fmfgus_key
     description: Us Government Fields
-  - name: season_year_fsh_season_year
-    description: Season Year
-  - name: season_fsh_season
-    description: Season
-  - name: collection_fsh_collection
-    description: Collection
-  - name: theme_fsh_theme
-    description: Theme
   - name: fund_fonds
     description: Fund
   - name: funds_center_fistl

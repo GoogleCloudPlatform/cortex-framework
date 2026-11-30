@@ -63,7 +63,7 @@ fields:
 - name: "kale"
   description: "Maintain Appointments"
 - name: "dataaging"
-  description: "Dataaging"
+  description: "Data Filter Value for Data Aging"
 - name: "dummy_sddocpartner_incl_eew_ps"
   description: "Dummy Sddocpartner Incl Eew PS"
 - name: "operation_flag"

@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -35,7 +36,7 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 SELECT
   ekes.mandt AS client_mandt,
@@ -74,7 +75,6 @@ SELECT
   ekes.startdate AS start_date_for_period_of_performance_startdate,
   ekes.enddate AS end_date_for_period_of_performance_enddate,
   ekes.serviceperformer AS service_performer_serviceperformer,
-  ekes.fsh_salloc_qty AS allocated_stock_quantity_fsh_salloc_qty,
   ekes.ormng AS original_quantity_ormng,
   ekes.tms_ref_uuid AS reference_uuid_of_transportation_mgmt_tms_reference_uuid,
   IFNULL(

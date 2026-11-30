@@ -23,6 +23,7 @@ const currency = require("includes/currency.js");
 const date = require("includes/date.js");
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -39,7 +40,7 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 WITH date_dimension AS (
   ${date.getDateDimension()}
@@ -60,8 +61,8 @@ SELECT
   acdoca.rmvct AS transaction_type_rmvct,
   acdoca.vorgn AS transaction_type_for_general_ledger_vorgn,
   acdoca.vrgng AS co_business_transaction_vrgng,
-  acdoca.bttype AS business_transaction_type_bttype,
-  acdoca.cbttype AS custom_business_transaction_type_not_used_yet_cbttype,
+  acdoca.bttype AS business_transaction_category_bttype,
+  acdoca.cbttype AS business_transaction_type_cbttype,
   acdoca.awtyp AS reference_procedure_awtyp,
   acdoca.awsys AS logical_system_awsys,
   acdoca.aworg AS reference_organizational_units_aworg,
@@ -305,7 +306,7 @@ SELECT
   acdoca.umatnr AS origin_material_number_umatnr,
   acdoca.varc_uacct AS origin_gl_account_of_a_variance_varc_uacct,
   acdoca.accas AS account_assignment_accas,
-  acdoca.accasty AS account_assignment_type_accasty,
+  acdoca.accasty AS object_type_accasty,
   acdoca.lstar AS activity_type_lstar,
   acdoca.aufnr AS order_number_aufnr,
   acdoca.autyp AS order_category_autyp,
@@ -330,7 +331,7 @@ SELECT
   acdoca.solution_order_item_id AS solution_order_item_id_solution_order_item_id,
   acdoca.erkrs AS operating_concern_erkrs,
   acdoca.paccas AS partner_account_assignment_paccas,
-  acdoca.paccasty AS partner_account_assignment_type_paccasty,
+  acdoca.paccasty AS partner_object_type_paccasty,
   acdoca.plstar AS partner_activity_type_plstar,
   acdoca.paufnr AS partner_order_number_paufnr,
   acdoca.pautyp AS partner_order_category_pautyp,

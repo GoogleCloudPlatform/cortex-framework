@@ -16,17 +16,17 @@ description: Exposes stock quantity, value, standard price, periodic unit price,
   differences (from CKMLCR) per header, period, value structure type, and currency type.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: valuation_header_kalnr
-    description: Valuation Header Number, PK
+    description: Valuation Header Number
   - name: fiscal_year_lfgja
-    description: Fiscal Year, PK
+    description: Fiscal Year
   - name: posting_period_lfmon
-    description: Posting Period, PK
+    description: Posting Period
   - name: value_structure_type_untper
-    description: Value Structure Type, PK
+    description: Value Structure Type
   - name: currency_type_curtp
-    description: Currency Type and Valuation View, PK
+    description: Currency Type and Valuation View
   - name: material_number_matnr
     description: Material Number
   - name: valuation_area_bwkey

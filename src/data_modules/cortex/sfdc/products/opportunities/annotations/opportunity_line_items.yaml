@@ -1,0 +1,83 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales
+  domain and provides Opportunity Line Items (`OpportunityLineItem`) transactional
+  data, including commercial products and services quoted or sold on sales opportunities,
+  ordered quantities, unit sales prices, catalog list prices, and extended line item
+  totals in both transaction and corporate currencies, scheduled service delivery
+  dates, resolved parent opportunity and catalog product attributes, and audit metadata.
+  The data is captured at the granularity of Opportunity Line Item Identifier (`opportunity_line_item_id`),
+  ensuring a unique audit trail for every record.
+fields:
+  - name: opportunity_line_item_id
+    description: 'Unique 18-Character Salesforce Opportunity Line Item Record Identifier'
+  - name: is_deleted
+    description: 'Indicator: Opportunity Line Item Record Has Been Soft-Deleted'
+  - name: opportunity_id
+    description: 'Identifier of the Parent Opportunity Associated with the Line Item'
+  - name: opportunity_name
+    description: 'Display Name of the Parent Opportunity Associated with the Line Item'
+  - name: sort_order
+    description: 'Display Sort Order of the Line Item on the Opportunity'
+  - name: pricebook_entry_id
+    description: 'Identifier of the Price Book Entry Associated with the Opportunity Line Item'
+  - name: product2_id
+    description: 'Identifier of the Product Associated with the Opportunity Line Item'
+  - name: product_name
+    description: 'Display Name of the Product Associated with the Opportunity Line Item'
+  - name: product_family
+    description: 'Product Family Classification of the Product Associated with the Opportunity Line Item'
+  - name: product_code
+    description: 'Internal SKU or Catalog Product Code Copied from the Associated Product'
+  - name: name
+    description: 'Compound Display Name of the Opportunity Line Item Record'
+  - name: currency_iso_code
+    description: 'Three-Letter ISO 4217 Currency Code Associated with the Opportunity Line Item'
+  - name: corporate_currency_code
+    description: 'Three-Letter ISO 4217 Corporate Currency Code Configured in Salesforce'
+  - name: quantity
+    description: 'Quantity of Product Units Ordered on the Opportunity Line Item'
+  - name: total_price
+    description: 'Extended Total Price of the Opportunity Line Item in Transaction Currency'
+  - name: total_price_corporate_currency
+    description: 'Extended Total Price of the Opportunity Line Item Converted to Corporate Currency'
+  - name: unit_price
+    description: 'Negotiated Sales Price per Unit on the Opportunity Line Item in Transaction Currency'
+  - name: unit_price_corporate_currency
+    description: 'Negotiated Sales Price per Unit on the Opportunity Line Item Converted to Corporate Currency'
+  - name: list_price
+    description: 'Standard Catalog List Price per Unit on the Opportunity Line Item in Transaction Currency'
+  - name: list_price_corporate_currency
+    description: 'Standard Catalog List Price per Unit on the Opportunity Line Item Converted to Corporate Currency'
+  - name: service_date
+    description: 'Scheduled Service Provisioning or Delivery Date for the Opportunity Line Item'
+  - name: description
+    description: 'Detailed Line-Level Commercial Description and Notes for the Opportunity Line Item'
+  - name: created_date
+    description: 'Date and Time When the Opportunity Line Item Record Was Created'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Opportunity Line Item Record'
+  - name: last_modified_date
+    description: 'Date and Time When the Opportunity Line Item Record Was Last Modified'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified the Opportunity Line Item Record'
+  - name: last_viewed_date
+    description: 'Date and Time When the Opportunity Line Item Record Was Last Viewed by the Current User'
+  - name: last_referenced_date
+    description: 'Date and Time When the Opportunity Line Item Record Was Last Referenced by the Current User'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

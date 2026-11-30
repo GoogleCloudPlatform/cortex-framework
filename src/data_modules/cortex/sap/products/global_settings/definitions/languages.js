@@ -18,9 +18,10 @@
 // ___TABLE_CONFIG___
 
 const moduleConfig = config.product[moduleContext.moduleId];
-const materializationType = tableConfig.materializationType || "view";
+const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -33,12 +34,12 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 SELECT
   t002.spras AS language_key_spras,
   t002.laiso AS iso_code_laiso,
-  t002t.sprsl AS description_language_sprsl,
+  COALESCE(t002t.sprsl, '') AS description_language_sprsl,
   t002t.sptxt AS language_name_sptxt,
   GREATEST(
     IFNULL(t002.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')),
@@ -54,4 +55,14 @@ ${sql_helper.buildDynamicWhere([
   incremental.getFilter(ctx, ["t002", "t002t"])
 ])}
 `
+).postOps((ctx) =>
+  materializationType === "incremental" && ctx.incremental()
+    ? [
+        sql_helper.buildSentinelCleanupPostOp(
+          ctx.self(),
+          ["language_key_spras"],
+          ["description_language_sprsl"]
+        ),
+      ]
+    : []
 );

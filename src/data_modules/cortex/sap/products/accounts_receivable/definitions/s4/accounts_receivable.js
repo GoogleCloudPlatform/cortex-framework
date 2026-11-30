@@ -19,8 +19,10 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
+const currency = require("includes/currency.js");
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -37,8 +39,11 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
+WITH currency_decimal AS (
+  ${currency.currencyDecimalShift(ctx.ref(moduleConfig.sources.sapModule.datasetId, "tcurx"))}
+)
 SELECT
   acdoca.rclnt AS client_rclnt,
   acdoca.rldnr AS ledger_rldnr,
@@ -52,7 +57,7 @@ SELECT
   acdoca.rmvct AS transaction_type_rmvct,
   acdoca.vorgn AS gl_transaction_type_vorgn,
   acdoca.vrgng AS business_transaction_vrgng,
-  acdoca.bttype AS bus_transac_type_bttype,
+  acdoca.bttype AS business_transaction_category_bttype,
   acdoca.cbttype AS business_transaction_type_cbttype,
   acdoca.awtyp AS reference_procedure_awtyp,
   acdoca.awsys AS log_system_source_awsys,
@@ -129,52 +134,52 @@ SELECT
   acdoca.sbusa AS trading_part_ba_sbusa,
   acdoca.rassc AS trading_partner_number_rassc,
   acdoca.psegment AS partner_segment_psegment,
-  acdoca.tsl AS amount_in_balance_transaction_currency_tsl,
-  acdoca.wsl AS amount_in_transaction_currency_wsl,
-  acdoca.wsl2 AS group_valuation_amnt_in_transaction_crcy_wsl2,
-  acdoca.wsl3 AS prctr_valuation_amnt_in_transaction_crcy_wsl3,
-  acdoca.hsl AS amount_in_company_code_currency_hsl,
-  acdoca.ksl AS amount_in_global_currency_ksl,
-  acdoca.osl AS amount_in_freely_defined_currency_1_osl,
-  acdoca.vsl AS amount_in_freely_defined_currency_2_vsl,
-  acdoca.bsl AS amount_in_freely_defined_currency_3_bsl,
-  acdoca.csl AS amount_in_freely_defined_currency_4_csl,
-  acdoca.dsl AS amount_in_freely_defined_currency_5_dsl,
-  acdoca.esl AS amount_in_freely_defined_currency_6_esl,
-  acdoca.fsl AS amount_in_freely_defined_currency_7_fsl,
-  acdoca.gsl AS amount_in_freely_defined_currency_8_gsl,
-  acdoca.kfsl AS fixed_amount_in_global_currency_kfsl,
-  acdoca.kfsl2 AS group_valuation_fixed_amount_in_global_crcy_kfsl2,
-  acdoca.kfsl3 AS prctr_valuation_fixed_amount_in_global_crcy_kfsl3,
-  acdoca.psl AS total_price_variance_in_global_crcy_psl,
-  acdoca.psl2 AS group_valuation_total_price_var_in_global_crcy_psl2,
-  acdoca.psl3 AS prctr_valuation_total_price_var_in_global_crcy_psl3,
-  acdoca.pfsl AS fixed_price_variance_in_global_crcy_pfsl,
-  acdoca.pfsl2 AS group_valfixed_price_var_in_global_crcy_pfsl2,
-  acdoca.pfsl3 AS prctr_valuation_fixed_price_var_in_global_crcy_pfsl3,
-  acdoca.co_osl AS amount_in_co_object_currency_co_osl,
-  acdoca.gm_osl AS amount_in_grant_currency_gm_osl,
-  acdoca.hslalt AS altvalue_local_crcy_hslalt,
-  acdoca.kslalt AS altvalue_in_grpcrcy_kslalt,
-  acdoca.oslalt AS alt_value_in_freely_defined_currency_1_oslalt,
-  acdoca.vslalt AS alt_value_in_freely_defined_currency_2_vslalt,
-  acdoca.bslalt AS alt_value_in_freely_defined_currency_3_bslalt,
-  acdoca.cslalt AS alt_value_in_freely_defined_currency_4_cslalt,
-  acdoca.dslalt AS alt_value_in_freely_defined_currency_5_dslalt,
-  acdoca.eslalt AS alt_value_in_freely_defined_currency_6_eslalt,
-  acdoca.fslalt AS alt_value_in_freely_defined_currency_7_fslalt,
-  acdoca.gslalt AS alt_value_in_freely_defined_currency_8_gslalt,
-  acdoca.hslext AS extvalue_local_crcy_hslext,
-  acdoca.kslext AS extvalue_in_grpcrcy_kslext,
-  acdoca.oslext AS ext_value_in_freely_defined_currency_1_oslext,
-  acdoca.vslext AS ext_value_in_freely_defined_currency_2_vslext,
-  acdoca.bslext AS ext_value_in_freely_defined_currency_3_bslext,
-  acdoca.cslext AS ext_value_in_freely_defined_currency_4_cslext,
-  acdoca.dslext AS ext_value_in_freely_defined_currency_5_dslext,
-  acdoca.eslext AS ext_value_in_freely_defined_currency_6_eslext,
-  acdoca.fslext AS ext_value_in_freely_defined_currency_7_fslext,
-  acdoca.gslext AS ext_value_in_freely_defined_currency_8_gslext,
-  acdoca.hvkwrt AS value_special_localcrcy_hvkwrt,
+  ${currency.amountWithDecimalShift("acdoca.tsl", "currency_decimal_rtcur")} AS amount_in_balance_transaction_currency_tsl,
+  ${currency.amountWithDecimalShift("acdoca.wsl", "currency_decimal_rwcur")} AS amount_in_transaction_currency_wsl,
+  ${currency.amountWithDecimalShift("acdoca.wsl2", "currency_decimal_rwcur")} AS group_valuation_amnt_in_transaction_crcy_wsl2,
+  ${currency.amountWithDecimalShift("acdoca.wsl3", "currency_decimal_rwcur")} AS prctr_valuation_amnt_in_transaction_crcy_wsl3,
+  ${currency.amountWithDecimalShift("acdoca.hsl", "currency_decimal_rhcur")} AS amount_in_company_code_currency_hsl,
+  ${currency.amountWithDecimalShift("acdoca.ksl", "currency_decimal_rkcur")} AS amount_in_global_currency_ksl,
+  ${currency.amountWithDecimalShift("acdoca.osl", "currency_decimal_rocur")} AS amount_in_freely_defined_currency_1_osl,
+  ${currency.amountWithDecimalShift("acdoca.vsl", "currency_decimal_rvcur")} AS amount_in_freely_defined_currency_2_vsl,
+  ${currency.amountWithDecimalShift("acdoca.bsl", "currency_decimal_rbcur")} AS amount_in_freely_defined_currency_3_bsl,
+  ${currency.amountWithDecimalShift("acdoca.csl", "currency_decimal_rccur")} AS amount_in_freely_defined_currency_4_csl,
+  ${currency.amountWithDecimalShift("acdoca.dsl", "currency_decimal_rdcur")} AS amount_in_freely_defined_currency_5_dsl,
+  ${currency.amountWithDecimalShift("acdoca.esl", "currency_decimal_recur")} AS amount_in_freely_defined_currency_6_esl,
+  ${currency.amountWithDecimalShift("acdoca.fsl", "currency_decimal_rfcur")} AS amount_in_freely_defined_currency_7_fsl,
+  ${currency.amountWithDecimalShift("acdoca.gsl", "currency_decimal_rgcur")} AS amount_in_freely_defined_currency_8_gsl,
+  ${currency.amountWithDecimalShift("acdoca.kfsl", "currency_decimal_rkcur")} AS fixed_amount_in_global_currency_kfsl,
+  ${currency.amountWithDecimalShift("acdoca.kfsl2", "currency_decimal_rkcur")} AS group_valuation_fixed_amount_in_global_crcy_kfsl2,
+  ${currency.amountWithDecimalShift("acdoca.kfsl3", "currency_decimal_rkcur")} AS prctr_valuation_fixed_amount_in_global_crcy_kfsl3,
+  ${currency.amountWithDecimalShift("acdoca.psl", "currency_decimal_rkcur")} AS total_price_variance_in_global_crcy_psl,
+  ${currency.amountWithDecimalShift("acdoca.psl2", "currency_decimal_rkcur")} AS group_valuation_total_price_var_in_global_crcy_psl2,
+  ${currency.amountWithDecimalShift("acdoca.psl3", "currency_decimal_rkcur")} AS prctr_valuation_total_price_var_in_global_crcy_psl3,
+  ${currency.amountWithDecimalShift("acdoca.pfsl", "currency_decimal_rkcur")} AS fixed_price_variance_in_global_crcy_pfsl,
+  ${currency.amountWithDecimalShift("acdoca.pfsl2", "currency_decimal_rkcur")} AS group_valfixed_price_var_in_global_crcy_pfsl2,
+  ${currency.amountWithDecimalShift("acdoca.pfsl3", "currency_decimal_rkcur")} AS prctr_valuation_fixed_price_var_in_global_crcy_pfsl3,
+  ${currency.amountWithDecimalShift("acdoca.co_osl", "currency_decimal_rco_ocur")} AS amount_in_co_object_currency_co_osl,
+  ${currency.amountWithDecimalShift("acdoca.gm_osl", "currency_decimal_rgm_ocur")} AS amount_in_grant_currency_gm_osl,
+  ${currency.amountWithDecimalShift("acdoca.hslalt", "currency_decimal_rhcur")} AS altvalue_local_crcy_hslalt,
+  ${currency.amountWithDecimalShift("acdoca.kslalt", "currency_decimal_rkcur")} AS altvalue_in_grpcrcy_kslalt,
+  ${currency.amountWithDecimalShift("acdoca.oslalt", "currency_decimal_rocur")} AS alt_value_in_freely_defined_currency_1_oslalt,
+  ${currency.amountWithDecimalShift("acdoca.vslalt", "currency_decimal_rvcur")} AS alt_value_in_freely_defined_currency_2_vslalt,
+  ${currency.amountWithDecimalShift("acdoca.bslalt", "currency_decimal_rbcur")} AS alt_value_in_freely_defined_currency_3_bslalt,
+  ${currency.amountWithDecimalShift("acdoca.cslalt", "currency_decimal_rccur")} AS alt_value_in_freely_defined_currency_4_cslalt,
+  ${currency.amountWithDecimalShift("acdoca.dslalt", "currency_decimal_rdcur")} AS alt_value_in_freely_defined_currency_5_dslalt,
+  ${currency.amountWithDecimalShift("acdoca.eslalt", "currency_decimal_recur")} AS alt_value_in_freely_defined_currency_6_eslalt,
+  ${currency.amountWithDecimalShift("acdoca.fslalt", "currency_decimal_rfcur")} AS alt_value_in_freely_defined_currency_7_fslalt,
+  ${currency.amountWithDecimalShift("acdoca.gslalt", "currency_decimal_rgcur")} AS alt_value_in_freely_defined_currency_8_gslalt,
+  ${currency.amountWithDecimalShift("acdoca.hslext", "currency_decimal_rhcur")} AS extvalue_local_crcy_hslext,
+  ${currency.amountWithDecimalShift("acdoca.kslext", "currency_decimal_rkcur")} AS extvalue_in_grpcrcy_kslext,
+  ${currency.amountWithDecimalShift("acdoca.oslext", "currency_decimal_rocur")} AS ext_value_in_freely_defined_currency_1_oslext,
+  ${currency.amountWithDecimalShift("acdoca.vslext", "currency_decimal_rvcur")} AS ext_value_in_freely_defined_currency_2_vslext,
+  ${currency.amountWithDecimalShift("acdoca.bslext", "currency_decimal_rbcur")} AS ext_value_in_freely_defined_currency_3_bslext,
+  ${currency.amountWithDecimalShift("acdoca.cslext", "currency_decimal_rccur")} AS ext_value_in_freely_defined_currency_4_cslext,
+  ${currency.amountWithDecimalShift("acdoca.dslext", "currency_decimal_rdcur")} AS ext_value_in_freely_defined_currency_5_dslext,
+  ${currency.amountWithDecimalShift("acdoca.eslext", "currency_decimal_recur")} AS ext_value_in_freely_defined_currency_6_eslext,
+  ${currency.amountWithDecimalShift("acdoca.fslext", "currency_decimal_rfcur")} AS ext_value_in_freely_defined_currency_7_fslext,
+  ${currency.amountWithDecimalShift("acdoca.gslext", "currency_decimal_rgcur")} AS ext_value_in_freely_defined_currency_8_gslext,
+  ${currency.amountWithDecimalShift("acdoca.hvkwrt", "currency_decimal_rhcur")} AS value_special_localcrcy_hvkwrt,
   acdoca.msl AS quantity_msl,
   acdoca.mfsl AS fixed_quantity_mfsl,
   acdoca.vmsl AS valuation_quantity_vmsl,
@@ -185,23 +190,23 @@ SELECT
   acdoca.quant3 AS add_quantity_3_quant3,
   acdoca.co_megbtr AS co_valuation_quantity_co_megbtr,
   acdoca.co_mefbtr AS co_valuation_quantity_fix_co_mefbtr,
-  acdoca.hsalk3 AS invvalue_localcrcy_hsalk3,
-  acdoca.ksalk3 AS invvalue_groupcrcy_ksalk3,
-  acdoca.osalk3 AS invvalue_freely_defined_currency_1_osalk3,
-  acdoca.vsalk3 AS invvalue_freely_defined_currency_2_vsalk3,
-  acdoca.hsalkv AS altinvvalue_local_currency_hsalkv,
-  acdoca.ksalkv AS altinvvalue_grpcrcy_ksalkv,
-  acdoca.osalkv AS altvalue_freely_defined_currency_1_osalkv,
-  acdoca.vsalkv AS altvalue_freely_defined_currency_2_vsalkv,
-  acdoca.hpvprs AS mvavgprice_localcrcy_hpvprs,
-  acdoca.kpvprs AS mvavgprice_groupcrcy_kpvprs,
-  acdoca.opvprs AS map_anothercrcy_opvprs,
-  acdoca.vpvprs AS map_4crcy_vpvprs,
-  acdoca.hstprs AS stdprice_localcrcy_hstprs,
-  acdoca.kstprs AS stdprice_groupcrcy_kstprs,
-  acdoca.ostprs AS stdprice_anothercrcy_ostprs,
-  acdoca.vstprs AS stdprice_4crcy_vstprs,
-  acdoca.hvksal AS invval_special_localcrcy_hvksal,
+  ${currency.amountWithDecimalShift("acdoca.hsalk3", "currency_decimal_rhcur")} AS invvalue_localcrcy_hsalk3,
+  ${currency.amountWithDecimalShift("acdoca.ksalk3", "currency_decimal_rkcur")} AS invvalue_groupcrcy_ksalk3,
+  ${currency.amountWithDecimalShift("acdoca.osalk3", "currency_decimal_rocur")} AS invvalue_freely_defined_currency_1_osalk3,
+  ${currency.amountWithDecimalShift("acdoca.vsalk3", "currency_decimal_rvcur")} AS invvalue_freely_defined_currency_2_vsalk3,
+  ${currency.amountWithDecimalShift("acdoca.hsalkv", "currency_decimal_rhcur")} AS altinvvalue_local_currency_hsalkv,
+  ${currency.amountWithDecimalShift("acdoca.ksalkv", "currency_decimal_rkcur")} AS altinvvalue_grpcrcy_ksalkv,
+  ${currency.amountWithDecimalShift("acdoca.osalkv", "currency_decimal_rocur")} AS altvalue_freely_defined_currency_1_osalkv,
+  ${currency.amountWithDecimalShift("acdoca.vsalkv", "currency_decimal_rvcur")} AS altvalue_freely_defined_currency_2_vsalkv,
+  ${currency.amountWithDecimalShift("acdoca.hpvprs", "currency_decimal_rhcur")} AS mvavgprice_localcrcy_hpvprs,
+  ${currency.amountWithDecimalShift("acdoca.kpvprs", "currency_decimal_rkcur")} AS mvavgprice_groupcrcy_kpvprs,
+  ${currency.amountWithDecimalShift("acdoca.opvprs", "currency_decimal_rocur")} AS map_anothercrcy_opvprs,
+  ${currency.amountWithDecimalShift("acdoca.vpvprs", "currency_decimal_rvcur")} AS map_4crcy_vpvprs,
+  ${currency.amountWithDecimalShift("acdoca.hstprs", "currency_decimal_rhcur")} AS stdprice_localcrcy_hstprs,
+  ${currency.amountWithDecimalShift("acdoca.kstprs", "currency_decimal_rkcur")} AS stdprice_groupcrcy_kstprs,
+  ${currency.amountWithDecimalShift("acdoca.ostprs", "currency_decimal_rocur")} AS stdprice_anothercrcy_ostprs,
+  ${currency.amountWithDecimalShift("acdoca.vstprs", "currency_decimal_rvcur")} AS stdprice_4crcy_vstprs,
+  ${currency.amountWithDecimalShift("acdoca.hvksal", "currency_decimal_rhcur")} AS invval_special_localcrcy_hvksal,
   acdoca.lbkum AS inventory_quantity_lbkum,
   acdoca.drcrk AS debit_credit_indicator_drcrk,
   acdoca.poper AS posting_period_poper,
@@ -245,7 +250,7 @@ SELECT
   acdoca.fbuda AS serv_rendered_date_fbuda,
   acdoca.perop_beg AS billing_period_of_performance_start_date_perop_beg,
   acdoca.perop_end AS billing_period_of_performance_end_date_perop_end,
-  acdoca.coco_num AS condition_contract_coco_number,
+  acdoca.coco_num AS condition_contract_coco_num,
   acdoca.wwert AS translation_date_wwert,
   acdoca.prctr_drvtn_source_type AS profit_center_drvtn_srce_type_prctr_drvtn_source_type,
   acdoca.koart AS account_type_koart,
@@ -301,7 +306,7 @@ SELECT
   acdoca.qsprocess AS production_process_number_qsprocess,
   acdoca.perart AS period_type_perart,
   acdoca.mlposnr AS item_mlposnr,
-  acdoca.inv_mov_categ AS inventory_movement_category_invoice_mov_categ,
+  acdoca.inv_mov_categ AS inventory_movement_category_inv_mov_categ,
   acdoca.bukrs_sender AS company_code_in_sender_system_bukrs_sender,
   acdoca.racct_sender AS sender_general_ledger_account_racct_sender,
   acdoca.accas_sender AS sender_account_assignment_accas_sender,
@@ -352,9 +357,9 @@ SELECT
   acdoca.bemot AS accounting_indicator_bemot,
   acdoca.rsrce AS resource_rsrce,
   acdoca.qmnum AS notification_qmnum,
-  acdoca.service_doc_type AS service_document_type_service_document_type,
-  acdoca.service_doc_id AS service_document_service_document_id,
-  acdoca.service_doc_item_id AS service_document_item_service_document_item_id,
+  acdoca.service_doc_type AS service_document_type_service_doc_type,
+  acdoca.service_doc_id AS service_document_service_doc_id,
+  acdoca.service_doc_item_id AS service_document_item_service_doc_item_id,
   acdoca.service_contract_type AS service_contract_type,
   acdoca.service_contract_id AS service_contract_service_contract_id,
   acdoca.service_contract_item_id AS service_contract_item_service_contract_item_id,
@@ -377,9 +382,9 @@ SELECT
   acdoca.pnplnr_vorgn AS part_project_network_activity_pnplnr_vorgn,
   acdoca.pprznr AS partner_business_process_pprznr,
   acdoca.pkstrg AS partner_cost_object_pkstrg,
-  acdoca.pservice_doc_type AS partner_service_document_type_pservice_document_type,
-  acdoca.pservice_doc_id AS partner_service_document_pservice_document_id,
-  acdoca.pservice_doc_item_id AS partner_service_document_item_pservice_document_item_id,
+  acdoca.pservice_doc_type AS partner_service_document_type_pservice_doc_type,
+  acdoca.pservice_doc_id AS partner_service_document_pservice_doc_id,
+  acdoca.pservice_doc_item_id AS partner_service_document_item_pservice_doc_item_id,
   acdoca.co_accasty_n1 AS statistical_account_assignment_type_1_co_accasty_n1,
   acdoca.co_accasty_n2 AS statistical_account_assignment_type_2_co_accasty_n2,
   acdoca.co_accasty_n3 AS statistical_account_assignment_type_3_co_accasty_n3,
@@ -454,7 +459,7 @@ SELECT
   acdoca.sgrant_nbr AS partner_grant_sgrant_nbr,
   acdoca.sbudget_pd AS par_budget_per_sbudget_pd,
   acdoca.bdgt_account AS budget_account_bdgt_account,
-  acdoca.bdgt_account_cocode AS company_code_for_budget_account_bdgt_account_company_code,
+  acdoca.bdgt_account_cocode AS company_code_for_budget_account_bdgt_account_cocode,
   acdoca.bdgt_cnsmpn_date AS budget_consumption_date_bdgt_cnsmpn_date,
   acdoca.bdgt_cnsmpn_period AS posting_period_for_budget_consumption_bdgt_cnsmpn_period,
   acdoca.bdgt_cnsmpn_year AS year_of_budget_consumption_bdgt_cnsmpn_year,
@@ -550,6 +555,34 @@ LEFT JOIN
   AND acdoca.gjahr = bseg.gjahr
   AND acdoca.belnr = bseg.belnr
   AND acdoca.buzei = bseg.buzei
+LEFT JOIN currency_decimal AS currency_decimal_rtcur
+  ON acdoca.rtcur = currency_decimal_rtcur.currkey
+LEFT JOIN currency_decimal AS currency_decimal_rwcur
+  ON acdoca.rwcur = currency_decimal_rwcur.currkey
+LEFT JOIN currency_decimal AS currency_decimal_rhcur
+  ON acdoca.rhcur = currency_decimal_rhcur.currkey
+LEFT JOIN currency_decimal AS currency_decimal_rkcur
+  ON acdoca.rkcur = currency_decimal_rkcur.currkey
+LEFT JOIN currency_decimal AS currency_decimal_rocur
+  ON acdoca.rocur = currency_decimal_rocur.currkey
+LEFT JOIN currency_decimal AS currency_decimal_rvcur
+  ON acdoca.rvcur = currency_decimal_rvcur.currkey
+LEFT JOIN currency_decimal AS currency_decimal_rbcur
+  ON acdoca.rbcur = currency_decimal_rbcur.currkey
+LEFT JOIN currency_decimal AS currency_decimal_rccur
+  ON acdoca.rccur = currency_decimal_rccur.currkey
+LEFT JOIN currency_decimal AS currency_decimal_rdcur
+  ON acdoca.rdcur = currency_decimal_rdcur.currkey
+LEFT JOIN currency_decimal AS currency_decimal_recur
+  ON acdoca.recur = currency_decimal_recur.currkey
+LEFT JOIN currency_decimal AS currency_decimal_rfcur
+  ON acdoca.rfcur = currency_decimal_rfcur.currkey
+LEFT JOIN currency_decimal AS currency_decimal_rgcur
+  ON acdoca.rgcur = currency_decimal_rgcur.currkey
+LEFT JOIN currency_decimal AS currency_decimal_rco_ocur
+  ON acdoca.rco_ocur = currency_decimal_rco_ocur.currkey
+LEFT JOIN currency_decimal AS currency_decimal_rgm_ocur
+  ON acdoca.rgm_ocur = currency_decimal_rgm_ocur.currkey
 ${sql_helper.buildDynamicWhere([
   "acdoca.koart = 'D'",
   incremental.getFilter(ctx, ["acdoca", "bkpf", "bseg"])

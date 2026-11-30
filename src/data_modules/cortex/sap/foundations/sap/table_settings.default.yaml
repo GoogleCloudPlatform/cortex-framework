@@ -119,28 +119,28 @@ s4:
   target:
     bigQueryLabels:
     - key: line_of_business
-      value: hr
+      value: finance
     - key: sap_module
-      value: sap_hcm
-    dataformTags: [sap, foundation, hr, sap_hcm, monthly]
+      value: sap_fi
+    dataformTags: [sap, foundation, finance, sap_fi, monthly]
 - source:
     tableName: hrrp_node
   target:
     bigQueryLabels:
     - key: line_of_business
-      value: hr
+      value: finance
     - key: sap_module
-      value: sap_hcm
-    dataformTags: [sap, foundation, hr, sap_hcm, monthly]
+      value: sap_fi
+    dataformTags: [sap, foundation, finance, sap_fi, monthly]
 - source:
     tableName: hrrp_nodet
   target:
     bigQueryLabels:
     - key: line_of_business
-      value: hr
+      value: finance
     - key: sap_module
-      value: sap_hcm
-    dataformTags: [sap, foundation, hr, sap_hcm, monthly]
+      value: sap_fi
+    dataformTags: [sap, foundation, finance, sap_fi, monthly]
 - source:
     tableName: matdoc
   target:
@@ -222,7 +222,7 @@ ecc:
       value: finance
     - key: sap_module
       value: sap_fi
-    dataformTags: [sap, foundation, finance, sap_fi, yearly]
+    dataformTags: [sap, foundation, finance, sap_fi, daily]
 - source:
     tableName: bsad
   target:
@@ -269,6 +269,15 @@ ecc:
       value: sap_fi
     dataformTags: [sap, foundation, finance, sap_fi, hourly]
 - source:
+    tableName: faglflext
+  target:
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_fi
+    dataformTags: [sap, foundation, finance, sap_fi, daily]
+- source:
     tableName: fdsb
   target:
     bigQueryLabels:
@@ -277,6 +286,15 @@ ecc:
     - key: sap_module
       value: sap_fscm
     dataformTags: [sap, foundation, finance, sap_fscm, hourly]
+- source:
+    tableName: glt0
+  target:
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_fi
+    dataformTags: [sap, foundation, finance, sap_fi, daily]
 - source:
     tableName: konv
   target:
@@ -291,6 +309,7 @@ ecc:
     partitionDetails:
       column: kdatu
       partitionType: time
+      dataType: DATE
       timeGrain: day
 - source:
     tableName: mseg
@@ -451,6 +470,7 @@ common:
     partitionDetails:
       column: budat
       partitionType: time
+      dataType: DATE
       timeGrain: day
 - source:
     tableName: bpge
@@ -714,6 +734,7 @@ common:
     partitionDetails:
       column: budat
       partitionType: time
+      dataType: DATE
       timeGrain: day
 - source:
     tableName: ekes
@@ -738,6 +759,7 @@ common:
     partitionDetails:
       column: eindt
       partitionType: time
+      dataType: DATE
       timeGrain: day
 - source:
     tableName: ekkn
@@ -762,6 +784,7 @@ common:
     partitionDetails:
       column: bedat
       partitionType: time
+      dataType: DATE
       timeGrain: day
 - source:
     tableName: ekpo
@@ -777,6 +800,7 @@ common:
     partitionDetails:
       column: aedat
       partitionType: time
+      dataType: DATE
       timeGrain: day
 - source:
     tableName: fagl_011pc
@@ -846,6 +870,7 @@ common:
     partitionDetails:
       column: erdat
       partitionType: time
+      dataType: DATE
       timeGrain: month
 - source:
     tableName: lips
@@ -859,6 +884,7 @@ common:
     partitionDetails:
       column: erdat
       partitionType: time
+      dataType: DATE
       timeGrain: month
 - source:
     tableName: makt
@@ -871,6 +897,14 @@ common:
     dataformTags: [sap, foundation, supply_chain, sap_mm, daily]
     clusterDetails:
       columns: [spras]
+    assertions:
+      enabled: true
+      standardRules:
+        # One text row per material and language (SPRAS). Duplicates fan out
+        # every downstream join to MAKT and inflate quantitative metrics.
+        - ruleType: unique_key
+          columns: [mandt, matnr, spras]
+          blocking: false
 - source:
     tableName: mara
   target:
@@ -1672,11 +1706,35 @@ common:
     - key: sap_module
       value: sap_sd
     dataformTags: [sap, foundation, sales, sap_sd, hourly]
+    assertions:
+      enabled: true
+      lookbackDays: 7
+      standardRules:
+        # 1. unique_key: omitting 'columns' inherits primary keys from source definition
+        - ruleType: unique_key
+          prunePartition: true
+          blocking: false
+        # 2. non_null: mandatory columns check
+        - ruleType: non_null
+          columns: [mandt, vbeln]
+          blocking: false
+        # 3. accepted_values: set membership validation
+        - ruleType: accepted_values
+          columns: [vbtyp]
+          allowedValues: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'K', 'L']
+          blocking: false
+      customRules:
+        # 4. custom SQL: returns failing rows (${self()} resolves to the table ref)
+        - name: non_negative_netwr
+          sqlExpression: "SELECT * FROM ${self()} WHERE netwr < 0"
+          blocking: false
+          tags: [audit, finance]
     clusterDetails:
       columns: [vkorg]
     partitionDetails:
       column: audat
       partitionType: time
+      dataType: DATE
       timeGrain: day
 - source:
     tableName: vbap

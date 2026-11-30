@@ -20,7 +20,6 @@ description: This data product includes information about SAP condition contract
   business volume details, and detailed settlement statements across ECC and S/4HANA
   systems.
 category: source_aligned_product
-type: condition_contracts
 dependencies:
   sapModule:
     supportedVersions:
@@ -34,3 +33,10 @@ dependencies:
       - wcocoi
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business:
+  - sales
+  - supply_chain
+  sap_module:
+  - sap_mm
+  - sap_sd

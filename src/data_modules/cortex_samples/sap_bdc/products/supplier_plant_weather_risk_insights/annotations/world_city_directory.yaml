@@ -1,0 +1,40 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: Official global and U.S. city geocoordinate reference directory derived from Public Domain sources (U.S. Census Bureau TIGER/Line National Places & USGS GNIS under 17 U.S.C. 105, U.S. NGA GEOnet Names Server & NOAA Global Station Gazetteer under 17 U.S.C. 105, and Wikidata / Natural Earth Populated Places under Creative Commons CC0 1.0 Public Domain Dedication). Materialized as a standalone customer-extensible BigQuery table for resolving SAP S/4HANA receiving plants, warehouses, and supplier cities to WGS84 coordinates and BigQuery GEOGRAPHY points.
+fields:
+  - name: city_id
+    description: Unique deterministic city identifier (<country_iso>-<region_code>-<city_slug>, e.g. US-CA-PALO_ALTO, DE-BW-WALLDORF, CN-SH-SHANGHAI).
+  - name: wikidata_id
+    description: Official Wikidata entity identifier (e.g. Q8686) or U.S. Geological Survey GNIS feature code (e.g. GNIS-2411397).
+  - name: country_iso
+    description: Two-letter ISO 3166-1 alpha-2 country code of the city (e.g. DE, US, CN, JP).
+  - name: region_code
+    description: ISO 3166-2 state, province, or administrative subdivision code (e.g. BW, CA, SH, MH) used to disambiguate cities across regions.
+  - name: city_name
+    description: Standardized English / Latin name of the city or municipality (e.g. Walldorf, Palo Alto, Shanghai, Munich).
+  - name: city_name_local
+    description: Native local-script or official regional spelling of the city name (e.g. 上海市, München, São Paulo, Düsseldorf).
+  - name: city_name_ascii
+    description: Lowercase ASCII-normalized city lookup key for diacritic-insensitive matching (e.g. sao paulo, munchen, dusseldorf).
+  - name: latitude
+    description: Official WGS84 decimal latitude coordinate of the city rounded to 4 decimal places.
+  - name: longitude
+    description: Official WGS84 decimal longitude coordinate of the city rounded to 4 decimal places.
+  - name: city_geom
+    description: BigQuery GEOGRAPHY Point (ST_GEOGPOINT) representing the WGS84 coordinates of the city.
+  - name: population
+    description: Official locality population or metropolitan rank weight used to deterministically prioritize major cities when multiple localities share a name.
+  - name: data_source
+    description: Authoritative dataset provenance (US_CENSUS_TIGER_GNIS, WIKIDATA_CC0, NGA_NOAA_PUBLIC_DOMAIN, or CUSTOMER_CUSTOM for customer-added locations).

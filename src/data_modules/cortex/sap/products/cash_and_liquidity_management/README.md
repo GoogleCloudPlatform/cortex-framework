@@ -17,16 +17,9 @@ This data product exposes the following BigQuery data assets:
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
 | `liquidity_flows` | This view is based on SAP S/4HANA Financial Accounting (FI), Financial Supply Chain Management (FSCM) module in the Finance domain and provides granular, real-time liquidity flows from the S/4HANA One Exposure from Operations (FQM_FLOW) table. The data is captured at the granularity of system default keys, ensuring a unique audit trail for every record. | `SAP S/4HANA` |
-| `cash_forecast_summaries` | This view is based on SAP ECC Financial Accounting (FI), Financial Supply Chain Management (FSCM) module in the Finance domain and provides summary records of cash management and forecast data for G/L accounts from the ECC FDSB table. The data is captured at the granularity of system default keys, ensuring a unique audit trail for every record. | `SAP ECC` |## 3. Data Foundation & Source Tables
+| `cash_forecast_summaries` | This view is based on SAP ECC Financial Accounting (FI), Financial Supply Chain Management (FSCM) module in the Finance domain and provides summary records of cash management and forecast data for G/L accounts from the ECC FDSB table. The data is captured at the granularity of system default keys, ensuring a unique audit trail for every record. | `SAP ECC` |
 
-To build these assets, the following source tables must be available in the data foundation layer:
-
-| Source Table | Name / Description | System Source | Used by Asset(s) |
-| :--- | :--- | :--- | :--- |
-| `fqm_flow` | One Exposure from Operations | `S4-only` | `liquidity_flows` |
-| `fdsb` | Cash Management and Forecast Summary Records | `ECC-only` | `cash_forecast_summaries` |
-
-### Entity-Relationship (ER) Diagram
+### Entity Relationship Diagram (ERD)
 
 <!-- ERD_START -->
 ```mermaid
@@ -64,6 +57,15 @@ erDiagram
     "sap_ecc_data_foundation.fdsb" ||--|| "sap_ecc_data_products.cash_forecast_summaries" : projects
 ```
 <!-- ERD_END -->
+
+## 3. Data Foundation & Source Tables
+
+To build these assets, the following source tables must be available in the data foundation layer:
+
+| Source Table | Name / Description | System Source | Used by Asset(s) |
+| :--- | :--- | :--- | :--- |
+| `fqm_flow` | One Exposure from Operations | `S4-only` | `liquidity_flows` |
+| `fdsb` | Cash Management and Forecast Summary Records | `ECC-only` | `cash_forecast_summaries` |
 
 ## 4. Transformations & Design Decisions
 

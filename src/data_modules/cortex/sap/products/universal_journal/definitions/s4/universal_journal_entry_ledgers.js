@@ -19,7 +19,10 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "table";
+const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
+const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
   materializationType,
@@ -32,12 +35,12 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 SELECT
   finsc_ledger.mandt AS client_mandt,
   finsc_ledger.rldnr AS ledger_rldnr,
-  finsc_ledger_t.langu AS language_langu,
+  COALESCE(finsc_ledger_t.langu, '') AS language_langu,
   finsc_ledger_t.name AS ledger_name_name,
   finsc_ledger.ledger_type AS ledger_type_ledger_type,
   finsc_ledger.ext_ledger_type AS extension_ledger_type_ext_ledger_type,
@@ -63,5 +66,20 @@ LEFT JOIN
   ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "finsc_ledger_t")} AS finsc_ledger_t
   ON finsc_ledger.mandt = finsc_ledger_t.mandt
   AND finsc_ledger.rldnr = finsc_ledger_t.rldnr
+${sql_helper.buildDynamicWhere([
+  materializationType === "incremental"
+    ? incremental.getFilter(ctx, ["finsc_ledger", "finsc_ledger_t"])
+    : "",
+])}
 `
+).postOps((ctx) =>
+  materializationType === "incremental" && ctx.incremental()
+    ? [
+        sql_helper.buildSentinelCleanupPostOp(
+          ctx.self(),
+          ["client_mandt", "ledger_rldnr"],
+          ["language_langu"]
+        ),
+      ]
+    : []
 );

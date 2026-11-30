@@ -1,0 +1,80 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: Product or service that a company sells to customers.
+fields:
+- name: Id
+  description: Unique 18-character Salesforce record identifier.
+- name: Name
+  description: Name of the record.
+- name: ProductCode
+  description: Product code, SKU, or catalog number.
+- name: Description
+  description: Description of the record.
+- name: IsActive
+  description: Indicates whether the product is active for sales and quoting.
+- name: CreatedDate
+  description: Date and time when this record was created.
+- name: CreatedById
+  description: ID of the user who created this record.
+- name: LastModifiedDate
+  description: Date and time when this record was last modified.
+- name: LastModifiedById
+  description: ID of the user who last modified this record.
+- name: SystemModstamp
+  description: System timestamp indicating when the record was committed to the database.
+- name: Family
+  description: Product family or category grouping.
+- name: CurrencyIsoCode
+  description: Three-letter ISO currency code associated with this record.
+- name: ExternalDataSourceId
+  description: ID of the associated external data source.
+- name: ExternalId
+  description: ID of the associated external.
+- name: DisplayUrl
+  description: Display url.
+- name: QuantityUnitOfMeasure
+  description: Unit of measure for product quantity.
+- name: IsDeleted
+  description: Indicates whether the record has been soft-deleted (true) or not (false).
+- name: IsArchived
+  description: Indicates whether the record is archived.
+- name: LastViewedDate
+  description: Timestamp when this record was last viewed by the current user.
+- name: LastReferencedDate
+  description: Timestamp when this record was last referenced by the current user.
+- name: StockKeepingUnit
+  description: Stock keeping unit (SKU) identifier.
+- name: Type
+  description: Indicates whether the member is a Lead or Contact.
+- name: AvailabilityDate
+  description: Date and time of availability.
+- name: DiscontinuedDate
+  description: Date and time of discontinued.
+- name: BasedOnId
+  description: ID of the associated based on.
+- name: EndOfLifeDate
+  description: Date and time of end of life.
+- name: HelpText
+  description: Help text.
+- name: IsAssetizable
+  description: Indicates whether the record is assetizable.
+- name: ConfigureDuringSale
+  description: Configure during sale.
+- name: IsSoldOnlyWithOtherProds
+  description: Indicates whether the record is sold only with other prods.
+- name: SpecificationType
+  description: Specification type.
+- name: UsedFor
+  description: Used for.

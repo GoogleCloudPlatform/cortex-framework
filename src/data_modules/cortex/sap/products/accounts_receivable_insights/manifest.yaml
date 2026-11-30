@@ -1,0 +1,66 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+displayName: SAP Accounts Receivable Insights
+description: This data product includes SAP accounts receivable KPIs from the Financial
+  Accounting (FI) module in the Finance domain in SAP S/4HANA or SAP ECC. It combines
+  customer line items with accounting documents, billing documents, customers, company
+  codes, fiscal year variants, and currency conversion into a line-item details table,
+  a key-date customer aging snapshot, and fiscal-period views for billing versus collections
+  and DSO (Days Sales Outstanding).
+category: consumption_product
+dependencies:
+  sapAccountingDocuments:
+    modulePath: cortex.sap.products.accounting_documents
+    tables:
+      - accounting_documents_header
+      - accounting_documents_item
+  sapAccountsReceivableEcc:
+    modulePath: cortex.sap.products.accounts_receivable
+    supportedVersions:
+      - ecc
+    tables:
+      - customer_cleared_items
+      - customer_open_items
+  sapAccountsReceivableS4:
+    modulePath: cortex.sap.products.accounts_receivable
+    supportedVersions:
+      - s4
+    tables:
+      - accounts_receivable
+  sapBillingDocuments:
+    modulePath: cortex.sap.products.billing_documents
+    tables:
+      - billing_document_headers
+  sapCurrencyConversion:
+    modulePath: cortex.sap.products.currency_conversion
+    tables:
+      - exchange_rates
+  sapCustomers:
+    modulePath: cortex.sap.products.customers
+    tables:
+      - customers
+  sapFiscalYearVariants:
+    modulePath: cortex.sap.products.fiscal_year_variants
+    tables:
+      - fiscal_year_variant_periods
+      - fiscal_year_variants
+  sapGlobalSettings:
+    modulePath: cortex.sap.products.global_settings
+    tables:
+      - company_codes
+builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module: sap_fi

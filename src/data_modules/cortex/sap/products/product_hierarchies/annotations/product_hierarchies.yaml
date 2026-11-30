@@ -16,18 +16,13 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   (MM) module in the Sales, Supply Chain domain and provides Master data for product hierarchies, including
   node codes, levels, and descriptions. The data is captured at the granularity of Client (System), Language
   Key, and Product Hierarchy, ensuring a unique audit trail for every record.
-catalog_tags:
-  - display_name: line_of_business
-    fields:
-      - display_name: group
-        value: Master Data
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: product_hierarchy_prodh
-    description: Product Hierarchy, PK
+    description: Product Hierarchy
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: level_number_stufe
     description: Number of the Level in the Product Hierarchy
   - name: description_vtext

@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const master_data = require("includes/master_data.js");
 
 const materializationType = tableConfig.materializationType || "table";
@@ -33,7 +34,7 @@ const targetCurrencies = moduleConfig.moduleSettings?.targetCurrencies || ['USD'
 const rateType = moduleConfig.moduleSettings?.rateType || 'M';
 const languages = moduleConfig.moduleSettings?.languages || ['E'];
 
-publish("inventory_by_plant", { ...publishConfig, name: "InventoryByPlant" }).query(
+publisher.publish("inventory_by_plant", publishConfig).query(
   (ctx) => `
 WITH
   LanguageKey AS (
@@ -110,8 +111,9 @@ WITH
         AND StockWeeklySnapshots.Plant_WERKS = MaterialLedger.ValuationArea_BWKEY
         AND StockWeeklySnapshots.FiscalYear = MaterialLedger.FiscalYear
         AND StockWeeklySnapshots.FiscalPeriod = MaterialLedger.PostingPeriod
-    WHERE
-      MaterialLedger.ValuationType_BWTAR = ''
+        -- Header valuation row (BWTAR blank). In the ON clause so weeks that only
+        -- have split-valuation rows keep their snapshot row and the cost carry-forward.
+        AND COALESCE(MaterialLedger.ValuationType_BWTAR, '') = ''
   ),
 
   CurrentStock AS (

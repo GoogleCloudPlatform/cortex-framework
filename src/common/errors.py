@@ -38,6 +38,12 @@ class CortexConfigError(CortexError):
     pass
 
 
+class AmbiguousProductReferenceError(CortexConfigError):
+    """Raised when an unqualified product name matches multiple configured product modules."""
+
+    pass
+
+
 class CortexGcpError(CortexError):
     """Errors related to Google Cloud environment verification or resource lookup."""
 
@@ -52,5 +58,35 @@ class CortexBuildError(CortexError):
 
 class CortexDeployError(CortexError):
     """Errors raised during deployment target execution or post-deployment action."""
+
+    pass
+
+
+class CortexGitDeployError(CortexDeployError):
+    """Base exception for all Git deployer errors."""
+
+    pass
+
+
+class CortexGitValidationError(CortexGitDeployError):
+    """Raised when pre-flight validation fails."""
+
+    pass
+
+
+class CortexGitAuthError(CortexGitDeployError):
+    """Raised when authentication setup or credential resolution fails."""
+
+    pass
+
+
+class CortexGitRemoteError(CortexGitDeployError):
+    """Raised when remote repository operations fail."""
+
+    pass
+
+
+class CortexGitSyncError(CortexGitDeployError):
+    """Raised when workspace reconciliation or file synchronization fails."""
 
     pass

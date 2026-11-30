@@ -1,66 +1,69 @@
-# Data Product Creation Completion Report
+# 📋 Completion Report
 
-The modular data product **`[DATA_PRODUCT_ID]`** has been successfully designed, implemented, and verified using the `create-data-product` developer skill.
+**Status:** `[✅ Complete: every gate row PASS / ❌ Incomplete: gate FAILED at Step N / ⛔ Blocked: <reason>]`
 
 > [!IMPORTANT]
 > **Data Product Metadata:**
+> *   **Skill:** `[create_data_product / extend_data_product / update_data_product]`
 > *   **Module ID:** `[DATA_PRODUCT_ID]`
-> *   **Module Type:** `[MODULE_TYPE]` *(e.g., cortex.purchasing_organizations)*
-> *   **Target Namespace:** `[NAMESPACE]` *(e.g., cortex)*
-> *   **SAP Module Dependency:** `[DEPENDS_ON_SAP_MODULE]` *(e.g., erp)*
-> *   **SAP Version Compatibility:** `[SAP_VERSION_COMPATIBILITY]` *(e.g., ecc, s4, or both)*
+> *   **Module Type:** `[MODULE_TYPE]` *(e.g., my_company.purchasing_organizations)*
+> *   **Target Namespace:** `[NAMESPACE]` *(custom namespace, never `cortex`)*
+> *   **Builder:** `[BUILDER]` *(sap_product or flat_product)*
+> *   **Dependencies:** `[DEPENDENCY_BINDINGS]` *(binding → module, e.g. sapModule → erp, sfdcModule → sfdc)*
+> *   **Source Variants:** `[SOURCE_VARIANTS]` *(SAP: ecc, s4 or both; otherwise "single variant")*
+> *   **Active Config File:** `[CONFIG_PATH]`
 
 ---
 
-## 📂 Created Assets & Files
+## 1. Deliverables Summary
 
-The following modular files were successfully created and integrated within the workspace:
+| Asset / File | Path | Change | Description |
+| :--- | :--- | :--- | :--- |
+| **Manifest File** | [manifest.yaml](file:///[MANIFEST_PATH]) | `[Created / Updated / Unchanged]` | Module metadata and dependencies |
+| **JS Definitions** | [[DEFINITIONS_FILE_NAME]](file:///[DEFINITIONS_PATH]) | `[Created / Updated]` | Dataform query logic and materialization |
+| **Table Settings** | [table_settings.default.yaml](file:///[TABLE_SETTINGS_PATH]) | `[Created / Updated / Unchanged]` | Materialization, clustering, partitioning and assertions |
+| **Annotations File** | [[ANNOTATIONS_FILE_NAME]](file:///[ANNOTATIONS_PATH]) | `[Created / Updated]` | Column-level documentation |
+| **Config Registration** | [[CONFIG_FILE_NAME]](file:///[CONFIG_PATH]) | `[Added / Updated / Unchanged]` | `data.modules.products` entry and `dependencyBindings` |
+| **Readme Document** | [README.md](file:///[README_PATH]) | `[Created / Updated]` | Product documentation and change log |
+| **Python Test File** | [[TEST_FILE_NAME]](file:///[TEST_PATH]) | `[Created / Updated]` | Unit tests for keys, filters and projected fields |
+| **ER Diagram** | [[ER_DIAGRAM_FILE_NAME]](file:///[ER_DIAGRAM_PATH]) | `[Created / Updated]` | Entity-relationship diagram and grain |
 
-| Asset / File | Path | Description |
-| :--- | :--- | :--- |
-| **Manifest File** | [manifest.yaml](file:///[MANIFEST_PATH]) | Standard V7 metadata and description manifest |
-| **JS Definitions** | [[DEFINITIONS_FILE_NAME]](file:///[DEFINITIONS_PATH]) | Core Dataform query logic and materialization parameters |
-| **Table Settings** | [table_settings.default.yaml](file:///[TABLE_SETTINGS_PATH]) | Performance clustering and partitioning overrides |
-| **Annotations File** | [annotations.yaml](file:///[ANNOTATIONS_PATH]) | Column-level documentation and user annotations |
-| **Readme Document** | [README.md](file:///[README_PATH]) | High-level documentation and user guides for the product |
-| **Python Test File** | [[TEST_FILE_NAME]](file:///[TEST_PATH]) | Pytest unit test file validating join keys, filters, and projected fields |
-| **ER Diagram** | [[ER_DIAGRAM_FILE_NAME]](file:///[ER_DIAGRAM_PATH]) | Visual Entity-Relationship Diagram outlining table schemas and grains |
-
----
-
-## 🔗 Data Foundation & Source Dependencies
-
-This data product builds upon the standard SAP foundation layer using clean, normalized sources:
-
-*   **Source Tables Referenced:**
-    *   `[List each table referenced, e.g., KNA1 (Customers), LFA1 (Vendors)]`
-*   **Target Materialization:**
-    *   Dataset/Schema Target: `[TARGET_DATA_PRODUCT_DATASET]`
-    *   Table/View Type: `[table / view / incremental]`
+### Sources & Materialization
+*   **Source Tables Referenced:** `[each table with its dependency key, e.g. sapModule: kna1 (Customers), sfdcModule: account (Accounts)]`
+*   **Target Dataset:** `[TARGET_DATA_PRODUCT_DATASET]`
+*   **Materialization:** `[table / view / incremental]` *(note if a full refresh is required at the next execution, and why)*
+*   **Data Quality Assertions:** `[rules per table and blocking flag, or "none"]`
+*   **Row- and Column-Level Security:** `[Tier 2 rules / Tier 3 overrides in <config_path>, or "none"]`
 
 ---
 
-## ✅ Local Validation Checklist
+## 2. Quality Gate Verification (`validate_data_product` ledger)
 
-Before final integration, the new data product successfully passed the following verification gates:
+Embed the ledger file written by the `validate_data_product` gate script (`logs/validation/[DATA_PRODUCT_ID]/validation_ledger.md`) verbatim. Never write or edit ledger rows by hand. Every row must be PASS (script exit code 0) before **Status** may say "Complete"; a BLOCKED row means the task is not complete.
 
-| Verification Step | Status | Details / Output Log |
-| :--- | :--- | :--- |
-| **Syntax Check** | **[Passed / Failed]** | Evaluated JavaScript definition structure |
-| **Dataform Compilation** | **[Passed / Failed]** | Workspace compiles cleanly with no dependency cycles |
-| **Table Settings Integrity** | **[Passed / Failed]** | Correctly namespaces partitions and indexes |
-| **JSDoc & Comments** | **[Passed / Failed]** | All exported configurations are documented |
-| **Python Unit Tests** | **[Passed / Failed]** | Executed pytest on unit test file; verified all assertions passed |
+*   **Gate command:** `uv run python .agents/skills/validate_data_product/scripts/run_validation_gate.py --config [CONFIG_PATH] --module-id [DATA_PRODUCT_ID] ...`
+*   **Exit code:** `[0 PASSED / 1 FAILED / 2 BLOCKED / 3 INCOMPLETE]`
 
+`[CONTENTS OF logs/validation/[DATA_PRODUCT_ID]/validation_ledger.md]`
+
+### Standards & Gate Evidence (REQUIRED; a report without this block is incomplete and must not be presented)
+
+*   **Skills read with the file-read tool:** `data_modeling_standards/SKILL.md` `[yes/no]`, `validate_data_product/SKILL.md` `[yes/no]`
+*   **Quality Gate Checklist** ([data_modeling_standards](../../data_modeling_standards/SKILL.md#quality-gate-checklist)):
+
+| # | Item | Applied / N/A | Evidence (file:line, command output) |
+| :--- | :--- | :--- | :--- |
+| 1-12 | `[one row per checklist item]` | `[Applied / N/A]` | `[evidence]` |
 
 ---
 
-## 🚀 Build and Deploy Steps
+## 3. Next Steps
 
-Now that the data product assets are successfully generated and compiled:
-
-1.  **Verify active configurations**: Ensure target datasets and GCP project IDs are updated inside `cortex-framework-core/config/config.yaml`.
-2.  **Deploy data products**: Run deployment tool using the `build-and-deploy-data-product` skill:
+1.  **Deploy:** use the `build_and_deploy_data_product` skill. It runs the validation gate, asks for approval before creating datasets and deploying, then guides the workflow execution in the Dataform Console. To deploy manually instead, run from the project root:
     ```bash
-    uv run cortex-deploy --config config/config.yaml
+    uv run cortex-build --config [CONFIG_PATH]
+    uv run cortex-deploy --config [CONFIG_PATH] --create-datasets
     ```
+    Then start the workflow execution in the Dataform Console. If Row- or Column-Level Security is configured, run `uv run cortex-apply-security --config [CONFIG_PATH]` after the workflow execution to attach the column Policy Tags, before granting end users read access. Always write commands in full (`uv run`, `--config` with the actual config path); never shorten them to bare CLI names.
+2.  **Consume downstream:** `[e.g. BI dashboards, dependent data products, Looker explores to update]`
+3.  **Open items:** `[remaining fixes, BLOCKED prerequisites, or "none"]`

@@ -1,0 +1,159 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Service Cloud module in the Service
+  domain and provides the aggregated Case Management Overview consumption model, delivering
+  support agent performance ranking ratios, SLA compliance rates, first contact resolution
+  rates, omnichannel comment and email volume, lifecycle reopen and reassignment counts,
+  and backlog hygiene measures (including additive numerators alongside averages)
+  across case origin, priority, type, reason, record type, support agent or queue
+  owner, account type, industry, billing country, and monthly creation calendar dimensions
+  keyed by deterministic cohort identifier (`overview_id`).
+fields:
+  - name: overview_id
+    description: 'Deterministic Cohort Surrogate Key Derived from the Overview Grouping Dimensions'
+  - name: case_origin
+    description: 'Inbound Support Channel Through Which the Case Originated (Phone, Email, Web, Chat)'
+  - name: case_priority
+    description: 'Urgency Priority Level of the Case (High, Medium, Low, Critical)'
+  - name: case_type
+    description: 'Issue Classification Category of the Case (Mechanical, Electrical, Electronic, Structural, Other)'
+  - name: case_reason
+    description: 'Root-Cause Reason Classification Recorded for the Case'
+  - name: case_record_type_name
+    description: 'Display Name of the Salesforce Record Type Assigned to the Case'
+  - name: case_owner_id
+    description: 'Identifier of the Support Agent User or Queue Group Assigned as Owner of the Case'
+  - name: case_owner_name
+    description: 'Full Display Name of the Support Agent User or Queue Group Assigned as Owner of the Case'
+  - name: case_owner_agent_id
+    description: 'Support Agent User Identifier When the Case Is Assigned to an Individual Agent'
+  - name: account_type
+    description: 'Classification Type of the Parent Customer Account (Customer, Partner, Prospect)'
+  - name: account_industry
+    description: 'Primary Industry Classification of the Parent Customer Account'
+  - name: account_billing_country
+    description: 'Billing Address Country of the Parent Customer Account'
+  - name: case_created_date
+    description: 'First Day of the Calendar Month When the Case Cohort Was Created'
+  - name: case_created_month
+    description: 'Calendar Month of the Case Creation Date'
+  - name: case_created_quarter
+    description: 'Calendar Quarter of the Case Creation Date'
+  - name: case_created_year
+    description: 'Calendar Year of the Case Creation Date'
+  - name: num_of_created_cases
+    description: 'Total Count of Active Cases Created in the Dimension Cohort'
+  - name: num_of_assigned_cases
+    description: 'Total Count of Active Cases Assigned to an Individual Support Agent User Rather Than a Queue Group'
+  - name: num_of_open_cases
+    description: 'Total Count of Currently Open Active Cases in the Cohort'
+  - name: num_of_closed_cases
+    description: 'Total Count of Closed Active Cases in the Cohort'
+  - name: num_of_responded_cases
+    description: 'Total Count of Active Cases in the Cohort That Have Received at Least One External Support Agent Response'
+  - name: num_of_open_escalated_cases
+    description: 'Total Count of Currently Open Active Cases Flagged as Escalated'
+  - name: num_of_open_high_priority_cases
+    description: 'Total Count of Currently Open Active Cases Matching the Configured High-Priority Classification Values'
+  - name: num_of_open_medium_priority_cases
+    description: 'Total Count of Currently Open Active Cases Matching the Configured Medium-Priority Classification Values'
+  - name: num_of_open_low_priority_cases
+    description: 'Total Count of Currently Open Active Cases Matching the Configured Low-Priority Classification Values'
+  - name: num_of_open_unassigned_cases
+    description: 'Total Count of Currently Open Active Cases Assigned to a Queue Group Rather Than an Individual Support Agent'
+  - name: num_of_closed_high_priority_cases
+    description: 'Total Count of Closed Active Cases Matching the Configured High-Priority Classification Values'
+  - name: num_of_closed_medium_priority_cases
+    description: 'Total Count of Closed Active Cases Matching the Configured Medium-Priority Classification Values'
+  - name: num_of_closed_low_priority_cases
+    description: 'Total Count of Closed Active Cases Matching the Configured Low-Priority Classification Values'
+  - name: total_case_age
+    description: 'Additive Sum of Elapsed Age in Calendar Days Across All Currently Open Cases in the Cohort'
+  - name: total_case_resolution_time
+    description: 'Additive Sum of Resolution Duration in Calendar Days Across All Closed Cases in the Cohort'
+  - name: total_case_resolution_hours
+    description: 'Additive Sum of Resolution Duration in Hours Across All Closed Cases in the Cohort'
+  - name: total_high_priority_case_resolution_time
+    description: 'Additive Sum of Resolution Duration in Calendar Days Across Closed High-Priority Cases in the Cohort'
+  - name: total_high_priority_case_resolution_hours
+    description: 'Additive Sum of Resolution Duration in Hours Across Closed High-Priority Cases in the Cohort'
+  - name: total_first_response_hours
+    description: 'Additive Sum of Elapsed Hours from Case Creation to the First External Support Agent Response Across Cases in the Cohort'
+  - name: total_closed_case_touchpoints
+    description: 'Additive Sum of External Support Agent Touchpoints Across Closed Cases in the Cohort'
+  - name: case_resolution_rate_percentage
+    description: 'Percentage of Created Cases in the Cohort That Have Been Resolved'
+  - name: first_contact_resolution_rate_percentage
+    description: 'Percentage of Closed Cases Resolved on First Contact Without Escalation, Reopens, or Agent-to-Agent Handoffs in Exactly One External Agent Response Touchpoint'
+  - name: sla_compliance_rate_percentage
+    description: 'Percentage of Resolved or SLA-Breached Cases Resolved Within the Configured Priority-Tiered Resolution SLA Target'
+  - name: first_response_sla_compliance_rate_percentage
+    description: 'Percentage of Responded or SLA-Breached Cases Where the Initial Support Agent Response Met the Configured First-Response SLA Hours Threshold'
+  - name: case_escalation_rate_percentage
+    description: 'Percentage of Cases in the Cohort That Were Escalated'
+  - name: case_reopen_rate_percentage
+    description: 'Percentage of Closed or Reopened Cases in the Cohort That Were Reopened at Least Once'
+  - name: avg_case_resolution_days
+    description: 'Average Number of Calendar Days Required to Resolve Closed Cases in the Cohort'
+  - name: avg_case_resolution_hours
+    description: 'Average Number of Hours Required to Resolve Closed Cases in the Cohort'
+  - name: avg_high_priority_case_resolution_hours
+    description: 'Average Number of Hours Required to Resolve Closed High-Priority Cases in the Cohort'
+  - name: avg_first_response_hours
+    description: 'Average Number of Hours from Case Creation to the First External Support Agent Response'
+  - name: avg_touchpoints_per_closed_case
+    description: 'Average Number of External Agent Touchpoints Across Published Comments and Outbound Emails per Closed Case'
+  - name: num_of_first_contact_resolved_cases
+    description: 'Total Count of Closed Cases Resolved on First Contact Without Escalation, Reopens, or Agent-to-Agent Handoffs'
+  - name: total_case_comments
+    description: 'Additive Sum of Active Case Comments Logged Across Cases in the Cohort'
+  - name: total_published_case_comments
+    description: 'Total Number of Active Externally Visible Published Case Comments Logged Across Cases in the Cohort'
+  - name: total_internal_case_comments
+    description: 'Total Number of Active Internal-Only Unpublished Case Comments Logged Across Cases in the Cohort'
+  - name: avg_comments_per_case
+    description: 'Average Number of Active Case Comments Logged per Case in the Cohort'
+  - name: total_case_emails
+    description: 'Additive Sum of Active Email Messages Exchanged Across Cases in the Cohort'
+  - name: total_inbound_case_emails
+    description: 'Total Number of Active Inbound Customer Email Messages Received Across Cases in the Cohort'
+  - name: total_outbound_case_emails
+    description: 'Total Number of Active Outbound Support Agent Email Messages Sent Across Cases in the Cohort'
+  - name: avg_emails_per_case
+    description: 'Average Number of Active Email Messages Exchanged per Case in the Cohort'
+  - name: num_of_open_cases_awaiting_agent_reply
+    description: 'Total Count of Open Cases Where the Latest Inbound Customer Email Has Not Yet Received an Outbound Agent Email Reply'
+  - name: num_of_unresponded_open_cases
+    description: 'Total Count of Open Cases That Have Received Zero External Agent Responses'
+  - name: avg_open_case_age_days
+    description: 'Average Elapsed Age in Calendar Days of Currently Open Cases in the Cohort'
+  - name: num_of_stale_open_cases
+    description: 'Total Count of Open Cases Exceeding the Configured Stale Inactivity Days Threshold Without Any Comment, Email, or History Update'
+  - name: num_of_first_response_sla_breached_cases
+    description: 'Total Count of Cases That Breached the Configured First-Response SLA Hours Threshold'
+  - name: num_of_resolution_sla_breached_cases
+    description: 'Total Count of Cases That Breached the Configured Priority-Tiered Resolution SLA Threshold'
+  - name: num_of_reopened_cases
+    description: 'Total Count of Cases That Were Reopened at Least Once During Their Lifecycle'
+  - name: total_case_reopens
+    description: 'Total Count of Case Reopen Events Recorded Across Cases in the Cohort'
+  - name: num_of_reassigned_cases
+    description: 'Total Count of Cases Whose Ownership Was Reassigned Across Queues or Agents at Least Once'
+  - name: total_owner_reassignments
+    description: 'Total Count of Owner Handoff Reassignments Recorded Across Cases in the Cohort'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

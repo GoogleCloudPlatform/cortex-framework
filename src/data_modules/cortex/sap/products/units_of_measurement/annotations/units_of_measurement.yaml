@@ -19,11 +19,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   Key, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: unit_of_measurement_msehi
-    description: Internal Unit of Measurement, PK
+    description: Internal Unit of Measurement
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: three_char_indicator_for_external_unit_of_measurement_kzex3
     description: 3-Character External Unit of Measurement Indicator
   - name: six_char_id_for_external_unit_of_measurement_kzex6

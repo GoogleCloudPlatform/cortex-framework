@@ -18,11 +18,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   of system default keys, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: block_faksp
-    description: Block, PK
+    description: Block
   - name: billing_blocking_reason_vtext
     description: Billing Block Description
   - name: recordstamp

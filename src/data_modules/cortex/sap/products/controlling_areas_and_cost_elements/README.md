@@ -18,7 +18,9 @@ This data product exposes the following BigQuery data assets:
 | :--- | :--- | :--- |
 | `controlling_areas` | This view is based on SAP S/4HANA or SAP ECC Controlling (CO) module in the Finance domain and provides master data details about SAP configured controlling areas from TKA01, including standard hierarchies, currency settings, chart of accounts, and fiscal year variants, to enable corporate overhead allocation. The data is captured at the granularity of Client (System) and Controlling Area, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `cost_elements` | This view is based on SAP S/4HANA or SAP ECC Controlling (CO) module in the Finance domain and provides cost element master definitions from CSKB and CSKU, including valid date ranges, cost element categories, planning indicators, and multi-lingual descriptions, to support cost accounting and profitability tracking. The data is captured at the granularity of Client (System), Controlling Area, Cost Element, Valid To, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `controlling_area_assignment` | This view is based on SAP S/4HANA or SAP ECC Controlling (CO) module in the Finance domain and provides Maps company codes and business areas to their designated controlling areas from TKA02, facilitating cross-company controlling relationships and fiscal consolidation routing. The data is captured at the granularity of Client (System), Company Code, and Business Area, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `controlling_area_assignment` | This view is based on SAP S/4HANA or SAP ECC Controlling (CO) module in the Finance domain and provides Maps company codes and business areas to their designated controlling areas from TKA02, facilitating cross-company controlling relationships and fiscal consolidation routing. The data is captured at the granularity of Client (System), Company Code, and Business Area, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
@@ -84,10 +86,11 @@ This section details the critical engineering and design decisions behind the tr
 
 ### E. Field Conversions & Calculations
 
-*   **Text & Language Resolution:** Left joins text tables (`csku`) on the specific language key to resolve localized descriptions.
+*   **Text & Language Resolution:** Left joins text tables (`csku`) and defaults missing language keys via `COALESCE(csku.spras, '')` with incremental empty-sentinel cleanup.
 
 ## 5. Change Log
 
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 24.06.2026 | Release | Release candidate validation completed. |
+| 17.11.2026 | Bug Fix | Guarded nullable `LEFT JOIN` unique key `language_key_spras` in `cost_elements` with `COALESCE(csku.spras, '')` and added incremental empty-sentinel cleanup; existing incremental deployments should run a one-time `--full-refresh` to purge legacy NULL-key rows. |

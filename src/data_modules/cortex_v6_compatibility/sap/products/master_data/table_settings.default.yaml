@@ -13,64 +13,199 @@
 # limitations under the License.
 
 ecc:
-  VendorsMD:
+  vendors_md:
+    tableName: VendorsMD
     materializationType: table
-  MaterialsMD:
+  materials_md:
+    tableName: MaterialsMD
     materializationType: table
-  CustomersMD:
+  customers_md:
+    tableName: CustomersMD
     materializationType: table
-  CompaniesMD:
+  companies_md:
+    tableName: CompaniesMD
     materializationType: table
-  PurchasingOrganizationsMD:
+  purchasing_organizations_md:
+    tableName: PurchasingOrganizationsMD
     materializationType: table
-  PurchasingGroupsMD:
+  purchasing_groups_md:
+    tableName: PurchasingGroupsMD
     materializationType: table
-  MaterialTypesMD:
+  material_types_md:
+    tableName: MaterialTypesMD
     materializationType: table
-  MaterialGroupsMD:
+  material_groups_md:
+    tableName: MaterialGroupsMD
     materializationType: table
   fiscal_date_dim:
     materializationType: table
-  ProductHierarchiesMD:
+  product_hierarchies_md:
+    tableName: ProductHierarchiesMD
     materializationType: table
-  CostCentersMD:
+  cost_centers_md:
+    tableName: CostCentersMD
     materializationType: table
-  ProfitCentersMD:
+  profit_centers_md:
+    tableName: ProfitCentersMD
     materializationType: table
-  CostCenterHierarchiesMD:
+  cost_center_hierarchies_md:
+    tableName: CostCenterHierarchiesMD
     materializationType: view
-  ProfitCenterHierarchiesMD:
+  profit_center_hierarchies_md:
+    tableName: ProfitCenterHierarchiesMD
+    materializationType: view
+  addresses_md:
+    tableName: AddressesMD
+    materializationType: view
+  billing_blocking_reasons_md:
+    tableName: BillingBlockingReasonsMD
+    materializationType: view
+  business_partners_md:
+    tableName: BusinessPartnersMD
+    materializationType: table
+  calendar_date_dim:
+    materializationType: view
+  countries_md:
+    tableName: CountriesMD
+    materializationType: view
+  currencies_md:
+    tableName: CurrenciesMD
+    materializationType: table
+  currency_conversion:
+    tableName: CurrencyConversion
+    materializationType: view
+  delivery_blocking_reasons_md:
+    tableName: DeliveryBlockingReasonsMD
+    materializationType: view
+  distribution_channels_md:
+    tableName: DistributionChannelsMD
+    materializationType: view
+  divisions_md:
+    tableName: DivisionsMD
+    materializationType: view
+  gl_accounts_md:
+    tableName: GLAccountsMD
+    materializationType: table
+  languages_t002:
+    tableName: Languages_T002
+    materializationType: view
+  material_ledger:
+    tableName: MaterialLedger
+    materializationType: view
+  material_plants_md:
+    tableName: MaterialPlantsMD
+    materializationType: table
+  materials_batch_md:
+    tableName: MaterialsBatchMD
+    materializationType: view
+  plants_md:
+    tableName: PlantsMD
+    materializationType: table
+  sales_organizations_md:
+    tableName: SalesOrganizationsMD
+    materializationType: view
+  storage_locations_md:
+    tableName: StorageLocationsMD
+    materializationType: table
+  vendor_config:
+    tableName: VendorConfig
     materializationType: view
 
 s4:
-  VendorsMD:
+  vendors_md:
+    tableName: VendorsMD
     materializationType: table
-  MaterialsMD:
+  materials_md:
+    tableName: MaterialsMD
     materializationType: table
-  CustomersMD:
+  customers_md:
+    tableName: CustomersMD
     materializationType: table
-  CompaniesMD:
+  companies_md:
+    tableName: CompaniesMD
     materializationType: table
-  PurchasingOrganizationsMD:
+  purchasing_organizations_md:
+    tableName: PurchasingOrganizationsMD
     materializationType: table
-  PurchasingGroupsMD:
+  purchasing_groups_md:
+    tableName: PurchasingGroupsMD
     materializationType: table
-  MaterialTypesMD:
+  material_types_md:
+    tableName: MaterialTypesMD
     materializationType: table
-  MaterialGroupsMD:
+  material_groups_md:
+    tableName: MaterialGroupsMD
     materializationType: table
   fiscal_date_dim:
     materializationType: table
-  fiscal_date_dim:
+  product_hierarchies_md:
+    tableName: ProductHierarchiesMD
     materializationType: table
-  ProductHierarchiesMD:
+  cost_centers_md:
+    tableName: CostCentersMD
     materializationType: table
-  CostCentersMD:
+  profit_centers_md:
+    tableName: ProfitCentersMD
     materializationType: table
-  ProfitCentersMD:
-    materializationType: table
-  CostCenterHierarchiesMD:
+  cost_center_hierarchies_md:
+    tableName: CostCenterHierarchiesMD
     materializationType: view
-  ProfitCenterHierarchiesMD:
+  profit_center_hierarchies_md:
+    tableName: ProfitCenterHierarchiesMD
     materializationType: view
-
+  addresses_md:
+    tableName: AddressesMD
+    materializationType: view
+  billing_blocking_reasons_md:
+    tableName: BillingBlockingReasonsMD
+    materializationType: view
+  business_partners_md:
+    tableName: BusinessPartnersMD
+    materializationType: table
+  calendar_date_dim:
+    materializationType: view
+  countries_md:
+    tableName: CountriesMD
+    materializationType: view
+  currencies_md:
+    tableName: CurrenciesMD
+    materializationType: table
+  currency_conversion:
+    tableName: CurrencyConversion
+    materializationType: view
+  delivery_blocking_reasons_md:
+    tableName: DeliveryBlockingReasonsMD
+    materializationType: view
+  distribution_channels_md:
+    tableName: DistributionChannelsMD
+    materializationType: view
+  divisions_md:
+    tableName: DivisionsMD
+    materializationType: view
+  gl_accounts_md:
+    tableName: GLAccountsMD
+    materializationType: table
+  languages_t002:
+    tableName: Languages_T002
+    materializationType: view
+  material_ledger:
+    tableName: MaterialLedger
+    materializationType: view
+  material_plants_md:
+    tableName: MaterialPlantsMD
+    materializationType: table
+  materials_batch_md:
+    tableName: MaterialsBatchMD
+    materializationType: view
+  plants_md:
+    tableName: PlantsMD
+    materializationType: table
+  sales_organizations_md:
+    tableName: SalesOrganizationsMD
+    materializationType: view
+  storage_locations_md:
+    tableName: StorageLocationsMD
+    materializationType: table
+  vendor_config:
+    tableName: VendorConfig
+    materializationType: view

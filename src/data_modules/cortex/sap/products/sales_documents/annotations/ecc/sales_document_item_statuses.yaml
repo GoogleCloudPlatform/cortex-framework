@@ -18,11 +18,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   Document, and Sales Document Item, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: sales_document_vbeln
-    description: Sales Document Number, PK, PK
+    description: Sales Document Number
   - name: sales_document_item_posnr
-    description: Sales Document Item Number, PK, PK
+    description: Sales Document Item Number
   - name: reference_status_rfsta
     description: Reference Status
   - name: overall_status_of_reference_rfgsa

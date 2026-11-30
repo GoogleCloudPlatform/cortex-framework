@@ -19,11 +19,19 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const master_data = require("includes/master_data.js");
 const targetCurrencies = moduleConfig.moduleSettings?.targetCurrencies || ['USD'];
 const rateType = moduleConfig.moduleSettings?.rateType || 'M';
 const paymentDocTypes = moduleConfig.moduleSettings?.paymentDocTypes || ['KZ', 'ZP'];
 const cashDiscountTransactionKey = moduleConfig.moduleSettings?.cashDiscountTransactionKey || 'SKE';
+// RBKP.RBSTAT values treated as parked supplier invoices (SAP domain RBSTAT:
+// A = Parked, B = Parked and completed).
+const parkedInvoiceStatuses = moduleConfig.moduleSettings?.parkedInvoiceStatuses || ['A', 'B'];
+// BKPF.BSTAT values of FI documents that are not postings but can carry BSEG lines
+// (D = Recurring entry document, M = Sample document, V/W/Z = Parked).
+const nonPostedDocumentStatuses = ['D', 'M', 'V', 'W', 'Z'];
+const toSqlList = (values) => values.map(x => `'${x}'`).join(', ');
 
 const materializationType = tableConfig.materializationType || "table";
 const publishConfig = publish_config.getPublishConfig(
@@ -33,7 +41,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("accounts_payable", { ...publishConfig, name: "AccountsPayable" }).query(
+publisher.publish("accounts_payable", publishConfig).query(
   (ctx) => `
 WITH
   CurrencyConversion AS (
@@ -46,8 +54,43 @@ WITH
       AND ExchangeRateType_KURST = '${rateType}'
   ),
 
+  -- master_data.getVendorsMD returns one address version per vendor (1:1 per LIFNR).
   Vendors AS (
     ${master_data.getVendorsMD(ctx, moduleConfig.sources.sapModule.datasetId)}
+  ),
+
+  -- EKBE key is MANDT, EBELN, EBELP, ZEKKN, VGABE, GJAHR, BELNR, BUZEI. Aggregate
+  -- exactly to the keys of the FI join below (one row per material/invoice document and
+  -- PO item), so documents with several lines, account assignments or movement types for
+  -- the same PO item do not multiply the FI rows. When the document has purchase movements
+  -- (101/102/501/502), movement type and amount describe those (as used by Purchase and
+  -- Turnover TotalPurchases); returns (122) are kept separately for AmountOfReturn.
+  POOrderHistory AS (
+    SELECT
+      Client_MANDT,
+      PurchasingDocumentNumber_EBELN,
+      ItemNumberOfPurchasingDocument_EBELP,
+      MaterialDocumentYear_GJAHR,
+      NumberOfMaterialDocument_BELNR,
+      COALESCE(
+        MIN(IF(MovementType__inventoryManagement___BWART IN ('101', '102', '501', '502'), MovementType__inventoryManagement___BWART, NULL)),
+        MIN(MovementType__inventoryManagement___BWART)
+      ) AS MovementType__inventoryManagement___BWART,
+      IF(
+        COUNTIF(MovementType__inventoryManagement___BWART IN ('101', '102', '501', '502')) > 0,
+        SUM(IF(MovementType__inventoryManagement___BWART IN ('101', '102', '501', '502'), AmountInLocalCurrency_DMBTR, 0)),
+        SUM(AmountInLocalCurrency_DMBTR)
+      ) AS AmountInLocalCurrency_DMBTR,
+      -- Keeps the existing per-line AmountOfReturn calculation (DMBTR * MENGE) for BWART 122.
+      SUM(IF(MovementType__inventoryManagement___BWART = '122', AmountInLocalCurrency_DMBTR * Quantity_MENGE, 0)) AS ReturnAmountTimesQuantity
+    FROM
+      ${ctx.ref(moduleConfig.sources.sapPurchasing.datasetId, 'PurchaseDocumentsHistory')}
+    GROUP BY
+      Client_MANDT,
+      PurchasingDocumentNumber_EBELN,
+      ItemNumberOfPurchasingDocument_EBELP,
+      MaterialDocumentYear_GJAHR,
+      NumberOfMaterialDocument_BELNR
   ),
 
   Companies AS (
@@ -108,11 +151,14 @@ WITH
         AND AccountingDocuments.FiscalYear_GJAHR = InvoiceDocuments.FiscalYear_GJAHR
         AND LTRIM(AccountingDocuments.NumberOfLineItemWithinAccountingDocument_BUZEI, '0') = LTRIM(InvoiceDocuments.InvoiceDocLineNum_BUZEI, '0')
     WHERE
-      AccountingDocuments.AccountType_KOART = 'K'
-      OR AccountingDocuments.PurchasingDocumentNumber_EBELN IS NOT NULL
-      OR AccountingDocuments.Documenttype_BLART IN (${paymentDocTypes.map(x => `'${x}'`).join(', ')})
-      OR AccountingDocuments.TransactionKey_KTOSL = '${cashDiscountTransactionKey}'
-      OR AccountingDocuments.PostingKey_BSCHL = '31'
+      COALESCE(AccountingDocuments.DocumentStatus_BSTAT, '') NOT IN (${toSqlList(nonPostedDocumentStatuses)})
+      AND (
+        AccountingDocuments.AccountType_KOART = 'K'
+        OR AccountingDocuments.PurchasingDocumentNumber_EBELN IS NOT NULL
+        OR AccountingDocuments.Documenttype_BLART IN (${paymentDocTypes.map(x => `'${x}'`).join(', ')})
+        OR AccountingDocuments.TransactionKey_KTOSL = '${cashDiscountTransactionKey}'
+        OR AccountingDocuments.PostingKey_BSCHL = '31'
+      )
 
     UNION ALL
 
@@ -131,6 +177,8 @@ WITH
       CAST(NULL AS STRING) AS NumberOfLineItemWithinAccountingDocument_BUZEI,
       CAST(NULL AS DATE) AS ClearingDate_AUGDT,
       NULL AS NetPaymentAmount_NEBTR,
+      -- RMWWR is in document currency (RBKP-WAERS); LocalCurrency_HWAER stays NULL for
+      -- these rows, so the currency conversion below falls back to CurrencyKey_WAERS.
       InvoiceDocuments.GrossInvAmnt_RMWWR AS AmountInLocalCurrency_DMBTR,
       CAST(NULL AS STRING) AS AccountType_KOART,
       CAST(NULL AS STRING) AS TransactionKey_KTOSL,
@@ -160,14 +208,20 @@ WITH
       InvoiceDocuments.WeekOfPostingDate_BUDAT,
       InvoiceDocuments.QuarterOfPostingDate_BUDAT,
       CAST(NULL AS STRING) AS LocalCurrency_HWAER
-    FROM
-      ${ctx.ref('InvoiceDocuments_Flow')} AS InvoiceDocuments
+    FROM (
+      -- One row per parked invoice header: RSEG/RBCO account assignment splits can repeat
+      -- line 1, so ROW_NUMBER (not RANK) over the full RBKP key including GJAHR.
+      SELECT
+        InvoiceDocumentsFlow.*,
+        ROW_NUMBER() OVER (
+          PARTITION BY InvoiceDocumentsFlow.Client_MANDT, InvoiceDocumentsFlow.CompanyCode_BUKRS, InvoiceDocumentsFlow.InvoiceDocNum_BELNR, InvoiceDocumentsFlow.FiscalYear_GJAHR
+          ORDER BY InvoiceDocumentsFlow.InvoiceDocLineNum_BUZEI
+        ) AS InvoiceHeaderRank
+      FROM ${ctx.ref('InvoiceDocuments_Flow')} AS InvoiceDocumentsFlow
+    ) AS InvoiceDocuments
     WHERE
-      InvoiceDocuments.Invstatus_RBSTAT = 'A'
-    QUALIFY RANK() OVER (
-      PARTITION BY InvoiceDocuments.Client_MANDT, InvoiceDocuments.CompanyCode_BUKRS, InvoiceDocuments.InvoiceDocNum_BELNR
-      ORDER BY InvoiceDocuments.InvoiceDocLineNum_BUZEI
-    ) = 1
+      InvoiceDocuments.Invstatus_RBSTAT IN (${toSqlList(parkedInvoiceStatuses)})
+      AND InvoiceDocuments.InvoiceHeaderRank = 1
   ),
 
   AccountingInvoicesKPI AS (
@@ -177,25 +231,56 @@ WITH
       FiscalDateDimension_BUDAT.FiscalYearPeriod AS DocFiscPeriod,
       FiscalDateDimension_KEYDATE.FiscalYearPeriod AS KeyFiscPeriod,
 
-      DATE_ADD(
+      -- Item is still open today (not cleared, or cleared after the current date).
+      (
+        AccountingInvoices.ClearingDate_AUGDT IS NULL
+        OR AccountingInvoices.ClearingDate_AUGDT > CURRENT_DATE()
+      ) AS IsOpenItem,
+      COALESCE(AccountingInvoices.InvStatus_RBSTAT IN (${toSqlList(parkedInvoiceStatuses)}), FALSE) AS IsParkedStatus,
+      -- Currency of AmountInLocalCurrency_DMBTR: BSEG DMBTR is in company code currency
+      -- (T001-WAERS, = BKPF-HWAER); parked RBKP rows carry RMWWR in document currency.
+      IF(
+        AccountingInvoices.InvStatus_RBSTAT IS NOT NULL,
+        AccountingInvoices.CurrencyKey_WAERS,
+        COALESCE(NULLIF(TRIM(AccountingInvoices.LocalCurrency_HWAER), ''), Companies.CompanyCurrency_WAERS)
+      ) AS AmountCurrency_WAERS,
+      -- PO history amounts are attached to one FI line per document and PO item (the first
+      -- stock line, else the first line) so they are not repeated across several FI lines.
+      IF(
+        AccountingInvoices.PurchasingDocumentNumber_EBELN IS NULL,
+        NULL,
+        ROW_NUMBER() OVER (
+          PARTITION BY
+            AccountingInvoices.Client_MANDT, AccountingInvoices.CompanyCode_BUKRS,
+            AccountingInvoices.AccountingDocumentNumber_BELNR, AccountingInvoices.FiscalYear_GJAHR,
+            AccountingInvoices.PurchasingDocumentNumber_EBELN, AccountingInvoices.ItemNumberOfPurchasingDocument_EBELP
+          ORDER BY IF(AccountingInvoices.AccountType_KOART = 'M', 0, 1), AccountingInvoices.NumberOfLineItemWithinAccountingDocument_BUZEI
+        )
+      ) AS PurchaseOrderItemLineRank,
+
+      -- SAFE.DATE_ADD: a placeholder baseline date near 9999-12-31 (ZFBDT/BLDAT
+      -- are DATS, the day fields DEC 3) would otherwise fail the whole query with
+      -- "Overflow in DATE + INT64"; such rows get a NULL NetDueDate.
+      SAFE.DATE_ADD(
         IF(
           AccountingInvoices.AccountType_KOART = 'K' AND AccountingInvoices.BaselineDateForDueDateCalculation_ZFBDT IS NULL,
           AccountingInvoices.DocumentDateInDocument_BLDAT,
           AccountingInvoices.BaselineDateForDueDateCalculation_ZFBDT
         ),
         INTERVAL CAST(
+          -- SAP DETERMINE_DUE_DATE for vendor items: an unreferenced vendor credit
+          -- memo (SHKZG 'S', REBZG initial) is due immediately; otherwise ZBD3T ->
+          -- ZBD2T -> ZBD1T, where a day field is initial when 0 (not only NULL).
           CASE
-            WHEN AccountingInvoices.AccountType_KOART = 'K' AND AccountingInvoices.NetPaymentTermsPeriod_ZBD3T IS NOT NULL
+            WHEN AccountingInvoices.AccountType_KOART = 'K' AND AccountingInvoices.DebitcreditIndicator_SHKZG = 'S'
+              AND COALESCE(TRIM(AccountingInvoices.InvoiceToWhichTheTransactionBelongs_REBZG), '') = ''
+              THEN 0
+            WHEN AccountingInvoices.AccountType_KOART = 'K' AND COALESCE(AccountingInvoices.NetPaymentTermsPeriod_ZBD3T, 0) <> 0
               THEN AccountingInvoices.NetPaymentTermsPeriod_ZBD3T
-            WHEN AccountingInvoices.AccountType_KOART = 'K' AND AccountingInvoices.CashDiscountDays2_ZBD2T IS NOT NULL
+            WHEN AccountingInvoices.AccountType_KOART = 'K' AND COALESCE(AccountingInvoices.CashDiscountDays2_ZBD2T, 0) <> 0
               THEN AccountingInvoices.CashDiscountDays2_ZBD2T
-            WHEN AccountingInvoices.AccountType_KOART = 'K' AND AccountingInvoices.CashDiscountDays1_ZBD1T IS NOT NULL
-              THEN AccountingInvoices.CashDiscountDays1_ZBD1T
-            WHEN AccountingInvoices.CashDiscountDays1_ZBD1T IS NULL
-              THEN 0
-            WHEN AccountingInvoices.AccountType_KOART = 'K' AND AccountingInvoices.DebitcreditIndicator_SHKZG = 'H'
-              AND AccountingInvoices.InvoiceToWhichTheTransactionBelongs_REBZG IS NULL
-              THEN 0
+            WHEN AccountingInvoices.AccountType_KOART = 'K'
+              THEN COALESCE(AccountingInvoices.CashDiscountDays1_ZBD1T, 0)
             ELSE 0
           END
           AS INT64
@@ -220,6 +305,31 @@ WITH
         AccountingInvoices.Client_MANDT = FiscalDateDimension_KEYDATE.mandt
         AND Companies.CompanyFiscalyearVariant = FiscalDateDimension_KEYDATE.periv
         AND DATE_SUB(DATE_TRUNC(CURRENT_DATE(), MONTH), INTERVAL 1 DAY) = FiscalDateDimension_KEYDATE.Date
+  ),
+
+  -- One row per configured target currency. TCURR has no same-currency rows, so the rate
+  -- is 1 when the source currency already is the target currency.
+  AccountingInvoicesRated AS (
+    SELECT
+      AccountingInvoicesKPI.*,
+      TargetCurrency AS TargetCurrency_TCURR,
+      IF(AccountingInvoicesKPI.AmountCurrency_WAERS = TargetCurrency, 1, LocalCurrencyRate.ExchangeRate_UKURS) AS LocalExchangeRate_UKURS,
+      -- SKFBT is in document currency (BKPF-WAERS).
+      IF(AccountingInvoicesKPI.CurrencyKey_WAERS = TargetCurrency, 1, DocumentCurrencyRate.ExchangeRate_UKURS) AS DocumentExchangeRate_UKURS
+    FROM AccountingInvoicesKPI
+    CROSS JOIN UNNEST(${JSON.stringify(targetCurrencies)}) AS TargetCurrency
+    LEFT JOIN CurrencyConversion AS LocalCurrencyRate
+      ON
+        AccountingInvoicesKPI.Client_MANDT = LocalCurrencyRate.Client_MANDT
+        AND AccountingInvoicesKPI.AmountCurrency_WAERS = LocalCurrencyRate.FromCurrency_FCURR
+        AND TargetCurrency = LocalCurrencyRate.ToCurrency_TCURR
+        AND AccountingInvoicesKPI.PostingDateInTheDocument_BUDAT = LocalCurrencyRate.ConvDate
+    LEFT JOIN CurrencyConversion AS DocumentCurrencyRate
+      ON
+        AccountingInvoicesKPI.Client_MANDT = DocumentCurrencyRate.Client_MANDT
+        AND AccountingInvoicesKPI.CurrencyKey_WAERS = DocumentCurrencyRate.FromCurrency_FCURR
+        AND TargetCurrency = DocumentCurrencyRate.ToCurrency_TCURR
+        AND AccountingInvoicesKPI.PostingDateInTheDocument_BUDAT = DocumentCurrencyRate.ConvDate
   )
 
 SELECT
@@ -251,42 +361,46 @@ SELECT
   AccountingInvoicesKPI.AccountingDocumenttype_BLART,
   AccountingInvoicesKPI.InvoiceDocumenttype_BLART,
   POOrderHistory.MovementType__inventoryManagement___BWART,
-  POOrderHistory.AmountInLocalCurrency_DMBTR AS POOrderHistory_AmountInLocalCurrency_DMBTR,
-  POOrderHistory.AmountInLocalCurrency_DMBTR * CurrencyConversion.ExchangeRate_UKURS AS POOrderHistory_AmountInTargetCurrency_DMBTR,
+  IF(AccountingInvoicesKPI.PurchaseOrderItemLineRank = 1, POOrderHistory.AmountInLocalCurrency_DMBTR, NULL) AS POOrderHistory_AmountInLocalCurrency_DMBTR,
+  IF(AccountingInvoicesKPI.PurchaseOrderItemLineRank = 1, POOrderHistory.AmountInLocalCurrency_DMBTR, NULL) * AccountingInvoicesKPI.LocalExchangeRate_UKURS AS POOrderHistory_AmountInTargetCurrency_DMBTR,
   AccountingInvoicesKPI.YearOfPostingDateInTheDocument_BUDAT,
   AccountingInvoicesKPI.MonthOfPostingDateInTheDocument_BUDAT,
   AccountingInvoicesKPI.WeekOfPostingDateInTheDocument_BUDAT,
   AccountingInvoicesKPI.QuarterOfPostingDateInTheDocument_BUDAT,
-  AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * CurrencyConversion.ExchangeRate_UKURS AS AmountInTargetCurrency_DMBTR,
-  CurrencyConversion.ExchangeRate_UKURS,
-  CurrencyConversion.ToCurrency_TCURR AS TargetCurrency_TCURR,
+  AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * AccountingInvoicesKPI.LocalExchangeRate_UKURS AS AmountInTargetCurrency_DMBTR,
+  AccountingInvoicesKPI.LocalExchangeRate_UKURS AS ExchangeRate_UKURS,
+  AccountingInvoicesKPI.TargetCurrency_TCURR,
 
 
 
   /* Overdue Amount */
   IF(
-    AccountingInvoicesKPI.AccountType_KOART = 'K' AND CURRENT_DATE() > AccountingInvoicesKPI.NetDueDate,
+    AccountingInvoicesKPI.AccountType_KOART = 'K' AND AccountingInvoicesKPI.IsOpenItem
+    AND CURRENT_DATE() > AccountingInvoicesKPI.NetDueDate,
     AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR,
     0
   ) AS OverdueAmountInSourceCurrency,
 
   IF(
-    AccountingInvoicesKPI.AccountType_KOART = 'K' AND CURRENT_DATE() > AccountingInvoicesKPI.NetDueDate,
-    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * CurrencyConversion.ExchangeRate_UKURS,
+    AccountingInvoicesKPI.AccountType_KOART = 'K' AND AccountingInvoicesKPI.IsOpenItem
+    AND CURRENT_DATE() > AccountingInvoicesKPI.NetDueDate,
+    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * AccountingInvoicesKPI.LocalExchangeRate_UKURS,
     0
   ) AS OverdueAmountInTargetCurrency,
 
 
   /* Outstanding But Not Overdue */
   IF(
-    AccountingInvoicesKPI.AccountType_KOART = 'K' AND CURRENT_DATE() <= AccountingInvoicesKPI.NetDueDate,
+    AccountingInvoicesKPI.AccountType_KOART = 'K' AND AccountingInvoicesKPI.IsOpenItem
+    AND CURRENT_DATE() <= AccountingInvoicesKPI.NetDueDate,
     AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR,
     0
   ) AS OutstandingButNotOverdueInSourceCurrency,
 
   IF(
-    AccountingInvoicesKPI.AccountType_KOART = 'K' AND CURRENT_DATE() <= AccountingInvoicesKPI.NetDueDate,
-    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * CurrencyConversion.ExchangeRate_UKURS,
+    AccountingInvoicesKPI.AccountType_KOART = 'K' AND AccountingInvoicesKPI.IsOpenItem
+    AND CURRENT_DATE() <= AccountingInvoicesKPI.NetDueDate,
+    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * AccountingInvoicesKPI.LocalExchangeRate_UKURS,
     0
   ) AS OutstandingButNotOverdueInTargetCurrency,
 
@@ -295,7 +409,7 @@ SELECT
     AccountingInvoicesKPI.AccountType_KOART = 'K'
     AND AccountingInvoicesKPI.PostingDateInTheDocument_BUDAT < CURRENT_DATE()
     AND AccountingInvoicesKPI.NetDueDate < CURRENT_DATE()
-    AND AccountingInvoicesKPI.ClearingDate_AUGDT IS NULL,
+    AND AccountingInvoicesKPI.IsOpenItem,
     AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR,
     0
   )
@@ -309,13 +423,13 @@ SELECT
     AccountingInvoicesKPI.AccountType_KOART = 'K'
     AND AccountingInvoicesKPI.PostingDateInTheDocument_BUDAT < CURRENT_DATE()
     AND AccountingInvoicesKPI.NetDueDate < CURRENT_DATE()
-    AND AccountingInvoicesKPI.ClearingDate_AUGDT IS NULL,
-    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * CurrencyConversion.ExchangeRate_UKURS,
+    AND AccountingInvoicesKPI.IsOpenItem,
+    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * AccountingInvoicesKPI.LocalExchangeRate_UKURS,
     0
   )
   + IF(
     AccountingInvoicesKPI.FollowOnDocumentType_REBZT = 'Z',
-    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * CurrencyConversion.ExchangeRate_UKURS,
+    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * AccountingInvoicesKPI.LocalExchangeRate_UKURS,
     0
   ) AS OverdueOnPastDateInTargetCurrency,
 
@@ -328,7 +442,7 @@ SELECT
 
   IF(
     AccountingInvoicesKPI.FollowOnDocumentType_REBZT = 'Z',
-    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * CurrencyConversion.ExchangeRate_UKURS,
+    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * AccountingInvoicesKPI.LocalExchangeRate_UKURS,
     0
   ) AS PartialPaymentsInTargetCurrency,
 
@@ -341,7 +455,7 @@ SELECT
 
   IF(
     AccountingInvoicesKPI.AccountType_KOART = 'K' AND AccountingInvoicesKPI.ClearingDate_AUGDT > AccountingInvoicesKPI.NetDueDate,
-    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * CurrencyConversion.ExchangeRate_UKURS,
+    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * AccountingInvoicesKPI.LocalExchangeRate_UKURS,
     0
   ) AS LatePaymentsInTargetCurrency,
 
@@ -349,7 +463,7 @@ SELECT
   IF(
     AccountingInvoicesKPI.AccountType_KOART = 'K'
     AND AccountingInvoicesKPI.NetDueDate BETWEEN CURRENT_DATE() AND DATE_ADD(CURRENT_DATE(), INTERVAL 14 DAY)
-    AND AccountingInvoicesKPI.ClearingDate_AUGDT IS NULL,
+    AND AccountingInvoicesKPI.IsOpenItem,
     AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR,
     0
   ) AS UpcomingPaymentsInSourceCurrency,
@@ -357,8 +471,8 @@ SELECT
   IF(
     AccountingInvoicesKPI.AccountType_KOART = 'K'
     AND AccountingInvoicesKPI.NetDueDate BETWEEN CURRENT_DATE() AND DATE_ADD(CURRENT_DATE(), INTERVAL 14 DAY)
-    AND AccountingInvoicesKPI.ClearingDate_AUGDT IS NULL,
-    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * CurrencyConversion.ExchangeRate_UKURS,
+    AND AccountingInvoicesKPI.IsOpenItem,
+    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * AccountingInvoicesKPI.LocalExchangeRate_UKURS,
     0
   ) AS UpcomingPaymentsInTargetCurrency,
 
@@ -371,7 +485,7 @@ SELECT
 
   IF(
     AccountingInvoicesKPI.AccountType_KOART = 'K' AND AccountingInvoicesKPI.ClearingDate_AUGDT > AccountingInvoicesKPI.NetDueDate,
-    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * CurrencyConversion.ExchangeRate_UKURS,
+    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * AccountingInvoicesKPI.LocalExchangeRate_UKURS,
     0
   ) * COALESCE(SAFE_CAST(VendorConfig.LowField_LOW AS INT64), 0) AS PotentialPenaltyInTargetCurrency,
 
@@ -387,18 +501,24 @@ SELECT
 
   IF(
     AccountingInvoicesKPI.AccountType_KOART = 'M' AND POOrderHistory.MovementType__inventoryManagement___BWART IN ('101', '501'),
-    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * CurrencyConversion.ExchangeRate_UKURS,
+    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * AccountingInvoicesKPI.LocalExchangeRate_UKURS,
     IF(
       AccountingInvoicesKPI.AccountType_KOART = 'M' AND POOrderHistory.MovementType__inventoryManagement___BWART IN ('102', '502'),
-      AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * CurrencyConversion.ExchangeRate_UKURS * -1, 0
+      AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * AccountingInvoicesKPI.LocalExchangeRate_UKURS * -1, 0
     )
   ) AS PurchaseInTargetCurrency,
 
   /* Parked Invoices */
-  IF(AccountingInvoicesKPI.Invstatus_RBSTAT = 'A', TRUE, FALSE) AS IsParkedInvoice,
+  AccountingInvoicesKPI.IsParkedStatus AS IsParkedInvoice,
 
-  /* Blocked Invoices */
-  IF(AccountingInvoicesKPI.PaymentBlockKey_ZLSPR IN ('A', 'B'), TRUE, FALSE) AS IsBlockedInvoice,
+  /* Blocked Invoices: open vendor items with any payment block key (T008), as SAP C_APPaymentBlockedInvoice.
+     Parked RBKP rows have no KOART and no ZLSPR, so they are never blocked. */
+  IF(
+    AccountingInvoicesKPI.AccountType_KOART = 'K'
+    AND COALESCE(TRIM(AccountingInvoicesKPI.PaymentBlockKey_ZLSPR), '') != ''
+    AND AccountingInvoicesKPI.IsOpenItem,
+    TRUE, FALSE
+  ) AS IsBlockedInvoice,
 
   /* Cash Discount Received */
   IF(
@@ -409,7 +529,7 @@ SELECT
 
   IF(
     AccountingInvoicesKPI.AccountingDocumenttype_BLART IN (${paymentDocTypes.map(x => `'${x}'`).join(', ')}) AND AccountingInvoicesKPI.TransactionKey_KTOSL = '${cashDiscountTransactionKey}',
-    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * CurrencyConversion.ExchangeRate_UKURS,
+    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * AccountingInvoicesKPI.LocalExchangeRate_UKURS,
     0
   ) AS CashDiscountReceivedInTargetCurrency,
 
@@ -422,7 +542,7 @@ SELECT
 
   IF(
     AccountingInvoicesKPI.PostingKey_BSCHL = '31',
-    (AccountingInvoicesKPI.AmountEligibleForCashDiscountInDocumentCurrency_SKFBT * CurrencyConversion.ExchangeRate_UKURS * AccountingInvoicesKPI.CashDiscountPercentage1_ZBD1P) / 100,
+    (AccountingInvoicesKPI.AmountEligibleForCashDiscountInDocumentCurrency_SKFBT * AccountingInvoicesKPI.DocumentExchangeRate_UKURS * AccountingInvoicesKPI.CashDiscountPercentage1_ZBD1P) / 100,
     0
   ) AS TargetCashDiscountInTargetCurrency,
 
@@ -435,43 +555,38 @@ SELECT
 
   IF(
     AccountingInvoicesKPI.Accounttype_KOART = 'K' AND AccountingInvoicesKPI.SpecialGlIndicator_UMSKZ = 'A',
-    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * CurrencyConversion.ExchangeRate_UKURS,
+    AccountingInvoicesKPI.AmountInLocalCurrency_DMBTR * AccountingInvoicesKPI.LocalExchangeRate_UKURS,
     0
   ) AS AmountOfOpenDebitItemsInTargetCurrency,
 
   /* Amount Of Return */
   IF(
-    POOrderHistory.MovementType__inventoryManagement___BWART = '122',
-    POOrderHistory.AmountInLocalCurrency_DMBTR * POOrderHistory.Quantity_MENGE,
+    AccountingInvoicesKPI.PurchaseOrderItemLineRank = 1,
+    POOrderHistory.ReturnAmountTimesQuantity,
     0
   ) AS AmountOfReturnInSourceCurrency,
 
   IF(
-    POOrderHistory.MovementType__inventoryManagement___BWART = '122',
-    POOrderHistory.AmountInLocalCurrency_DMBTR * CurrencyConversion.ExchangeRate_UKURS * POOrderHistory.Quantity_MENGE,
+    AccountingInvoicesKPI.PurchaseOrderItemLineRank = 1,
+    POOrderHistory.ReturnAmountTimesQuantity * AccountingInvoicesKPI.LocalExchangeRate_UKURS,
     0
   ) AS AmountOfReturnInTargetCurrency
 
-FROM AccountingInvoicesKPI
+FROM AccountingInvoicesRated AS AccountingInvoicesKPI
 LEFT OUTER JOIN Vendors
   ON
     AccountingInvoicesKPI.Client_MANDT = Vendors.Client_MANDT
     AND AccountingInvoicesKPI.AccountNumberOfVendorOrCreditor_LIFNR = Vendors.AccountNumberOfVendorOrCreditor_LIFNR
 LEFT OUTER JOIN
   ${ctx.ref(moduleConfig.sources.sapMasterData.datasetId, 'VendorConfig')} AS VendorConfig
-  ON Vendors.AccountNumberOfVendorOrCreditor_LIFNR = ARRAY_REVERSE(SPLIT(VendorConfig.NameOfVariantVariable_NAME, '_'))[SAFE_OFFSET(0)]
-LEFT JOIN ${ctx.ref(moduleConfig.sources.sapPurchasing.datasetId, 'PurchaseDocumentsHistory')} AS POOrderHistory
+  ON Vendors.Client_MANDT = VendorConfig.Client_MANDT
+    AND Vendors.AccountNumberOfVendorOrCreditor_LIFNR = ARRAY_REVERSE(SPLIT(VendorConfig.NameOfVariantVariable_NAME, '_'))[SAFE_OFFSET(0)]
+LEFT JOIN POOrderHistory
   ON
     AccountingInvoicesKPI.Client_MANDT = POOrderHistory.Client_MANDT
     AND AccountingInvoicesKPI.PurchasingDocumentNumber_EBELN = POOrderHistory.PurchasingDocumentNumber_EBELN
     AND AccountingInvoicesKPI.ItemNumberOfPurchasingDocument_EBELP = POOrderHistory.ItemNumberOfPurchasingDocument_EBELP
     AND AccountingInvoicesKPI.FiscalYear_GJAHR = POOrderHistory.MaterialDocumentYear_GJAHR
     AND AccountingInvoicesKPI.ObjectKey_AWKEY = CONCAT(POOrderHistory.NumberOfMaterialDocument_BELNR, POOrderHistory.MaterialDocumentYear_GJAHR)
-
-LEFT JOIN CurrencyConversion
-  ON
-    AccountingInvoicesKPI.Client_MANDT = CurrencyConversion.Client_MANDT
-    AND AccountingInvoicesKPI.CurrencyKey_WAERS = CurrencyConversion.FromCurrency_FCURR
-    AND AccountingInvoicesKPI.PostingDateInTheDocument_BUDAT = CurrencyConversion.ConvDate
 `
 );

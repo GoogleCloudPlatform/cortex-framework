@@ -147,7 +147,7 @@ fields:
 - name: "fmfgus_key"
   description: "Us Government Fields"
 - name: "dataaging"
-  description: "Dataaging"
+  description: "Data Filter Value for Data Aging"
 - name: "egrup"
   description: "Equity Group"
 - name: "vname"

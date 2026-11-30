@@ -20,15 +20,15 @@ description: This view is based on SAP S/4HANA or SAP ECC Controlling (CO) modul
   trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: profit_center_prctr
-    description: Profit Center, PK
+    description: Profit Center
   - name: valid_to_date_datbi
-    description: Valid to, PK
+    description: Valid to
   - name: controlling_area_kokrs
-    description: Controlling Area, PK
+    description: Controlling Area
   - name: language_spras
-    description: Language Key of Description, PK
+    description: Language Key of Description
   - name: valid_from_date_datab
     description: Valid From
   - name: created_on_ersda

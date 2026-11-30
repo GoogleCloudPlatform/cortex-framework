@@ -18,11 +18,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Mana
   for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: company_code_bukrs
-    description: Company Code, PK
+    description: Company Code
   - name: transaction_rfha
-    description: Transaction, PK
+    description: Transaction
   - name: entered_by_cruser
     description: Entered by
   - name: entered_on_dcrdat

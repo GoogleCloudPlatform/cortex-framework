@@ -19,7 +19,6 @@ description: This data product includes information about SAP asset documents fr
   analysis of asset transaction types, postings, and master data configurations. It
   serves as a foundational component for asset lifecycle tracking and financial reporting.
 category: source_aligned_product
-type: asset_documents
 dependencies:
   sapModule:
     supportedVersions:
@@ -44,3 +43,6 @@ dependencies:
       - faat_plan_values
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module: sap_fi

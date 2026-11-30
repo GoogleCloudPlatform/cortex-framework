@@ -20,7 +20,6 @@ description: This data product includes information about SAP accounts payable f
   including vendor ledger accounting, payment terms optimization, and liability tracking,
   supporting enterprise cash-flow analytics and automated reconciliation pipelines.
 category: source_aligned_product
-type: accounts_payable
 dependencies:
   sapModule:
     supportedVersions:
@@ -35,5 +34,9 @@ dependencies:
       - bseg
       common:
       - bkpf
+      - tcurx
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module: sap_fi

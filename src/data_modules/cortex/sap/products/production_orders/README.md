@@ -17,7 +17,26 @@ This data product exposes the following BigQuery data assets:
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
 | `production_order_header` | This view is based on SAP S/4HANA or SAP ECC Production Planning (PP) module in the Manufacturing domain and provides Scheduled dates, supervisor keys, quantities, and statuses of production orders The data is captured at the granularity of Client (System) and Order Number, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `production_order_item` | This view is based on SAP S/4HANA or SAP ECC Production Planning (PP) module in the Manufacturing domain and provides Item-level material numbers, plants, batch assignments, and goods receipt values The data is captured at the granularity of Client (System), Order Number, and Order Item Number, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |## 3. Data Foundation & Source Tables
+| `production_order_item` | This view is based on SAP S/4HANA or SAP ECC Production Planning (PP) module in the Manufacturing domain and provides Item-level material numbers, plants, batch assignments, and goods receipt values The data is captured at the granularity of Client (System), Order Number, and Order Item Number, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
+
+```mermaid
+erDiagram
+    production_order_header {
+        string client_mandt PK
+        string order_number_aufnr PK
+    }
+    production_order_item {
+        string client_mandt PK
+        string order_number_aufnr PK
+        string order_item_number_posnr PK
+    }
+
+    production_order_header ||--o{ production_order_item : "joins"
+```
+
+## 3. Data Foundation & Source Tables
 
 To build these assets, the following source tables must be available in the data foundation layer:
 
@@ -58,21 +77,9 @@ To build these assets, the following source tables must be available in the data
 
 *   **Decimal Shifts (Currency):** Uses `currencyDecimalShift` helper joined to `tcurx` to adjust decimal representation of goods received values (`afpo.wewrt`).
 
-## 5. Unit Testing & Validation
-
-Each data product includes dedicated unit tests to validate schema correctness, filters, and transformations.
-
-*   **Test File:** `tests/unit/cortex/test_production_orders.py`
-*   **Key Validation Points:**
-    *   **Join keys integrity:** Ensures joins do not lead to row multiplication.
-    *   **Currency Conversion:** Validates correct shifting of currency values based on `tcurx`.
-*   **How to Run Tests:**
-    ```shell
-    pytest tests/unit/cortex/test_production_orders.py
-    ```
-
-## 6. Change Log
+## 5. Change Log
 
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 2026-06-29 | Feature | Initial creation of the Production Orders data product. |
+| 2026-11-12 | Bugfix | Removed non-core SAP add-on (`fsh_*`) fields from `production_order_header` (`afko`) and `production_order_item` (`afpo`) definitions and annotations. Existing 7.0 incremental deployments should run a one-time full refresh (`--full-refresh`) to drop the removed columns from the target schema. |

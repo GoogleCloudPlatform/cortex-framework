@@ -18,13 +18,13 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   Purchasing Document Type, and Language Key, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: purch_document_category_bstyp
-    description: Purchasing Document Category, PK
+    description: Purchasing Document Category
   - name: purchasing_document_type_bsart
-    description: Purchasing Document Type, PK
+    description: Purchasing Document Type
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: purchasing_document_type_description_batxt
     description: Document Type Description
   - name: control_indicator_bsakz
@@ -125,28 +125,6 @@ fields:
     description: Global/Local Group May Be Undone
   - name: tolerance_key_tolsl
     description: Tolerance Key
-  - name: vas_active_flag_fsh_vas_act
-    description: Value-Added Service Active Flag
-  - name: determination_procedure_fsh_vas_kalsm
-    description: Determination Procedure
-  - name: vas_deletion_criteria_fsh_vas_del
-    description: Value-Added Service Deletion Criteria
-  - name: vas_determination_date_fsh_vas_detdt
-    description: Value-Added Service Determination Date
-  - name: excl_return_items_fsh_excl_return
-    description: Exclude Return Items
-  - name: determination_procedure_fsh_var_kalsm
-    description: Determination Procedure
-  - name: determination_procedure_fsh_dpr_detpro
-    description: Determination Procedure
-  - name: generic_material_creation_fsh_po_idoc
-    description: Generic Material Creation
-  - name: vas_quantity_correlation_fsh_vas_corr
-    description: Value-Added Service Quantity Correlation
-  - name: auto_distribution_fsh_auto_dc
-    description: Auto Distribution
-  - name: variants_optional_fsh_vm_act
-    description: Variants Optional
   - name: contract_consumption_by_po_items_rfm_contract_cons
     description: Contract Consumption by PO Items
   - name: contract_determination_for_po_items_rfm_contract_detr

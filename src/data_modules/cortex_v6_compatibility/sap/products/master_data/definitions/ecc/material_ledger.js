@@ -19,16 +19,19 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const currencyHelper = require("includes/cortex_v6_compatibility_currency.js");
 
+const materializationType = tableConfig.materializationType || "view";
+
 const publishConfig = publish_config.getPublishConfig(
-  "view",
+  materializationType,
   tableConfig,
   moduleConfig,
   []
 );
 
-publish("material_ledger", { ...publishConfig, name: "MaterialLedger" }).query(
+publisher.publish("material_ledger", publishConfig).query(
   (ctx) => `
 WITH currency_decimal AS (
   ${currencyHelper.getCurrencyDecimalCTE(ctx, moduleConfig.sources.sapModule.datasetId)}

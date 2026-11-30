@@ -19,7 +19,6 @@ description: This data product includes information about SAP fixed assets from 
   across the enterprise. It supports compliance auditing, CAPEX (Capital Expenditure)
   tracking, and strategic asset depreciation modeling.
 category: source_aligned_product
-type: fixed_assets
 dependencies:
   sapModule:
     supportedVersions:
@@ -40,3 +39,6 @@ dependencies:
       - t098t
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module: sap_fi

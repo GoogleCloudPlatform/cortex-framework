@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -30,14 +31,14 @@ const publishConfig = publish_config.getPublishConfig(
   ["client_mandt", "controlling_area_kokrs", "cost_center_kostl", "valid_to_datbi", "language_spras"]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 SELECT
   csks.mandt AS client_mandt,
   csks.kokrs AS controlling_area_kokrs,
   csks.kostl AS cost_center_kostl,
   csks.datbi AS valid_to_datbi,
-  cskt.spras AS language_spras,
+  COALESCE(cskt.spras, '') AS language_spras,
   csks.datab AS valid_from_datab,
   csks.bkzkp AS lock_indicator_for_actual_primary_postings_bkzkp,
   csks.pkzkp AS lock_indicator_for_plan_primary_costs_pkzkp,
@@ -127,4 +128,14 @@ ${sql_helper.buildDynamicWhere([
   incremental.getFilter(ctx, ["csks", "cskt"])
 ])}
 `
+).postOps((ctx) =>
+  materializationType === "incremental" && ctx.incremental()
+    ? [
+        sql_helper.buildSentinelCleanupPostOp(
+          ctx.self(),
+          ["client_mandt", "controlling_area_kokrs", "cost_center_kostl", "valid_to_datbi"],
+          ["language_spras"]
+        ),
+      ]
+    : []
 );

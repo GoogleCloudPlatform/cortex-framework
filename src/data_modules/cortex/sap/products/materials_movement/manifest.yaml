@@ -19,7 +19,6 @@ description: This data product includes information about SAP materials movement
   physical and logical inventory transfers. It facilitates real-time inventory velocity
   analyses, shrinkage auditing, and warehouse flow optimization.
 category: source_aligned_product
-type: materials_movement
 dependencies:
   sapModule:
     supportedVersions:
@@ -36,3 +35,6 @@ dependencies:
       - t156t
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: supply_chain
+  sap_module: sap_mm

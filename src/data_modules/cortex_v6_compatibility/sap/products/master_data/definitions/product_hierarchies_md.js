@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const materializationType = tableConfig.materializationType || "table";
 
@@ -29,7 +30,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("product_hierarchies_md", { ...publishConfig, name: "ProductHierarchiesMD" }).query(
+publisher.publish("product_hierarchies_md", publishConfig).query(
   (ctx) => `
 SELECT t179.mandt AS Client_MANDT,
   t179.prodh AS Hierarchy_PRODH,

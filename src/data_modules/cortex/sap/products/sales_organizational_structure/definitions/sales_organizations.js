@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -34,12 +35,12 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 SELECT
   tvko.mandt as client_mandt,
   tvko.vkorg as sales_organization_vkorg,
-  tvkot.spras as language_key_spras,
+  COALESCE(tvkot.spras, '') as language_key_spras,
   tvkot.vtext as name_vtext,
   tvko.waers as statistics_currency_waers,
   tvko.bukrs as company_code_bukrs,
@@ -79,5 +80,15 @@ LEFT JOIN
 ${sql_helper.buildDynamicWhere([
   incremental.getFilter(ctx, ["tvko", "tvkot"])
 ])}
-`,
+`
+).postOps((ctx) =>
+  materializationType === "incremental" && ctx.incremental()
+    ? [
+        sql_helper.buildSentinelCleanupPostOp(
+          ctx.self(),
+          ["client_mandt", "sales_organization_vkorg"],
+          ["language_key_spras"]
+        ),
+      ]
+    : []
 );

@@ -20,7 +20,6 @@ description: This data product includes information about SAP universal journal 
   corporate fiscal consolidation, cost center controlling, and AI-driven variance
   analyses.
 category: source_aligned_product
-type: universal_journal
 dependencies:
   sapModule:
     supportedVersions:
@@ -38,3 +37,8 @@ dependencies:
       - tcurx
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module:
+  - sap_co
+  - sap_fi

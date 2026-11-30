@@ -18,11 +18,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Production Planning (P
   and Status, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: object_number_objnr
-    description: Object Number, PK
+    description: Object Number
   - name: status_stat
-    description: Status, PK
+    description: Status
   - name: status_inactive_inact
     description: Status Inactive Flag
   - name: change_number_chgnr

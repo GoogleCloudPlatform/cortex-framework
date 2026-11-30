@@ -257,7 +257,7 @@ fields:
 - name: "output_control_is_active"
   description: "Output Control"
 - name: "dataaging"
-  description: "Dataaging"
+  description: "Data Filter Value for Data Aging"
 - name: "pernr"
   description: "Personnel Number"
 - name: "status_group"

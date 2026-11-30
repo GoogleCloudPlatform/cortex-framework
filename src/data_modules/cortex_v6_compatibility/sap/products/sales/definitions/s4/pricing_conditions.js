@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const currencyHelper = require("includes/cortex_v6_compatibility_currency.js");
 const dateHelper = require("includes/cortex_v6_compatibility_date.js");
 
@@ -31,7 +32,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("pricing_conditions", { ...publishConfig, name: "PricingConditions" }).query(
+publisher.publish("pricing_conditions", publishConfig).query(
   (ctx) => `
 WITH
   currency_decimal AS (

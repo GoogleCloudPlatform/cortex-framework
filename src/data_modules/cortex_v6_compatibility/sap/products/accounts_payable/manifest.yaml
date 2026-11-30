@@ -14,7 +14,6 @@
 
 displayName: Cortex V6 Compatibility Accounts Payable
 description: Backward-compatible Accounts Payable data product from Cortex V6.
-type: accounts_payable
 category: consumption_product
 dependencies:
   sapMasterData:
@@ -42,3 +41,6 @@ dependencies:
         - rbco
         - rbkp
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module: sap_fi

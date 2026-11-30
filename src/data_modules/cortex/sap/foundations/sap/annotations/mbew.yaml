@@ -227,7 +227,7 @@ fields:
 - name: "bwpei"
   description: "Price Unit"
 - name: "mbrue"
-  description: "Mbrue"
+  description: "Fiscal Year of Previous Physical Inventory"
 - name: "oklas"
   description: "Vc: Spec Stk At Vdr"
 - name: "dummy_val_incl_eew_ps"

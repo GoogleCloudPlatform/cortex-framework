@@ -19,16 +19,19 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const profitCenterHierarchySubclass = moduleConfig.moduleSettings?.profitCenterHierarchySubclass || 'A000';
 
+const materializationType = tableConfig.materializationType || "view";
+
 const publishConfig = publish_config.getPublishConfig(
-  "view",
+  materializationType,
   tableConfig,
   moduleConfig,
   []
 );
 
-publish("profit_centers", { ...publishConfig, name: "profit_centers" }).query(
+publisher.publish("profit_centers", publishConfig).query(
   (ctx) => `
 WITH RECURSIVE
   parent_child AS (

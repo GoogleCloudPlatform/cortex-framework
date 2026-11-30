@@ -1,0 +1,148 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales
+  domain and provides Opportunities (`Opportunity`) transactional data, including
+  commercial sales pipeline deals, revenue amounts in both transaction and corporate
+  currencies, expected deal probabilities and close dates, pipeline stages and forecast
+  categories, parent account linkage and resolved account name, resolved marketing
+  campaign and price book names, primary contact linkage and resolved contact name,
+  resolved opportunity owner details, calendar date dimensions, and audit metadata.
+  The data is captured at the granularity of Opportunity Identifier (`opportunity_id`),
+  ensuring a unique audit trail for every record.
+fields:
+  - name: opportunity_id
+    description: 'Unique 18-Character Salesforce Opportunity Record Identifier'
+  - name: is_deleted
+    description: 'Indicator: Opportunity Record Has Been Soft-Deleted'
+  - name: account_id
+    description: 'Identifier of the Parent Account Associated with the Opportunity'
+  - name: account_name
+    description: 'Name of the Parent Account Associated with the Opportunity'
+  - name: record_type_id
+    description: 'Identifier of the Record Type Assigned to the Opportunity'
+  - name: name
+    description: 'Display Name of the Commercial Sales Opportunity'
+  - name: description
+    description: 'Detailed Text Description of the Opportunity Scope and Commercial Context'
+  - name: stage_name
+    description: 'Current Sales Pipeline Stage Name of the Opportunity'
+  - name: amount
+    description: 'Estimated or Final Total Sale Amount of the Opportunity in Transaction Currency'
+  - name: currency_iso_code
+    description: 'Three-Letter ISO 4217 Currency Code Associated with the Opportunity'
+  - name: amount_corporate_currency
+    description: 'Estimated or Final Total Sale Amount of the Opportunity Converted to Corporate Currency'
+  - name: corporate_currency_code
+    description: 'Three-Letter ISO 4217 Corporate Currency Code Configured in Salesforce'
+  - name: probability
+    description: 'Percentage Likelihood That the Opportunity Will Close Successfully'
+  - name: close_date
+    description: 'Expected or Actual Date When the Opportunity Closes'
+  - name: type
+    description: 'Commercial Classification of the Opportunity (New Business, Existing Business, Renewal)'
+  - name: next_step
+    description: 'Description of the Next Planned Commercial Task or Follow-Up Action to Close the Opportunity'
+  - name: lead_source
+    description: 'Source Channel from Which the Opportunity Originated'
+  - name: is_closed
+    description: 'Indicator: Opportunity Has Reached a Closed Stage (Closed Won or Closed Lost)'
+  - name: is_won
+    description: 'Indicator: Opportunity Has Been Closed as Won'
+  - name: forecast_category
+    description: 'System Forecast Category Code Derived from the Opportunity Stage'
+  - name: forecast_category_name
+    description: 'Display Name of the Forecast Category Associated with the Opportunity Stage'
+  - name: campaign_id
+    description: 'Identifier of the Primary Marketing Campaign Credited with Influencing the Opportunity'
+  - name: campaign_name
+    description: 'Name of the Primary Marketing Campaign Credited with Influencing the Opportunity'
+  - name: has_opportunity_line_item
+    description: 'Indicator: Product Line Items Are Associated with the Opportunity'
+  - name: pricebook2_id
+    description: 'Identifier of the Price Book Catalog Associated with the Opportunity'
+  - name: pricebook_name
+    description: 'Name of the Price Book Catalog Associated with the Opportunity'
+  - name: owner_id
+    description: 'Identifier of the User Who Owns the Opportunity Record'
+  - name: owner_name
+    description: 'Full Display Name of the User Who Owns the Opportunity Record'
+  - name: owner_username
+    description: 'Login Username of the User Who Owns the Opportunity Record'
+  - name: created_date
+    description: 'Date and Time When the Opportunity Record Was Created'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Opportunity Record'
+  - name: last_modified_date
+    description: 'Date and Time When the Opportunity Record Was Last Modified'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified the Opportunity Record'
+  - name: last_activity_date
+    description: 'Due Date of the Most Recent Logged Event or Closed Task on the Opportunity'
+  - name: push_count
+    description: 'Count of Times the Opportunity Close Date Has Been Pushed Out to a Later Calendar Period'
+  - name: last_stage_change_date
+    description: 'Date and Time When the Sales Pipeline Stage of the Opportunity Was Last Changed'
+  - name: fiscal_quarter
+    description: 'Fiscal Quarter Number Derived from the Opportunity Close Date'
+  - name: fiscal_year
+    description: 'Fiscal Year Number Derived from the Opportunity Close Date'
+  - name: fiscal
+    description: 'Formatted Fiscal Year and Fiscal Period String Associated with the Opportunity Close Date'
+  - name: contact_id
+    description: 'Identifier of the Primary Contact Associated with the Opportunity'
+  - name: contact_name
+    description: 'Full Display Name of the Primary Contact Associated with the Opportunity'
+  - name: last_viewed_date
+    description: 'Date and Time When the Opportunity Record Was Last Viewed by the Current User'
+  - name: last_referenced_date
+    description: 'Date and Time When the Opportunity Record Was Last Referenced by the Current User'
+  - name: synced_quote_id
+    description: 'Identifier of the Quote Currently Synchronized with the Opportunity'
+  - name: has_open_activity
+    description: 'Indicator: Opportunity Has Open Tasks or Scheduled Events'
+  - name: has_overdue_task
+    description: 'Indicator: Opportunity Has Open Tasks with a Past Due Date'
+  - name: last_amount_changed_history_id
+    description: 'Identifier of the Opportunity History Record Recording the Most Recent Change to the Opportunity Amount'
+  - name: last_close_date_changed_history_id
+    description: 'Identifier of the Opportunity History Record Recording the Most Recent Change to the Opportunity Close Date'
+  - name: year_of_created_date
+    description: 'Calendar Year of the Opportunity Creation Date'
+  - name: month_of_created_date
+    description: 'Calendar Month of the Opportunity Creation Date'
+  - name: quarter_of_created_date
+    description: 'Calendar Quarter of the Opportunity Creation Date'
+  - name: week_of_created_date
+    description: 'Calendar Week of the Opportunity Creation Date'
+  - name: year_of_last_stage_change_date
+    description: 'Calendar Year of the Most Recent Opportunity Stage Change Date'
+  - name: month_of_last_stage_change_date
+    description: 'Calendar Month of the Most Recent Opportunity Stage Change Date'
+  - name: quarter_of_last_stage_change_date
+    description: 'Calendar Quarter of the Most Recent Opportunity Stage Change Date'
+  - name: week_of_last_stage_change_date
+    description: 'Calendar Week of the Most Recent Opportunity Stage Change Date'
+  - name: year_of_close_date
+    description: 'Calendar Year of the Opportunity Close Date'
+  - name: month_of_close_date
+    description: 'Calendar Month of the Opportunity Close Date'
+  - name: quarter_of_close_date
+    description: 'Calendar Quarter of the Opportunity Close Date'
+  - name: week_of_close_date
+    description: 'Calendar Week of the Opportunity Close Date'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

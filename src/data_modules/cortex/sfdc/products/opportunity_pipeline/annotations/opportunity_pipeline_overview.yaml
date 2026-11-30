@@ -1,0 +1,161 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales
+  domain and provides the aggregated Opportunity Pipeline Overview consumption model,
+  delivering opportunity counts, win rates, pipeline risk and hygiene indicators,
+  buying-committee and multi-threading coverage measures, corporate currency sale
+  and expected revenue values, product line-item bundling and discount realization
+  totals, and stage progression and deal velocity measures (including additive numerators
+  alongside averages) across open, won, and lost cohorts keyed by deterministic cohort
+  identifier (`overview_id`).
+fields:
+  - name: overview_id
+    description: 'Deterministic Cohort Surrogate Key Derived from the Overview Grouping Dimensions'
+  - name: account_type
+    description: 'Classification Type of the Parent Account (Customer, Prospect, Partner)'
+  - name: account_industry
+    description: 'Primary Industry Classification of the Parent Account'
+  - name: account_billing_country
+    description: 'Billing Country of the Parent Account'
+  - name: opportunity_record_type_name
+    description: 'Display Name of the Record Type Assigned to the Opportunity'
+  - name: opportunity_type
+    description: 'Commercial Classification of the Opportunity (New Business, Existing Business, Renewal)'
+  - name: lead_source
+    description: 'Source Channel from Which the Opportunity Originated'
+  - name: primary_product_family
+    description: 'Product Family of the Highest-Value Product Line Item on the Opportunity'
+  - name: fiscal_year
+    description: 'Fiscal Year Number Derived from the Opportunity Close Date'
+  - name: fiscal_quarter
+    description: 'Fiscal Quarter Number Derived from the Opportunity Close Date'
+  - name: opportunity_created_date
+    description: 'First Day of the Calendar Month When the Opportunity Cohort Was Created'
+  - name: opportunity_created_year
+    description: 'Calendar Year of the Opportunity Creation Date'
+  - name: opportunity_created_quarter
+    description: 'Calendar Quarter of the Opportunity Creation Date'
+  - name: opportunity_created_month
+    description: 'Calendar Month of the Opportunity Creation Date'
+  - name: opportunity_close_date
+    description: 'First Day of the Calendar Month When the Opportunity Cohort Closes'
+  - name: opportunity_closed_year
+    description: 'Calendar Year of the Opportunity Close Date'
+  - name: opportunity_closed_quarter
+    description: 'Calendar Quarter of the Opportunity Close Date'
+  - name: opportunity_closed_month
+    description: 'Calendar Month of the Opportunity Close Date'
+  - name: currency_iso_code
+    description: 'Three-Letter ISO 4217 Transaction Currency Code of the Opportunity'
+  - name: corporate_currency_code
+    description: 'Three-Letter ISO 4217 Corporate Currency Code'
+  - name: num_of_opportunities
+    description: 'Total Count of Active Opportunities in the Cohort'
+  - name: num_of_open_opportunities
+    description: 'Total Count of Open Opportunities in the Cohort'
+  - name: num_of_won_opportunities
+    description: 'Total Count of Closed-Won Opportunities in the Cohort'
+  - name: num_of_lost_opportunities
+    description: 'Total Count of Closed-Lost Opportunities in the Cohort'
+  - name: opportunity_win_rate_percentage
+    description: 'Percentage of Closed Opportunities in the Cohort That Were Closed as Won'
+  - name: num_of_pushed_opportunities
+    description: 'Total Count of Opportunities Whose Close Date Has Been Pushed Out'
+  - name: num_of_overdue_open_opportunities
+    description: 'Total Count of Open Opportunities with a Past Target Close Date'
+  - name: num_of_stalled_opportunities
+    description: 'Total Count of Open Opportunities Stalled Without Recent Activity or Stage Progression'
+  - name: num_of_opportunities_with_overdue_tasks
+    description: 'Total Count of Opportunities with Overdue Tasks'
+  - name: total_opportunities_value
+    description: 'Total Sale Amount of All Opportunities in Corporate Currency'
+  - name: total_open_opportunities_value
+    description: 'Total Sale Amount of Open Opportunities in Corporate Currency'
+  - name: total_won_opportunities_value
+    description: 'Total Sale Amount of Closed-Won Opportunities in Corporate Currency'
+  - name: total_lost_opportunities_value
+    description: 'Total Sale Amount of Closed-Lost Opportunities in Corporate Currency'
+  - name: total_expected_value
+    description: 'Total Probability-Weighted Expected Revenue of All Opportunities in Corporate Currency'
+  - name: total_open_expected_value
+    description: 'Total Probability-Weighted Expected Revenue of Open Opportunities in Corporate Currency'
+  - name: total_contact_role_count
+    description: 'Total Count of Active Buying-Committee Contact Roles Across Opportunities'
+  - name: avg_contact_roles_per_opportunity
+    description: 'Average Number of Active Buying-Committee Contact Roles per Opportunity'
+  - name: num_of_single_threaded_open_opportunities
+    description: 'Total Count of Open Opportunities Engaged at or Below the Configured Single-Threaded Contact Threshold'
+  - name: total_single_threaded_open_opportunities_value
+    description: 'Total Sale Amount of Single-Threaded Open Opportunities in Corporate Currency'
+  - name: num_of_open_opportunities_missing_decision_maker
+    description: 'Total Count of Open Opportunities Without a Decision Maker or Economic Buyer Contact Role'
+  - name: total_open_opportunities_missing_decision_maker_value
+    description: 'Total Sale Amount of Open Opportunities Missing a Decision Maker or Economic Buyer in Corporate Currency'
+  - name: num_of_open_opportunities_without_contacts
+    description: 'Total Count of Open Opportunities with Zero Associated Buying-Committee Contacts'
+  - name: total_line_item_count
+    description: 'Total Count of Active Product Line Items Across Opportunities'
+  - name: total_line_item_quantity
+    description: 'Total Product Quantity Across Active Opportunity Line Items'
+  - name: total_list_price_value
+    description: 'Total Extended List Price Amount Across Active Opportunity Line Items in Corporate Currency'
+  - name: total_line_item_sale_value
+    description: 'Total Contracted Extended Sale Amount Across Active Opportunity Line Items in Corporate Currency'
+  - name: total_discount_value
+    description: 'Total Discount Amount Across Active Opportunity Line Items in Corporate Currency'
+  - name: num_of_open_opportunities_without_line_items
+    description: 'Total Count of Open Opportunities Without Associated Active Product Line Items'
+  - name: total_unitemized_open_opportunities_value
+    description: 'Total Sale Amount of Open Opportunities Without Active Product Line Items in Corporate Currency'
+  - name: num_of_discounted_opportunities
+    description: 'Total Count of Opportunities with a Positive Line-Item Discount'
+  - name: num_of_multi_product_opportunities
+    description: 'Total Count of Opportunities Bundling More Than One Distinct Catalog Product'
+  - name: total_distinct_product_count
+    description: 'Sum of Distinct Catalog Product Counts Across Opportunities in the Cohort'
+  - name: avg_distinct_products_per_opportunity
+    description: 'Average Number of Distinct Catalog Products per Opportunity'
+  - name: total_opportunity_age_days
+    description: 'Sum of Opportunity Sales Cycle or Open Age Duration in Days Across the Cohort'
+  - name: avg_opportunity_age_days
+    description: 'Average Opportunity Sales Cycle or Open Age Duration in Days'
+  - name: total_days_in_current_stage
+    description: 'Sum of Elapsed Days Spent in the Current Pipeline Stage Across Open Opportunities in the Cohort'
+  - name: avg_days_in_current_stage
+    description: 'Average Number of Elapsed Days Spent in the Current Pipeline Stage for Open Opportunities'
+  - name: total_distinct_stages_visited
+    description: 'Sum of Distinct Pipeline Stages Visited Across Opportunities in the Cohort'
+  - name: avg_distinct_stages_visited
+    description: 'Average Number of Distinct Pipeline Stages Visited Across Opportunity History'
+  - name: total_close_date_pushes
+    description: 'Total Number of Historical Close Date Push Transitions Across Opportunities'
+  - name: total_initial_opportunities_value
+    description: 'Total Initial Recorded Opportunity Amount in Corporate Currency'
+  - name: total_pipeline_expansion_value
+    description: 'Total Positive Net Amount Expansion Across Opportunities in Corporate Currency'
+  - name: total_pipeline_contraction_value
+    description: 'Total Negative Net Amount Contraction Across Opportunities in Corporate Currency'
+  - name: num_of_expanded_opportunities
+    description: 'Total Count of Opportunities Whose Current Amount Exceeds Their Initial Recorded Amount'
+  - name: num_of_contracted_opportunities
+    description: 'Total Count of Opportunities Whose Current Amount Is Lower Than Their Initial Recorded Amount'
+  - name: total_stalled_open_opportunities_value
+    description: 'Total Sale Amount of Stalled Open Opportunities in Corporate Currency'
+  - name: total_overdue_open_opportunities_value
+    description: 'Total Sale Amount of Open Opportunities with a Past Target Close Date in Corporate Currency'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

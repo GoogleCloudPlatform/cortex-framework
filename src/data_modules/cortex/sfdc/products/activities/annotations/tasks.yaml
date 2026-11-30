@@ -1,0 +1,131 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud and Service Cloud modules
+  in the Sales domain and provides Tasks (`Task`) activity data, including assigned
+  to-do items, follow-up actions, logged calls and emails, polymorphic contact/lead
+  (`who_id`) and related record (`what_id`) references with resolved object types,
+  display names, and typed foreign keys (`contact_id`, `lead_id`, `opportunity_id`,
+  `case_id`, `campaign_id`), rolled-up parent account linkage and resolved account
+  name, resolved task owner details, computer telephony integration call telemetry,
+  reminder settings, task recurrence schedules, completion timestamps, and audit metadata.
+  The data is captured at the granularity of Task Identifier (`task_id`), ensuring
+  a unique audit trail for every record.
+fields:
+  - name: task_id
+    description: 'Unique 18-Character Salesforce Task Record Identifier'
+  - name: who_id
+    description: 'Polymorphic Identifier of the Associated Contact or Lead Record'
+  - name: who_type
+    description: 'Resolved Salesforce Object Type of the Associated Contact or Lead Record'
+  - name: who_name
+    description: 'Resolved Full Display Name of the Associated Contact or Lead Record'
+  - name: contact_id
+    description: 'Resolved Identifier of the Associated Contact Record'
+  - name: lead_id
+    description: 'Resolved Identifier of the Associated Lead Record'
+  - name: what_id
+    description: 'Polymorphic Identifier of the Related Account, Opportunity, Case, Campaign, or Custom Record'
+  - name: what_type
+    description: 'Resolved Salesforce Object Type of the Related Account, Opportunity, Case, Campaign, or Custom Record'
+  - name: what_name
+    description: 'Resolved Display Name or Subject of the Related Account, Opportunity, Case, or Campaign Record'
+  - name: opportunity_id
+    description: 'Resolved Identifier of the Related Opportunity Record'
+  - name: case_id
+    description: 'Resolved Identifier of the Related Case Record'
+  - name: campaign_id
+    description: 'Resolved Identifier of the Related Campaign Record'
+  - name: subject
+    description: 'Subject Line or Summary Title of the Task Activity'
+  - name: activity_date
+    description: 'Scheduled Due Date of the Task Activity'
+  - name: status
+    description: 'Current Lifecycle Status of the Task'
+  - name: priority
+    description: 'Assigned Priority Level of the Task'
+  - name: is_high_priority
+    description: 'Indicator: Task Priority Level Is Marked as High'
+  - name: owner_id
+    description: 'Identifier of the User or Queue Assigned to the Task'
+  - name: owner_name
+    description: 'Full Display Name of the User Assigned to the Task'
+  - name: owner_username
+    description: 'Login Username of the User Assigned to the Task'
+  - name: description
+    description: 'Detailed Text Comments and Notes About the Task Activity'
+  - name: currency_iso_code
+    description: 'Three-Letter ISO 4217 Currency Code Associated with the Task Record'
+  - name: is_deleted
+    description: 'Indicator: Task Record Has Been Soft-Deleted'
+  - name: account_id
+    description: 'Identifier of the Rolled-Up Parent Account Associated with the Task'
+  - name: account_name
+    description: 'Name of the Rolled-Up Parent Account Associated with the Task'
+  - name: is_closed
+    description: 'Indicator: Task Has Reached a Completed or Closed Status'
+  - name: created_date
+    description: 'Date and Time When the Task Record Was Created'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Task Record'
+  - name: last_modified_date
+    description: 'Date and Time When the Task Record Was Last Modified'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified the Task Record'
+  - name: is_archived
+    description: 'Indicator: Task Activity Record Has Been Archived by Salesforce'
+  - name: call_duration_in_seconds
+    description: 'Duration of the Logged Call in Seconds'
+  - name: call_type
+    description: 'Direction Type of the Logged Call Such as Inbound, Outbound, or Internal'
+  - name: call_disposition
+    description: 'Outcome or Result Disposition of the Logged Call'
+  - name: call_object
+    description: 'Computer Telephony Integration Call Object Identifier'
+  - name: reminder_date_time
+    description: 'Scheduled Date and Time for the Task Reminder Notification'
+  - name: is_reminder_set
+    description: 'Indicator: Reminder Notification Is Enabled on the Task'
+  - name: recurrence_activity_id
+    description: 'Identifier of the Parent Master Recurrence Task Activity'
+  - name: is_recurrence
+    description: 'Indicator: Task Is the Master Definition of a Recurring Task Series'
+  - name: recurrence_start_date_only
+    description: 'Start Date of the Recurring Task Series'
+  - name: recurrence_end_date_only
+    description: 'End Date of the Recurring Task Series'
+  - name: recurrence_time_zone_sid_key
+    description: 'Time Zone Identifier Used for Scheduling the Recurring Task Series'
+  - name: recurrence_type
+    description: 'Frequency Pattern Type of the Recurring Task Series'
+  - name: recurrence_interval
+    description: 'Numeric Interval Between Occurrences in the Recurring Task Series'
+  - name: recurrence_day_of_week_mask
+    description: 'Bitmask Representing the Days of the Week for the Recurring Task Series'
+  - name: recurrence_day_of_month
+    description: 'Day of the Month on Which the Recurring Task Series Occurs'
+  - name: recurrence_instance
+    description: 'Ordinal Week Instance Within the Month for the Recurring Task Series'
+  - name: recurrence_month_of_year
+    description: 'Month of the Year in Which the Recurring Task Series Occurs'
+  - name: recurrence_regenerated_type
+    description: 'Regeneration Trigger Rule for Repeating the Task After Completion'
+  - name: task_subtype
+    description: 'Standard Subtype Classification of the Task Such as Task, Email, or Call'
+  - name: completed_date_time
+    description: 'Date and Time When the Task Was Marked Completed'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

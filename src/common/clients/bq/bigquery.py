@@ -12,8 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import concurrent.futures
 import logging
+import threading
 
 from google.api_core import exceptions as api_exceptions
 from google.api_core import retry
@@ -52,48 +52,19 @@ class BigQueryManager:
               injecting mock clients).
         """
         self._clients = clients or {}
+        self._lock = threading.Lock()
 
-    def _get_client(self, project_id: str) -> bigquery.Client:
-        """Gets or creates a BigQuery client for the given project."""
+    def get_client(self, project_id: str) -> bigquery.Client:
+        """Gets or creates a BigQuery client for the given project centrally."""
         if project_id not in self._clients:
-            self._clients[project_id] = bigquery.Client(project=project_id)
+            with self._lock:
+                if project_id not in self._clients:
+                    self._clients[project_id] = bigquery.Client(project=project_id)
         return self._clients[project_id]
 
-    def ensure_datasets(
-        self,
-        datasets: list[tuple[str, str]],
-        location: str = "US",
-    ) -> bool:
-        """Ensures that all datasets in the list exist."""
-        all_successful = True
-
-        for project_id, dataset_id in datasets:
-            logger.info("Ensuring dataset %s:%s exists...", project_id, dataset_id)
-            try:
-                client = self._get_client(project_id)
-                dataset_ref = f"{project_id}.{dataset_id}"
-                try:
-                    client.get_dataset(dataset_ref)
-                except api_exceptions.NotFound:
-                    logger.info(
-                        "Creating dataset %s:%s in location %s",
-                        project_id,
-                        dataset_id,
-                        location,
-                    )
-                    dataset = bigquery.Dataset(dataset_ref)
-                    dataset.location = location
-                    client.create_dataset(dataset, timeout=30)
-            except Exception as e:
-                logger.error(
-                    "Failed to ensure dataset %s:%s: %s",
-                    project_id,
-                    dataset_id,
-                    e,
-                )
-                all_successful = False
-
-        return all_successful
+    def _get_client(self, project_id: str) -> bigquery.Client:
+        """Deprecated alias for get_client."""
+        return self.get_client(project_id)
 
     def create_dataset(self, project_id: str, dataset_id: str, location: str = "US") -> bool:
         """Creates a dataset without checking if it exists."""
@@ -167,102 +138,6 @@ class BigQueryManager:
                 location,
                 e,
             )
-            return False
-
-    def copy_tables(
-        self,
-        *,  # Enforce keyword arguments
-        source_project: str,
-        source_dataset: str,
-        source_location: str,
-        dest_project: str,
-        dest_dataset: str,
-        dest_location: str,
-        write_disposition: str = "WRITE_TRUNCATE",
-    ) -> bool:
-        """Copies all tables from source dataset to destination dataset.
-
-        Args:
-            source_project: Source GCP Project ID.
-            source_dataset: Source Dataset ID.
-            source_location: Source Dataset Location.
-            dest_project: Destination GCP Project ID.
-            dest_dataset: Destination Dataset ID.
-            dest_location: Destination Dataset Location.
-            write_disposition: BigQuery WriteDisposition.
-
-        Returns:
-            bool: True if all tables copied successfully, False otherwise.
-        """
-        if source_location != dest_location:
-            logger.error(
-                "Cross-region copy is not supported via copy_table. Source: %s, Dest: %s",
-                source_location,
-                dest_location,
-            )
-            return False
-
-        client = self._get_client(dest_project)
-        source_dataset_ref = f"{source_project}.{source_dataset}"
-        dest_dataset_ref = f"{dest_project}.{dest_dataset}"
-
-        try:
-            tables = client.list_tables(source_dataset_ref, retry=self._bigquery_read_retry)
-        except Exception as e:
-            logger.error("Failed to list tables in %s: %s", source_dataset_ref, e)
-            return False
-
-        all_successful = True
-
-        def _copy_single_table(source_ref: str, dest_ref: str, t_id: str) -> bool:
-            logger.info("Creating seed data for %s in %s...", t_id, dest_dataset_ref)
-            try:
-                _job_config = bigquery.CopyJobConfig()
-                _job_config.write_disposition = write_disposition
-                _job = client.copy_table(source_ref, dest_ref, job_config=_job_config)
-                _job.result()
-                logger.info("Created seed data for %s successfully.", t_id)
-                return True
-            except Exception as e:
-                logger.error("Failed to create seed data for %s: %s", t_id, e)
-                return False
-
-        with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
-            future_to_table = {
-                executor.submit(
-                    _copy_single_table,
-                    f"{source_dataset_ref}.{table.table_id}",
-                    f"{dest_dataset_ref}.{table.table_id}",
-                    table.table_id,
-                ): table.table_id
-                for table in tables
-            }
-
-            for future in concurrent.futures.as_completed(future_to_table):
-                if not future.result():
-                    all_successful = False
-
-        return all_successful
-
-    def delete_dataset(
-        self,
-        project_id: str,
-        dataset_id: str,
-        delete_contents: bool = True,
-        not_found_ok: bool = True,
-    ) -> bool:
-        """Deletes a BigQuery dataset."""
-        logger.info("Deleting dataset %s:%s", project_id, dataset_id)
-        try:
-            client = self._get_client(project_id)
-            dataset_ref = f"{project_id}.{dataset_id}"
-            client.delete_dataset(
-                dataset_ref, delete_contents=delete_contents, not_found_ok=not_found_ok
-            )
-            logger.info("Dataset %s:%s deleted successfully.", project_id, dataset_id)
-            return True
-        except Exception as e:
-            logger.warning("Failed to delete dataset %s:%s: %s", project_id, dataset_id, e)
             return False
 
     def load_table_from_parquet(

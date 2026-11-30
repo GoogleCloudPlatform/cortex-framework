@@ -19,13 +19,13 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   Date Sequential Id Settl Date Seq, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: condition_contract_num
-    description: Condition Contract, PK
+    description: Condition Contract
   - name: settlement_date_settl_date
-    description: Settlement Date, PK
+    description: Settlement Date
   - name: settlement_date_sequential_id_settl_date_seq_id
-    description: Settlement Date - Sequential Id, PK
+    description: Settlement Date - Sequential Id
   - name: settlement_date_type_settl_date_type
     description: Settlement Date Type
   - name: settlement_calendar_guid

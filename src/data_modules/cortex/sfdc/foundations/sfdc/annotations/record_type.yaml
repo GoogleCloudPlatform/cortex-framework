@@ -1,0 +1,42 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: "Custom and standard object record types and page layout mappings."
+fields:
+- name: "Id"
+  description: "Unique 18-character Salesforce record identifier."
+- name: "Name"
+  description: "Primary name of the record."
+- name: "DeveloperName"
+  description: "Record Type Name"
+- name: "NamespacePrefix"
+  description: "Namespace Prefix"
+- name: "Description"
+  description: "Description of RecordType"
+- name: "BusinessProcessId"
+  description: "Business Process ID"
+- name: "SobjectType"
+  description: "SObject Type Name"
+- name: "IsActive"
+  description: "Active"
+- name: "CreatedById"
+  description: "ID of the User who created this RecordType"
+- name: "CreatedDate"
+  description: "Date and time when this record was created."
+- name: "LastModifiedById"
+  description: "ID of the last User who modified this RecordType"
+- name: "LastModifiedDate"
+  description: "Date and time when this record was last modified."
+- name: "SystemModstamp"
+  description: "System timestamp indicating when the record was committed to the database."

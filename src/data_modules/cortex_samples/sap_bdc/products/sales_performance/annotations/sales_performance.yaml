@@ -12,12 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-description: "Sales Performance reporting view for SAP BDC providing insights into sales orders, items, delivery statuses, customer and product dimensions, and overdue delivery tracking."
+description: "Sales performance reporting view for SAP BDC providing insights into sales orders, items, rejection and delivery statuses, return and statistical indicators, signed item net amounts, customer and product dimensions, and overdue delivery tracking."
 fields:
   - name: sales_order
-    description: "Sales Order Number, PK"
+    description: "Sales Order Number"
   - name: sales_order_item
-    description: "Sales Order Item Number, PK"
+    description: "Sales Order Item Number"
   - name: sales_order_type
     description: "Sales Order Type"
   - name: sales_order_date
@@ -43,7 +43,7 @@ fields:
   - name: order_quantity_unit
     description: "Order Quantity Unit"
   - name: total_net_amount
-    description: "Total Net Amount of Sales Order"
+    description: "Header Total Net Amount of Sales Order (Repeated Per Item)"
   - name: net_amount
     description: "Net Amount of Sales Order Item"
   - name: transaction_currency
@@ -59,7 +59,7 @@ fields:
   - name: overall_total_delivery_status
     description: "Overall Total Delivery Status"
   - name: is_delivery_overdue
-    description: "Overdue Delivery Indicator"
+    description: "Indicator: Delivery Is Overdue (Header Requested Delivery Date Passed, Item Not Rejected and Not a Return, Positive Order Quantity, and Total Delivery Status in Configured Open Delivery Statuses, Default A or B)"
   - name: year_of_sales_document
     description: "Year of Sales Document"
   - name: month_of_sales_document
@@ -72,3 +72,19 @@ fields:
     description: "Month of Requested Delivery"
   - name: quarter_of_requested_delivery
     description: "Quarter of Requested Delivery"
+  - name: sales_order_processing_type
+    description: "Sales Order Processing Type"
+  - name: sales_order_item_category
+    description: "Sales Order Item Category"
+  - name: sales_order_item_type
+    description: "Sales Order Item Type"
+  - name: sales_document_rjcn_reason
+    description: "Reason for Rejection of Sales Document Item"
+  - name: is_rejected
+    description: "Indicator: Sales Order Item Is Rejected"
+  - name: is_returns_item
+    description: "Indicator: Sales Order Item Is a Returns Item"
+  - name: statistical_value_control
+    description: "Statistical Value Control Indicator"
+  - name: signed_net_amount
+    description: "Signed Net Amount of Sales Order Item (Zero for Statistical Items; Preserves Native Negative Return Signs and Rejected Items so Non-Statistical Items Sum to Header Total Net Amount; Filter is_rejected = FALSE for Non-Rejected Commercial Revenue)"

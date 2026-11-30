@@ -1,0 +1,128 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud and Service Cloud modules in the Sales and Service domains and provides Organizations (`Organization`) master data, including tenant edition and instance details, corporate address and contact information, default locale, time zone, and language keys, fiscal year settings, organization-wide sharing defaults, and administrative preferences. The data is captured at the granularity of Organization Identifier (`organization_id`), ensuring a unique audit trail for every record.
+fields:
+  - name: organization_id
+    description: 'Unique 18-Character Salesforce Organization Identifier'
+  - name: name
+    description: 'Company Name of the Salesforce Organization'
+  - name: division
+    description: 'Company Division Name Within the Organization'
+  - name: street
+    description: 'Street Address of the Organization Headquarters'
+  - name: city
+    description: 'City of the Organization Headquarters'
+  - name: state
+    description: 'State or Province of the Organization Headquarters'
+  - name: postal_code
+    description: 'Postal or Zip Code of the Organization Headquarters'
+  - name: country
+    description: 'Country of the Organization Headquarters'
+  - name: latitude
+    description: 'Latitude Coordinate of the Organization Headquarters'
+  - name: longitude
+    description: 'Longitude Coordinate of the Organization Headquarters'
+  - name: geocode_accuracy
+    description: 'Geocode Accuracy Level of the Organization Headquarters Address'
+  - name: phone
+    description: 'Primary Corporate Telephone Number of the Organization'
+  - name: fax
+    description: 'Corporate Fax Telephone Number of the Organization'
+  - name: primary_contact
+    description: 'Name of the Primary Administrative Contact for the Organization'
+  - name: default_locale_sid_key
+    description: 'Default Locale Identifier Key for the Organization'
+  - name: time_zone_sid_key
+    description: 'Default Time Zone Identifier Key for the Organization'
+  - name: language_locale_key
+    description: 'Default User Interface Language Key for the Organization'
+  - name: receives_info_emails
+    description: 'Indicator: Primary Contact Receives Informational Emails'
+  - name: receives_admin_info_emails
+    description: 'Indicator: Primary Contact Receives System Administrator Informational Emails'
+  - name: preferences_require_opportunity_products
+    description: 'Indicator: Products Are Required on Opportunities'
+  - name: preferences_email_sender_id_compliance
+    description: 'Indicator: Sender ID Compliance Is Enabled for Outbound Emails'
+  - name: preferences_transaction_security_policy
+    description: 'Indicator: Enhanced Transaction Security Policies Are Enabled'
+  - name: preferences_consent_management_enabled
+    description: 'Indicator: Consent Management Is Enabled'
+  - name: preferences_auto_select_individual_on_merge
+    description: 'Indicator: Most Recently Modified Individual Record Is Auto-Selected on Merge'
+  - name: preferences_lightning_login_enabled
+    description: 'Indicator: Lightning Login Passwordless Authentication Is Enabled'
+  - name: preferences_only_ll_perm_user_allowed
+    description: 'Indicator: Only Users with Lightning Login Permission Are Allowed to Enroll'
+  - name: fiscal_year_start_month
+    description: 'Calendar Month Number When the Organization Fiscal Year Begins'
+  - name: uses_start_date_as_fiscal_year_name
+    description: 'Indicator: Fiscal Year Name Uses the Starting Calendar Year'
+  - name: default_account_access
+    description: 'Organization-Wide Default Sharing Access Level for Accounts'
+  - name: default_contact_access
+    description: 'Organization-Wide Default Sharing Access Level for Contacts'
+  - name: default_opportunity_access
+    description: 'Organization-Wide Default Sharing Access Level for Opportunities'
+  - name: default_lead_access
+    description: 'Organization-Wide Default Sharing Access Level for Leads'
+  - name: default_case_access
+    description: 'Organization-Wide Default Sharing Access Level for Cases'
+  - name: default_calendar_access
+    description: 'Organization-Wide Default Sharing Access Level for Calendars'
+  - name: default_pricebook_access
+    description: 'Organization-Wide Default Sharing Access Level for Price Books'
+  - name: default_campaign_access
+    description: 'Organization-Wide Default Sharing Access Level for Campaigns'
+  - name: delegated_authentication_service_url
+    description: 'Endpoint URL for Single Sign-On Delegated Authentication'
+  - name: compliance_bcc_email
+    description: 'Compliance BCC Email Address for the Organization'
+  - name: ui_skin
+    description: 'User Interface Theme Skin Identifier for the Organization'
+  - name: signup_country_iso_code
+    description: 'Two-Letter ISO 3166 Signup Country Code of the Organization'
+  - name: trial_expiration_date
+    description: 'Date and Time When Organization Trial Access Expires'
+  - name: num_knowledge_service
+    description: 'Number of Provisioned Salesforce Knowledge Feature Licenses'
+  - name: organization_type
+    description: 'Salesforce Edition Type of the Organization'
+  - name: namespace_prefix
+    description: 'Developer Namespace Prefix Registered to the Organization'
+  - name: instance_name
+    description: 'Salesforce Server Instance Identifier Hosting the Organization'
+  - name: is_sandbox
+    description: 'Indicator: Organization Environment Is a Sandbox'
+  - name: web_to_case_default_origin
+    description: 'Default Case Origin Assigned to Web-to-Case Submissions'
+  - name: monthly_page_views_used
+    description: 'Number of Monthly Site Page Views Used by the Organization'
+  - name: monthly_page_views_entitlement
+    description: 'Number of Monthly Site Page Views Allowed for the Organization'
+  - name: is_read_only
+    description: 'Indicator: Organization Is Currently in Read-Only Mode'
+  - name: created_date
+    description: 'Date and Time When the Organization Record Was Created'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Organization Record'
+  - name: last_modified_date
+    description: 'Date and Time When the Organization Record Was Last Modified'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified the Organization Record'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

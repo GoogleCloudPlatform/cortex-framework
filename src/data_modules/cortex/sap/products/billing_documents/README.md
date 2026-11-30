@@ -18,7 +18,9 @@ This data product exposes the following BigQuery data assets:
 | :--- | :--- | :--- |
 | `billing_document_headers` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD) module in the Sales domain and provides billing document header-level transaction metadata from SAP VBRK (e.g., company code, billing type, net value, tax amount, and billing dates), enriched with calendar date dimensions to support revenue recognition forecasting and margin analysis. The data is captured at the granularity of Client (System) and Billing Document, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `billing_document_items` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD) module in the Sales domain and provides billing document item-level transaction details from SAP VBRP (e.g., material number, plant, storage location, billed quantity, net value, cost, and preceding reference documents) to support customer profitability and margin reporting. The data is captured at the granularity of Client (System), Billing Document, and Item, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `billing_blocking_reasons` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD) module in the Sales domain and provides language-specific descriptions and codes of reasons for blocking billing documents from SAP TVFST to support order-to-cash process flow auditing. The data is captured at the granularity of system default keys, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `billing_blocking_reasons` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD) module in the Sales domain and provides language-specific descriptions and codes of reasons for blocking billing documents from SAP TVFST to support order-to-cash process flow auditing. The data is captured at the granularity of system default keys, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
@@ -93,3 +95,5 @@ This section details the critical engineering and design decisions behind the tr
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 24.06.2026 | Release | Release candidate validation completed. |
+| 02.11.2026 | Enhancement | Updated default `dataformTags` cadence on `billing_document_headers` and `billing_document_items` from `monthly` to `hourly`. Remove unchanged `dataformTags` from custom `tableSettings` to inherit the updated defaults. |
+| 12.11.2026 | Bugfix | Removed non-core SAP add-on (`fsh_*`) fields (`season_year_fsh_season_year`, `season_fsh_season`, `collection_fsh_collection`, `theme_fsh_theme`) from ECC and S/4HANA `billing_document_items` (`vbrp`) definitions and annotations. Existing 7.0 incremental deployments should run a one-time full refresh (`--full-refresh`) to drop the removed columns from the target schema. |

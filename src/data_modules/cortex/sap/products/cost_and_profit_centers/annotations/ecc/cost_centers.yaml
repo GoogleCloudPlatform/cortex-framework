@@ -19,15 +19,15 @@ description: This view is based on SAP S/4HANA or SAP ECC Controlling (CO) modul
   Cost Center, Valid To, and Language Key, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: controlling_area_kokrs
-    description: Controlling Area, PK
+    description: Controlling Area
   - name: cost_center_kostl
-    description: Cost Center, PK
+    description: Cost Center
   - name: valid_to_datbi
-    description: Valid to, PK
+    description: Valid to
   - name: language_spras
-    description: Language Key of Description, PK
+    description: Language Key of Description
   - name: valid_from_datab
     description: Valid From
   - name: lock_indicator_for_actual_primary_postings_bkzkp

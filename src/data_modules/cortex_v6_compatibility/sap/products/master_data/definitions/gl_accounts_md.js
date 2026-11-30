@@ -19,16 +19,17 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const materializationType = tableConfig.materializationType || "table";
 const publishConfig = publish_config.getPublishConfig(
   materializationType,
   tableConfig,
   moduleConfig,
-  ["Client_MANDT", "ChartOfAccounts_KTOPL", "GLAccountNumber_SAKNR"]
+  ["Client_MANDT", "ChartOfAccounts_KTOPL", "GlAccountNumber_SAKNR"]
 );
 
-publish("gl_accounts_md", { ...publishConfig, name: "GLAccountsMD" }).query(
+publisher.publish("gl_accounts_md", publishConfig).query(
   (ctx) => `
 SELECT
   SKA1.MANDT AS Client_MANDT,

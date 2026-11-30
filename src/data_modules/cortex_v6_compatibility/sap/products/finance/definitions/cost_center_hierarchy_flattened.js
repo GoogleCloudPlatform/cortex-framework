@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const languages = moduleConfig.moduleSettings?.languages || ['E', 'S'];
 
 const materializationType = tableConfig.materializationType || "table";
@@ -30,7 +31,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("cost_center_hierarchy_flattened", { ...publishConfig, name: "CostCenterHierarchyFlattened" }).query(
+publisher.publish("cost_center_hierarchy_flattened", publishConfig).query(
   (ctx) => `
 WITH
   LanguageKey AS (

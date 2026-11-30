@@ -35,6 +35,25 @@ ecc:
       value: transactional
     dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, 
         transactional, daily]
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: cross_layer_parity
+          parentTable: ekpo
+          columns:
+          - client_mandt
+          - purchasing_document_number_ebeln
+          - item_number_of_purchasing_document_ebelp
+          parentColumns: [mandt, ebeln, ebelp]
+          tolerance: 0.01
+          metrics:
+            - name: net_order_value
+              column: net_order_value_in_po_currency_netwr
+              parentColumn: netwr
+              conversion: sap_currency_decimal_shift
+              currencyColumn: currency_key_waers
+            - column: po_quantity_menge
+              parentColumn: menge
   purchasing_document_schedule_lines:
     materializationType: incremental
     bigQueryLabels:
@@ -113,6 +132,25 @@ s4:
       value: transactional
     dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, 
         transactional, daily]
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: cross_layer_parity
+          parentTable: ekpo
+          columns:
+          - client_mandt
+          - purchasing_document_number_ebeln
+          - item_number_of_purchasing_document_ebelp
+          parentColumns: [mandt, ebeln, ebelp]
+          tolerance: 0.01
+          metrics:
+            - name: net_order_value
+              column: net_order_value_in_po_currency_netwr
+              parentColumn: netwr
+              conversion: sap_currency_decimal_shift
+              currencyColumn: currency_key_waers
+            - column: po_quantity_menge
+              parentColumn: menge
   purchasing_document_schedule_lines:
     materializationType: incremental
     bigQueryLabels:

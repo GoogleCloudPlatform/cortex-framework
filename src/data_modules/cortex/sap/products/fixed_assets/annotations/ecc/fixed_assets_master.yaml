@@ -19,15 +19,15 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   Key, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: company_code_bukrs
-    description: Company Code, PK
+    description: Company Code
   - name: asset_number_anln1
-    description: Asset, PK
+    description: Asset
   - name: asset_subnumber_anln2
-    description: Sub-Number, PK
+    description: Sub-Number
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: last_sno_assigned_luntn
     description: Last Sno.Assigned
   - name: last_line_item_no__lanep

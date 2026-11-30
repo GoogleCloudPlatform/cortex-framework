@@ -18,7 +18,6 @@ description: This data product includes information about SAP product hierarchie
   Supply Chain domain in SAP S/4HANA or SAP ECC. This data product provides master
   data and a flattened view of the product hierarchies configured in SAP.
 category: source_aligned_product
-type: product_hierarchies
 dependencies:
   sapModule:
     supportedVersions:
@@ -30,3 +29,10 @@ dependencies:
       - t179t
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business:
+  - sales
+  - supply_chain
+  sap_module:
+  - sap_mm
+  - sap_sd

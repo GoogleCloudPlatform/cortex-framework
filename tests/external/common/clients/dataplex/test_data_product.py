@@ -60,55 +60,6 @@ def test_init_default_client():
         mock_class.assert_called_once()
 
 
-def test_list_data_product_infos(mock_dataplex_client):
-    # Mock response list
-    mock_product1 = MagicMock()
-    mock_product1.name = "projects/test-proj/locations/us-central1/dataProducts/dp1"
-    mock_product1.display_name = "Data Product 1"
-    mock_product1.owner_emails = ["owner1@test.com"]
-    mock_product1.description = "Description 1"
-    mock_product1.labels = {"label1": "val1"}
-
-    mock_product2 = MagicMock()
-    mock_product2.name = "projects/test-proj/locations/us-central1/dataProducts/dp2"
-    mock_product2.display_name = "Data Product 2"
-    mock_product2.owner_emails = ["owner2@test.com"]
-    mock_product2.description = "Description 2"
-    mock_product2.labels = {}
-
-    mock_dataplex_client.list_data_products.return_value = [mock_product1, mock_product2]
-
-    client = DataProductClient(project_id="test-proj", dataplex_client=mock_dataplex_client)
-    results = client.list_data_product_infos(location="us-central1")
-
-    # Check mock call
-    mock_dataplex_client.list_data_products.assert_called_once()
-    call_args = mock_dataplex_client.list_data_products.call_args[1]["request"]
-    assert isinstance(call_args, dataplex.ListDataProductsRequest)
-    assert call_args.parent == "projects/test-proj/locations/us-central1"
-
-    # Check mappings
-    assert len(results) == 2
-    assert results[0] == DataProductInfo(
-        id="dp1",
-        project_id="test-proj",
-        location="us-central1",
-        display_name="Data Product 1",
-        owner_emails=("owner1@test.com",),
-        description="Description 1",
-        labels={"label1": "val1"},
-    )
-    assert results[1] == DataProductInfo(
-        id="dp2",
-        project_id="test-proj",
-        location="us-central1",
-        display_name="Data Product 2",
-        owner_emails=("owner2@test.com",),
-        description="Description 2",
-        labels={},
-    )
-
-
 def test_get_data_product(mock_dataplex_client):
     # Mock get_data_product response
     mock_product = MagicMock()
@@ -223,8 +174,7 @@ def test_create_data_product_success(mock_dataplex_client):
     mock_created_product.owner_emails = ["owner1@test.com"]
     mock_created_product.description = "Description 1"
     mock_created_product.labels = {
-        "cortex-framework-created": "true",
-        "cortex-framework-version": "7-0-0",
+        "cortex_framework_created": "true",
     }
     mock_operation.result.return_value = mock_created_product
     mock_dataplex_client.create_data_product.return_value = mock_operation
@@ -252,8 +202,7 @@ def test_create_data_product_success(mock_dataplex_client):
     assert call_args.data_product.description == "Description 1"
     assert call_args.data_product.owner_emails == ["owner1@test.com"]
     assert call_args.data_product.labels == {
-        "cortex-framework-created": "true",
-        "cortex-framework-version": "7-0-0",
+        "cortex_framework_created": "true",
     }
 
     # Check returned result
@@ -266,7 +215,6 @@ def test_create_data_product_success(mock_dataplex_client):
         description="Description 1",
         labels={
             "cortex-framework-created": "true",
-            "cortex-framework-version": "7-0-0",
         },
     )
     assert result.data_product_info == expected_info
@@ -302,8 +250,7 @@ def test_create_data_product_with_linked_assets_default_project(mock_dataplex_cl
     mock_created_product.owner_emails = ["owner1@test.com"]
     mock_created_product.description = "Description 1"
     mock_created_product.labels = {
-        "cortex-framework-created": "true",
-        "cortex-framework-version": "7-0-0",
+        "cortex_framework_created": "true",
     }
     mock_product_operation.result.return_value = mock_created_product
     mock_dataplex_client.create_data_product.return_value = mock_product_operation
@@ -367,7 +314,6 @@ def test_create_data_product_with_linked_assets_default_project(mock_dataplex_cl
         description="Description 1",
         labels={
             "cortex-framework-created": "true",
-            "cortex-framework-version": "7-0-0",
         },
     )
     assert result.data_product_info == expected_info
@@ -397,8 +343,7 @@ def test_create_data_product_with_linked_assets_custom_project(mock_dataplex_cli
     mock_created_product.owner_emails = ["owner1@test.com"]
     mock_created_product.description = "Description 1"
     mock_created_product.labels = {
-        "cortex-framework-created": "true",
-        "cortex-framework-version": "7-0-0",
+        "cortex_framework_created": "true",
     }
     mock_product_operation.result.return_value = mock_created_product
     mock_dataplex_client.create_data_product.return_value = mock_product_operation
@@ -462,7 +407,6 @@ def test_create_data_product_with_linked_assets_custom_project(mock_dataplex_cli
         description="Description 1",
         labels={
             "cortex-framework-created": "true",
-            "cortex-framework-version": "7-0-0",
         },
     )
     assert result.data_product_info == expected_info
@@ -490,7 +434,7 @@ def test_is_managed_data_product_true():
         location="loc",
         display_name="DP1",
         owner_emails=(),
-        labels={"cortex-framework-created": "true", "cortex-framework-version": "7-0-0"},
+        labels={"cortex_framework_created": "true"},
     )
     dp = DataProduct(data_product_info=info)
     client = DataProductClient(project_id="proj")
@@ -504,21 +448,21 @@ def test_is_managed_data_product_false_missing_created_label():
         location="loc",
         display_name="DP1",
         owner_emails=(),
-        labels={"cortex-framework-version": "7-0-0"},
+        labels={},
     )
     dp = DataProduct(data_product_info=info)
     client = DataProductClient(project_id="proj")
     assert client.is_managed_data_product(dp) is False
 
 
-def test_is_managed_data_product_false_version_mismatch():
+def test_is_managed_data_product_false_when_created_label_not_true():
     info = DataProductInfo(
         id="dp1",
         project_id="proj",
         location="loc",
         display_name="DP1",
         owner_emails=(),
-        labels={"cortex-framework-created": "true", "cortex-framework-version": "6-0-0"},
+        labels={"cortex_framework_created": "false"},
     )
     dp = DataProduct(data_product_info=info)
     client = DataProductClient(project_id="proj")
@@ -542,7 +486,7 @@ def test_update_data_product_success(mock_dataplex_client):
         location="us-central1",
         display_name="Data Product 1",
         owner_emails=("owner1@test.com",),
-        labels={"cortex-framework-created": "true", "cortex-framework-version": "7-0-0"},
+        labels={"cortex_framework_created": "true"},
     )
     existing_assets = (
         DataAssetInfo(
@@ -569,8 +513,7 @@ def test_update_data_product_success(mock_dataplex_client):
     mock_updated_product.owner_emails = ["owner1@test.com"]
     mock_updated_product.description = "Description 1 Updated"
     mock_updated_product.labels = {
-        "cortex-framework-created": "true",
-        "cortex-framework-version": "7-0-0",
+        "cortex_framework_created": "true",
     }
     mock_op_product.result.return_value = mock_updated_product
     mock_dataplex_client.update_data_product.return_value = mock_op_product
@@ -655,8 +598,7 @@ def test_update_data_product_success(mock_dataplex_client):
         owner_emails=("owner1@test.com",),
         description="Description 1 Updated",
         labels={
-            "cortex-framework-created": "true",
-            "cortex-framework-version": "7-0-0",
+            "cortex_framework_created": "true",
         },
     )
     expected_assets = [
@@ -677,6 +619,69 @@ def test_update_data_product_success(mock_dataplex_client):
     assert result.data_product_info == expected_info
     assert len(result.data_assets) == 2
     assert set(result.data_assets) == set(expected_assets)
+
+
+def test_update_data_product_preserves_custom_labels(mock_dataplex_client):
+    """Verify update_data_product preserves customer-added labels while manifest keys win."""
+    client = DataProductClient(project_id="test-proj", dataplex_client=mock_dataplex_client)
+
+    existing_info = DataProductInfo(
+        id="dp1",
+        project_id="test-proj",
+        location="us-central1",
+        display_name="Data Product 1",
+        owner_emails=("owner1@test.com",),
+        labels={
+            "cortex-framework-created": "true",
+            "cortex_framework_version": "7-0-0",
+            "line_of_business": "user-modified-lob",
+            "cost_center": "cc-42",
+            "data_steward": "alice",
+        },
+    )
+    existing_dp = DataProduct(data_product_info=existing_info, data_assets=())
+    client.get_data_product = MagicMock(return_value=existing_dp)
+
+    mock_op_product = MagicMock()
+    mock_updated_product = MagicMock()
+    mock_updated_product.name = "projects/test-proj/locations/us-central1/dataProducts/dp1"
+    mock_updated_product.display_name = "Data Product 1"
+    mock_updated_product.owner_emails = ["owner1@test.com"]
+    mock_updated_product.description = "Description 1"
+    mock_updated_product.labels = {
+        "cortex_framework_created": "true",
+        "module_category": "source_aligned_product",
+        "line_of_business": "supply_chain",
+        "cost_center": "cc-42",
+        "data_steward": "alice",
+    }
+    mock_op_product.result.return_value = mock_updated_product
+    mock_dataplex_client.update_data_product.return_value = mock_op_product
+
+    input_info = DataProductInfo(
+        id="dp1",
+        project_id="test-proj",
+        location="us-central1",
+        display_name="Data Product 1",
+        owner_emails=("owner1@test.com",),
+        description="Description 1",
+        labels={
+            "module_category": "source_aligned_product",
+            "line_of_business": "supply_chain",
+        },
+    )
+
+    client.update_data_product(data_product_info=input_info)
+
+    mock_dataplex_client.update_data_product.assert_called_once()
+    call_args_update = mock_dataplex_client.update_data_product.call_args[1]["request"]
+    assert dict(call_args_update.data_product.labels) == {
+        "cortex_framework_created": "true",
+        "module_category": "source_aligned_product",
+        "line_of_business": "supply_chain",
+        "cost_center": "cc-42",
+        "data_steward": "alice",
+    }
 
 
 def test_update_data_product_not_managed_raises(mock_dataplex_client):
@@ -704,3 +709,78 @@ def test_update_data_product_not_managed_raises(mock_dataplex_client):
 
     with pytest.raises(FailedPreconditionError):
         client.update_data_product(data_product_info=input_info)
+
+
+def test_is_managed_data_product_ignores_stale_version_label():
+    """Products synced by earlier releases stay managed regardless of a leftover version label."""
+    info = DataProductInfo(
+        id="dp1",
+        project_id="proj",
+        location="loc",
+        display_name="DP1",
+        owner_emails=(),
+        labels={"cortex_framework_created": "true", "cortex_framework_version": "6-0-0"},
+    )
+    dp = DataProduct(data_product_info=info)
+    client = DataProductClient(project_id="proj")
+    assert client.is_managed_data_product(dp) is True
+
+
+def test_create_and_update_data_product_merges_framework_labels(mock_dataplex_client):
+    """Verify manifest labels are merged with framework created and version labels."""
+    client = DataProductClient(project_id="test-proj", dataplex_client=mock_dataplex_client)
+
+    mock_op = MagicMock()
+    mock_created = MagicMock()
+    mock_created.name = "projects/test-proj/locations/us/dataProducts/sap-accounting"
+    mock_created.display_name = "SAP Accounting"
+    mock_created.owner_emails = ["owner@test.com"]
+    mock_created.description = "Desc"
+    mock_created.labels = {
+        "module_category": "source_aligned_product",
+        "line_of_business": "finance",
+        "sap_module": "sap_fi",
+        "cortex_framework_created": "true",
+    }
+    mock_op.result.return_value = mock_created
+    mock_dataplex_client.create_data_product.return_value = mock_op
+
+    input_info = DataProductInfo(
+        id="sap-accounting",
+        project_id="test-proj",
+        location="us",
+        display_name="SAP Accounting",
+        owner_emails=("owner@test.com",),
+        description="Desc",
+        labels={
+            "module_category": "source_aligned_product",
+            "line_of_business": "finance",
+            "sap_module": "sap_fi",
+            "env": "prod",
+        },
+    )
+
+    client.create_data_product(data_product_info=input_info)
+    req = mock_dataplex_client.create_data_product.call_args[1]["request"]
+    assert dict(req.data_product.labels) == {
+        "module_category": "source_aligned_product",
+        "line_of_business": "finance",
+        "sap_module": "sap_fi",
+        "env": "prod",
+        "cortex_framework_created": "true",
+    }
+
+
+def test_is_managed_data_product_true_with_legacy_hyphen_labels():
+    """Verify legacy hyphenated label keys are recognized for backward compatibility."""
+    info = DataProductInfo(
+        id="dp1",
+        project_id="proj",
+        location="loc",
+        display_name="DP1",
+        owner_emails=(),
+        labels={"cortex-framework-created": "true"},
+    )
+    dp = DataProduct(data_product_info=info)
+    client = DataProductClient(project_id="proj")
+    assert client.is_managed_data_product(dp) is True

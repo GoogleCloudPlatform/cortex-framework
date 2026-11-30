@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const materializationType = tableConfig.materializationType || "table";
 
@@ -31,7 +32,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("order_to_cash", { ...publishConfig, name: "OrderToCash" }).query(
+publisher.publish("order_to_cash", publishConfig).query(
   (ctx) => `
 (SELECT
   SalesOrders.Client_MANDT,

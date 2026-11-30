@@ -23,6 +23,7 @@ const currency = require("includes/currency.js");
 const date = require("includes/date.js");
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -36,7 +37,7 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 WITH 
   date_dimension AS (
@@ -250,10 +251,6 @@ SELECT
   vbrp.perop_beg AS period_of_performance_start_date_perop_beg,
   vbrp.perop_end AS period_of_performance_end_date_perop_end,
   vbrp.fmfgus_key AS us_government_fields_fmfgus_key,
-  vbrp.fsh_season_year AS season_year_fsh_season_year,
-  vbrp.fsh_season AS season_fsh_season,
-  vbrp.fsh_collection AS collection_fsh_collection,
-  vbrp.fsh_theme AS theme_fsh_theme,
   vbrp.fonds AS fund_fonds,
   vbrp.fistl AS funds_center_fistl,
   vbrp.fkber AS functional_area_fkber,

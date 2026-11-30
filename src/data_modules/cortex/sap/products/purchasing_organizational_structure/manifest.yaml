@@ -19,7 +19,6 @@ description: This data product includes information about SAP purchasing organiz
   and buying groups across enterprise facilities. It enables centralized procurement
   compliance tracking, strategic vendor negotiation analyses, and spending governance.
 category: source_aligned_product
-type: purchasing_organizational_structure
 dependencies:
   sapModule:
     supportedVersions:
@@ -31,3 +30,6 @@ dependencies:
       - t024
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: supply_chain
+  sap_module: sap_mm

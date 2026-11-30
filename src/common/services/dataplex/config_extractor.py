@@ -13,63 +13,51 @@
 # limitations under the License.
 
 import logging
-from collections.abc import Mapping
-from typing import Final, cast
+from typing import Final
 
 import common.services.dataplex.model as service_model
 from common.clients.bq import bigquery
-from common.schemas import config_schema
+from common.schemas import enums, manifest_schema, workspace_schema
 from common.services.dataplex import bq_table_extractor
-from common.services.unified_module_provider import UnifiedModuleProvider
+from common.utils import labels as label_utils
 
 logger = logging.getLogger(__name__)
 
 
 class DataProductHandler:
-    """Extracts deployed data product configuration."""
+    """Extracts deployed data product configuration from a ``ResolvedWorkspace``."""
 
     def __init__(
         self,
-        global_config,
-        module_provider: UnifiedModuleProvider,
+        workspace: workspace_schema.ResolvedWorkspace,
         bigquery_client: bigquery.BigQueryManager,
     ):
-        """
-        Initialize the DataProductConfigExtractor.
+        """Initializes the DataProductHandler.
 
         Args:
-            global_config: The global configuration object.
-            module_provider: The unified module provider.
-            bigquery_client: The bigquery client.
+            workspace: The resolved workspace semantic IR.
+            bigquery_client: The BigQuery client manager.
         """
-        if not global_config or not isinstance(global_config, config_schema.GlobalConfig):
-            raise ValueError("Invalid or empty global config.")
-        if not module_provider or not isinstance(module_provider, UnifiedModuleProvider):
-            raise ValueError("Invalid or empty module provider.")
+        if not workspace or not isinstance(workspace, workspace_schema.ResolvedWorkspace):
+            raise ValueError("Invalid or empty resolved workspace.")
         if not bigquery_client or not isinstance(bigquery_client, bigquery.BigQueryManager):
             raise ValueError("Invalid or empty bigquery client.")
 
-        self._global_config: Final[config_schema.GlobalConfig] = global_config
-        self._module_provider: Final[UnifiedModuleProvider] = module_provider
+        self._workspace: Final[workspace_schema.ResolvedWorkspace] = workspace
         self._data_product_table_resolver: Final[bq_table_extractor.DataProductTableResolver] = (
             bq_table_extractor.DataProductTableResolver(bigquery_client=bigquery_client)
         )
 
     def extract_deployed_data_products(self) -> list[service_model.data_product.DeploymentInfo]:
-        """Extracts deployed data products from the global configuration.
+        """Extracts deployed data products from the resolved workspace.
 
         Returns:
             List of unique deployed data products sorted alphabetically by their data product id.
         """
-
-        location: Final[str] = self._global_config.data.big_query_location.lower()
-
+        location: Final[str] = self._workspace.global_config.data.big_query_location.lower()
         deployed_data_products: set[service_model.data_product.DeploymentInfo] = set()
-        data_targets = self._map_target_datasets_configuration(
-            tuple(self._global_config.data.datasets)
-        )
 
-        for module in self._global_config.data.modules.product:
+        for module in self._workspace.products:
             logger.debug("Processing module: %s", module.module_id)
             if not (module.enabled and module.sync_to_kc):
                 logger.debug(
@@ -84,7 +72,6 @@ class DataProductHandler:
                 self._extract_data_product_config(
                     location=location,
                     module=module,
-                    data_targets=data_targets,
                 )
             )
 
@@ -94,53 +81,27 @@ class DataProductHandler:
         self,
         *,
         location: str,
-        module: config_schema.DataProductModuleConfig,
-        data_targets: Mapping[str, config_schema.DatasetConfig],
+        module: workspace_schema.ResolvedProductModule,
     ) -> service_model.data_product.DeploymentInfo:
-        """Extracts deployment information of Data Product configuration.
-
-        Args:
-            location: The location of the data product.
-            module: The module configuration.
-            data_targets: The dictionary that maps data product id to target dataset
-                    configuration.
-
-        Returns:
-            The deployed data product configuration.
-        """
-
-        if module.data_target_id not in data_targets:
-            raise service_model.exception.DataProductConfigurationError(
-                f"Data target {module.data_target_id} not found in the data targets."
-            )
-
-        # Relying on the Pydantic schema validation as the project_id and dataset_id
-        # are not expected to be empty strings, so no need to check for empty strings.
-        project_id: str = data_targets[module.data_target_id].project_id
-        dataset_id: str = data_targets[module.data_target_id].dataset_id
-
-        # Loading the data product manifest details
-        manifest_config = self._module_provider.get_manifest(cast(str, module.module_path))
-        if not manifest_config:
-            raise service_model.exception.DataProductConfigurationError(
-                f"Data product manifest not found for module path: {module.module_path}"
-            )
+        """Extracts deployment information for a single resolved Data Product module."""
+        project_id: str = module.target_dataset.project_id
+        dataset_id: str = module.target_dataset.dataset_id
+        manifest_config = module.manifest
 
         manifest_info = service_model.data_product.ManifestInfo(
-            module_type=manifest_config.type or "",
             category=manifest_config.category or "",
             display_name=manifest_config.display_name or "",
             description=manifest_config.description or "",
             documentation=manifest_config.documentation or "",
         )
 
-        # Resolve data product tables from the deployed bigquery tables
+        labels = self._extract_labels(manifest_config=manifest_config)
+
         data_products_table_ids = self._data_product_table_resolver.resolve_data_product_tables(
             project_id=project_id,
             dataset_id=dataset_id,
             data_product_type_fqn=module.module_path,
         )
-
         return service_model.data_product.DeploymentInfo(
             id=module.module_id,
             project_id=project_id,
@@ -148,11 +109,35 @@ class DataProductHandler:
             bigquery_dataset_id=dataset_id,
             bigquery_table_ids=tuple(data_products_table_ids),
             manifest_info=manifest_info,
+            labels=labels,
         )
 
-    def _map_target_datasets_configuration(
-        self, datasets_config: tuple[config_schema.DatasetConfig, ...]
-    ) -> dict[str, config_schema.DatasetConfig]:
-        """Map target datasets configuration to a dictionary."""
+    def _extract_labels(
+        self,
+        *,
+        manifest_config: manifest_schema.ManifestConfig,
+    ) -> dict[str, str]:
+        """Builds Knowledge Catalog labels aligned with BigQuery label naming conventions."""
+        labels: dict[str, str] = {}
 
-        return {config.id: config for config in datasets_config}
+        # 1. Static label: module_category (source_aligned_product, consumption_product)
+        cat_str = str(manifest_config.category)
+        if cat_str in (
+            enums.ModuleCategory.FOUNDATIONAL_PRODUCT,
+            enums.ModuleCategory.COMPOSITE_PRODUCT,
+        ):
+            labels[label_utils.LABEL_MODULE_CATEGORY] = cat_str
+
+        # 2. Explicit static labels declared in manifest.yaml
+        if manifest_config.labels:
+            for k, v in manifest_config.labels.items():
+                if isinstance(v, (list, tuple)):
+                    # Deduplicate, sort alphabetically, and join multi-value items with '-'
+                    unique_tokens = sorted({str(item) for item in v if item})
+                    joined_v = "-".join(unique_tokens)[:63].rstrip("_-")
+                    if joined_v:
+                        labels[k] = joined_v
+                elif isinstance(v, str) and v:
+                    labels[k] = v[:63].rstrip("_-")
+
+        return labels

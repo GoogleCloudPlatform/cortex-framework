@@ -19,11 +19,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: sales_organization_vkorg
-    description: Sales Organization, PK
+    description: Sales Organization
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: name_vtext
     description: Name
   - name: statistics_currency_waers

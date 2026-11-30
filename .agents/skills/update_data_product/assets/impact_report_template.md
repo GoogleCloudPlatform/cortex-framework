@@ -2,7 +2,7 @@
 
 ### 1. Target Data Product Details
 - **Data Product Name**: `<type>`
-- **Active Namespace**: `<namespace>` (cortex | custom | other)
+- **Active Namespace**: `<custom_namespace>` (must not be `cortex`; see the scope guard)
 - **Current State**: (Working | Broken | New Field Request)
 
 ### 2. Downstream Dependency Mapping
@@ -12,7 +12,7 @@ Detail any other models, views, or configurations that reference the tables/colu
 | | | | |
 
 ### 3. GCP & BI Deployed Assets Impact (BigQuery, Data Catalog & Looker)
-*This section is required if MCP tools are available to inspect the GCP and Looker BI environments.*
+*Always fill this section. BigQuery views come from the `INFORMATION_SCHEMA.VIEWS` query in Phase 1. Looker is inspected only when Looker tools are available. Write "Not inspected: <reason>" for any part that could not be checked.*
 - **Target GCP Project**: `<buildProjectId>`
 - **Target Datasets Inspected**: `<foundationTarget.datasetId>` / `<productTarget.datasetId>`
 - **GCP Inspect Results**:
@@ -26,12 +26,16 @@ Detail any other models, views, or configurations that reference the tables/colu
   |:---|:---|:---|
   | | | |
 
-### 4. Foundation & SAP Schema Alignment
+### 4. Foundation & Source Schema Alignment
 Verify if raw source tables and foundation columns exist to support the new change.
-- **New Foundation Tables Needed**: (None | Yes, specify tables)
-- **New Foundation Fields Needed**: (None | Yes, specify fields & SAP version ECC/S4HANA)
+- **New Foundation Tables Needed**: (None | Yes, specify SAP tables or Salesforce SObjects such as lookup/currency tables)
+- **New Foundation Fields Needed**: (None | Yes, specify fields & SAP version ECC/S4HANA or Salesforce SObject API names)
 - **Field Existence in Foundation config**: (Verified | Missing - action required)
 
-### 5. Potential Risks & Breaking Changes
+### 5. Data Quality & Security Impact
+- **Assertions affected**: (None | rules on `<table>` referencing changed columns, and the planned fix)
+- **Security governance**: (No `data.security` | Tier 2 rules / Tier 3 blocks matching the product, and how the change affects their column and row matches)
+
+### 6. Potential Risks & Breaking Changes
 - **Backward Compatibility**: (Fully Compatible | Breaking Change, specify)
 - **Incremental Merge Strategy Impact**: (No impact | Key changes require full refresh, specify)

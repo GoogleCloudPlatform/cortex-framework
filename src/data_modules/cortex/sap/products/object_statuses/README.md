@@ -15,15 +15,9 @@ This data product exposes the following BigQuery data assets:
 
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
-| `individual_object_statuses` | This view is based on SAP S/4HANA or SAP ECC Production Planning (PP), Controlling (CO), Project System (PS) module in the Manufacturing, Finance, Supply Chain domain and provides Individual status details for SAP objects. The data is captured at the granularity of Client (System), Object Number, and Status, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |## 3. Data Foundation & Source Tables
+| `individual_object_statuses` | This view is based on SAP S/4HANA or SAP ECC Production Planning (PP), Controlling (CO), Project System (PS) module in the Manufacturing, Finance, Supply Chain domain and provides Individual status details for SAP objects. The data is captured at the granularity of Client (System), Object Number, and Status, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 
-To build these assets, the following source tables must be available in the data foundation layer:
-
-| Source Table | Name / Description | System Source | Used by Asset(s) |
-| :--- | :--- | :--- | :--- |
-| `jest` | Individual Object Status | `Common` | `individual_object_statuses` |
-
-### Entity Relationship Diagram
+### Entity Relationship Diagram (ERD)
 
 <!-- ERD_START -->
 ```mermaid
@@ -41,6 +35,14 @@ erDiagram
     jest ||--|| individual_object_statuses : "transforms to"
 ```
 <!-- ERD_END -->
+
+## 3. Data Foundation & Source Tables
+
+To build these assets, the following source tables must be available in the data foundation layer:
+
+| Source Table | Name / Description | System Source | Used by Asset(s) |
+| :--- | :--- | :--- | :--- |
+| `jest` | Individual Object Status | `Common` | `individual_object_statuses` |
 
 ## 4. Transformations & Design Decisions
 

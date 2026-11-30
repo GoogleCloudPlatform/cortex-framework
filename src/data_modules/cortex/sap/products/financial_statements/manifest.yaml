@@ -1,0 +1,68 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+displayName: SAP Financial Statements
+description: This data product provides Balance Sheet and Profit and Loss (Income
+  Statement) reporting models from the Financial Accounting (FI) module in the Finance
+  domain in SAP S/4HANA or SAP ECC. It integrates flattened Financial Statement Version
+  (FSV) hierarchies with General Ledger summary totals, accounting documents, or Universal
+  Journal line items, fiscal period calendar bounds, contra-node balance switching,
+  and multi-currency exchange rate conversion.
+category: consumption_product
+dependencies:
+  sapAccountingDocuments:
+    modulePath: cortex.sap.products.accounting_documents
+    supportedVersions:
+    - ecc
+    tables:
+    - accounting_documents_header
+    - accounting_documents_item
+  sapCurrencyConversion:
+    modulePath: cortex.sap.products.currency_conversion
+    tables:
+    - exchange_rates
+  sapFinancialStatementStructureVersions:
+    modulePath: cortex.sap.products.financial_statement_structure_versions
+    tables:
+    - financial_statement_version_hierarchy_flattened
+  sapFiscalYearVariants:
+    modulePath: cortex.sap.products.fiscal_year_variants
+    tables:
+    - fiscal_year_variant_periods
+    - fiscal_year_variants
+  sapGeneralLedgerAccounts:
+    modulePath: cortex.sap.products.general_ledger_accounts
+    tables:
+    - general_ledger_accounts
+  sapGeneralLedgerItems:
+    modulePath: cortex.sap.products.general_ledger_items
+    supportedVersions:
+    - ecc
+    tables:
+    - classic_general_ledger_totals
+    - new_general_ledger_totals
+  sapGlobalSettings:
+    modulePath: cortex.sap.products.global_settings
+    tables:
+    - company_codes
+  sapUniversalJournal:
+    modulePath: cortex.sap.products.universal_journal
+    supportedVersions:
+    - s4
+    tables:
+    - universal_journal_entry_line_items
+builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module: sap_fi

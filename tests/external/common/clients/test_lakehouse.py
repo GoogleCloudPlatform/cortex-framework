@@ -21,26 +21,6 @@ from common.clients.lakehouse import BigLakeDeltaSharingClient
 from common.errors import CortexGcpError
 
 
-def test_list_shares_success():
-    mock_session = MagicMock(spec=requests.Session)
-    mock_response = MagicMock()
-    mock_response.status_code = 200
-    mock_response.json.return_value = {
-        "shares": [{"name": "share1"}, {"name": "share2"}],
-    }
-    mock_session.get.return_value = mock_response
-
-    client = BigLakeDeltaSharingClient(session=mock_session)
-    shares = client.list_shares("proj", "us", "cat1")
-
-    assert len(shares) == 2
-    assert shares[0]["name"] == "share1"
-    mock_session.get.assert_called_once_with(
-        "https://biglake.googleapis.com/deltasharing/v1alpha/projects/proj/catalogs/cat1/shares",
-        params={},
-    )
-
-
 def test_pagination():
     mock_session = MagicMock(spec=requests.Session)
 
@@ -60,7 +40,7 @@ def test_pagination():
     mock_session.get.side_effect = [resp_page1, resp_page2]
 
     client = BigLakeDeltaSharingClient(session=mock_session)
-    schemas = client.list_schemas("proj", "us", "cat1", "share1")
+    schemas = client.list_schemas("proj", "cat1", "share1")
 
     assert len(schemas) == 2
     assert schemas[0]["name"] == "schema1"
@@ -86,7 +66,7 @@ def test_http_error_handling():
     client = BigLakeDeltaSharingClient(session=mock_session)
 
     with pytest.raises(CortexGcpError, match="HTTP error 403"):
-        client.list_tables("proj", "us", "cat1", "share1", "schema1")
+        client.list_tables("proj", "cat1", "share1", "schema1")
 
 
 def test_network_exception_handling():
@@ -96,7 +76,7 @@ def test_network_exception_handling():
     client = BigLakeDeltaSharingClient(session=mock_session)
 
     with pytest.raises(CortexGcpError, match="Failed to communicate with BigLake"):
-        client.list_tables("proj", "us", "cat1", "share1", "schema1")
+        client.list_tables("proj", "cat1", "share1", "schema1")
 
 
 def test_result_key_precedence():
@@ -110,7 +90,7 @@ def test_result_key_precedence():
     mock_session.get.return_value = mock_response
 
     client = BigLakeDeltaSharingClient(session=mock_session)
-    tables = client.list_tables("proj", "us", "cat1", "share1", "schema1")
+    tables = client.list_tables("proj", "cat1", "share1", "schema1")
 
     assert len(tables) == 1
     assert tables[0]["name"] == "correct_table"

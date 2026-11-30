@@ -35,6 +35,22 @@ ecc:
       value: transactional
     dataformTags: [sap, sales, sap_sd, source_aligned_product, transactional, 
         hourly]
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: cross_layer_parity
+          parentTable: vbap
+          columns: [client_mandt, document_number_vbeln, item_number_posnr]
+          parentColumns: [mandt, vbeln, posnr]
+          tolerance: 0.01
+          metrics:
+            - name: net_value
+              column: net_value_of_the_sales_document_item_in_document_currency_netwr
+              parentColumn: netwr
+              conversion: sap_currency_decimal_shift
+              parentCurrencyColumn: waerk
+            - column: cumulative_order_quantity_kwmeng
+              parentColumn: kwmeng
   sales_document_schedule_lines:
     materializationType: incremental
     bigQueryLabels:
@@ -80,7 +96,7 @@ ecc:
     dataformTags: [sap, sales, sap_sd, source_aligned_product, transactional, 
         hourly]
   sales_document_flow:
-    materializationType: incremental
+    materializationType: table
     bigQueryLabels:
     - key: line_of_business
       value: sales
@@ -94,6 +110,18 @@ ecc:
       preceding_document_categories: ['C']
       delivery_document_categories: ['J', 'T']
       billing_document_categories: ['M']
+    assertions:
+      # Optional rule disabled by default at the rule level (`enabled: false`).
+      # Template lookup and parameter substitution are validated at build time;
+      # table references are validated when a rule is enabled.
+      enabled: true
+      customRules:
+        - name: document_flow_split_validation
+          enabled: false
+          blocking: false
+          templateFile: document_flow_split_validation.sql
+          params:
+            tolerance: 0.001
 s4:
   sales_document_headers:
     materializationType: incremental
@@ -117,6 +145,22 @@ s4:
       value: transactional
     dataformTags: [sap, sales, sap_sd, source_aligned_product, transactional, 
         hourly]
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: cross_layer_parity
+          parentTable: vbap
+          columns: [client_mandt, document_number_vbeln, item_number_posnr]
+          parentColumns: [mandt, vbeln, posnr]
+          tolerance: 0.01
+          metrics:
+            - name: net_value
+              column: net_value_of_the_sales_document_item_in_document_currency_netwr
+              parentColumn: netwr
+              conversion: sap_currency_decimal_shift
+              parentCurrencyColumn: waerk
+            - column: cumulative_order_quantity_kwmeng
+              parentColumn: kwmeng
   sales_document_schedule_lines:
     materializationType: incremental
     bigQueryLabels:
@@ -162,7 +206,7 @@ s4:
     dataformTags: [sap, sales, sap_sd, source_aligned_product, transactional, 
         hourly]
   sales_document_flow:
-    materializationType: incremental
+    materializationType: table
     bigQueryLabels:
     - key: line_of_business
       value: sales
@@ -176,3 +220,15 @@ s4:
       preceding_document_categories: ['C']
       delivery_document_categories: ['J', 'T']
       billing_document_categories: ['M']
+    assertions:
+      # Optional rule disabled by default at the rule level (`enabled: false`).
+      # Template lookup and parameter substitution are validated at build time;
+      # table references are validated when a rule is enabled.
+      enabled: true
+      customRules:
+        - name: document_flow_split_validation
+          enabled: false
+          blocking: false
+          templateFile: document_flow_split_validation.sql
+          params:
+            tolerance: 0.001

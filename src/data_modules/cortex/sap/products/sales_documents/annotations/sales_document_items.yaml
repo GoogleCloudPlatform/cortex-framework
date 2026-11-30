@@ -18,11 +18,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   (System), Document Number, and Item Number, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: document_number_vbeln
-    description: Sales Document, PK
+    description: Sales Document
   - name: item_number_posnr
-    description: Sales Document Item, PK
+    description: Sales Document Item
   - name: material_number_matnr
     description: Material Number
   - name: material_entered_matwa

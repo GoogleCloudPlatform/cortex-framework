@@ -19,13 +19,13 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   Business Partner Partner, Bank Details Id, and Valid, ensuring a unique audit trail for every record.
 fields:
   - name: client_client
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: business_partner_partner
-    description: Business Partner Number, PK
+    description: Business Partner Number
   - name: bank_details_id_bkvid
-    description: Bank Details Id, PK
+    description: Bank Details Id
   - name: valid_from
-    description: Valid From Timestamp, PK
+    description: Valid From Timestamp
   - name: valid_to
     description: Valid to Timestamp
   - name: bank_country_banks

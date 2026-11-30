@@ -237,7 +237,7 @@ fields:
 - name: spe_budat_zone
   description: Time Zone
 - name: periv
-  description: Fiscal Year Variant, PK
+  description: Fiscal Year Variant
 - name: gjahr
   description: Material Document Year
 - name: gjper
@@ -586,14 +586,6 @@ fields:
   description: Date on Which Services Are Rendered
 - name: dummy_incl_eew_cobl
   description: Custom Fields Dummy for Use in Extension Includes
-- name: fsh_season_year
-  description: Season Year
-- name: fsh_season
-  description: Season
-- name: fsh_collection
-  description: Collection
-- name: fsh_theme
-  description: Theme
 - name: wrf_charstc1
   description: Characteristic Value 1
 - name: wrf_charstc2
@@ -649,7 +641,7 @@ fields:
 - name: knumv
   description: Doc. Condition No.
 - name: dataaging
-  description: Dataaging
+  description: Data Filter Value for Data Aging
 - name: xprint
   description: Print Indicator
 - name: lmbmv

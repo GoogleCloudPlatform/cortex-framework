@@ -19,11 +19,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: material_type_mtart
-    description: Material Type, PK
+    description: Material Type
   - name: reference_material_type_mtref
     description: Reference Material Type
   - name: screen_reference_mbref

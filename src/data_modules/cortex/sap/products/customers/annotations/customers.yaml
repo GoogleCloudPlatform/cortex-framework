@@ -17,13 +17,13 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   customer master records across the business. By integrating core details (such as customer identifiers,
   group attributes, and account controls) with standardized address data, it enables customer relationship
   management, master data auditing, localized sales execution, and geo-analytics. The data is captured
-  at the granularity of Client (System), Customer Number, Address, Valid From Date Date, and Version Id
-  For International Addresses Nation, ensuring a unique audit trail for every record.
+  at the granularity of Client (System) and Customer Number, ensuring a single current-state master record
+  for every customer.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: customer_number_kunnr
-    description: Customer Number, PK
+    description: Customer Number
   - name: country_key_land1
     description: Country Key
   - name: name1_name1
@@ -47,7 +47,7 @@ fields:
   - name: one_time_account_xcpdk
     description: 'Indicator: Is the Account a One-Time Account?'
   - name: address_adrnr
-    description: Address, PK
+    description: Address
   - name: matchcode_search_mcod1
     description: Search Term for Matchcode Search
   - name: matchcode_search_mcod2
@@ -284,11 +284,11 @@ fields:
     description: Central Sales Block for Customer
   - name: uniform_resource_locator_knurl
     description: Uniform Resource Locator
-  - name: name_of_representative_j_1_kfrepre
+  - name: name_of_representative_j_1kfrepre
     description: Name of Representative
-  - name: type_of_business_j_1_kftbus
+  - name: type_of_business_j_1kftbus
     description: Type of Business
-  - name: type_of_industry_j_1_kftind
+  - name: type_of_industry_j_1kftind
     description: Type of Industry
   - name: status_of_change_authorization_confs
     description: Status of Change Authorization (Central)
@@ -371,9 +371,9 @@ fields:
   - name: address_number_addrnumber
     description: Address Number
   - name: valid_from_date_date_from
-    description: Valid-From Date, PK
+    description: Valid-From Date
   - name: version_id_for_international_addresses_nation
-    description: Version Id for International Addresses, PK
+    description: Version Id for International Addresses
   - name: valid_to_date_date_to
     description: Valid-To Date
   - name: form_of_address_key_title

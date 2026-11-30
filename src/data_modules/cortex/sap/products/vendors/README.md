@@ -16,16 +16,18 @@ This data product exposes the following BigQuery data assets:
 
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
-| `vendors` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM), Financial Accounting (FI) module in the Supply Chain, Finance domain and provides a comprehensive view of vendor master records by merging base supplier information (LFA1) with detailed physical address details (ADRC). The data is captured at the granularity of Client (System), Account Number Of Vendor Or Creditor, Address, Valid From Date Date, and Version Id For International Addresses Nation, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `vendors` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM), Financial Accounting (FI) module in the Supply Chain, Finance domain and provides a comprehensive view of vendor master records by merging base supplier information (LFA1) with detailed physical address details (ADRC). The data is captured at the granularity of Client (System) and Account Number Of Vendor Or Creditor, ensuring a single current-state master record for every vendor. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
     vendors {
         string client_mandt PK
         string account_number_of_vendor_or_creditor_lifnr PK
-        string address_adrnr PK
-        date valid_from_date_date_from PK
-        string version_id_for_international_addresses_nation PK
+        string address_adrnr
+        date valid_from_date_date_from
+        string version_id_for_international_addresses_nation
     }
 ```
 
@@ -44,12 +46,12 @@ This section details the critical engineering and design decisions behind the tr
 
 ### A. Granularity & Primary Keys
 
-* **vendors:** Client (`client_mandt`), Supplier Account Number (`account_number_of_vendor_or_creditor_lifnr`), Address Number (`address_adrnr`), Valid From Date (`valid_from_date_date_from`), and Version ID for International Addresses (`version_id_for_international_addresses_nation`).
+* **vendors:** Client (`client_mandt`), Supplier Account Number (`account_number_of_vendor_or_creditor_lifnr`).
 
 ### B. Joins & Relationship Logic
 
-* **vendors:** `lfa1` is LEFT JOINed to `adrc` on Client (`mandt` = `client`) and Address Number (`adrnr` = `addrnumber`).
-* *Note on filtering:* To ensure only the current default address version is joined, it filters on the address validity limit (`date_to = '9999-12-31'`) and defaults to the standard international version (where `nation` is empty/null).
+* **vendors:** `lfa1` is LEFT JOINed to `current_adrc` (pre-deduplicated from `adrc` where `COALESCE(TRIM(nation), '') = ''`, prioritizing open-ended `date_to = '9999-12-31'` before delimited validity intervals and defensively ordering by `date_to DESC, date_from DESC` instead of filtering `date_to = '9999-12-31'`, while preserving partition `MAX(recordstamp)`) on Client (`mandt` = `client`) and Address Number (`adrnr` = `addrnumber`).
+* *Note on filtering:* In standard SAP DDIC, default `ADRC` records use `DATE_FROM = '0001-01-01'` and `DATE_TO = '9999-12-31'`; ranking in `current_adrc` preserves a 1:1 standard-version join while retaining `ADRC` fields whenever delimited intervals (`date_to < '9999-12-31'`) exist.
 * *Note on text joins:* No text tables are joined in this model.
 
 ### C. Incremental Load Strategy
@@ -73,4 +75,5 @@ This section details the critical engineering and design decisions behind the tr
 
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
-| 24.06.2026 | Release | Release candidate validation completed. |
+| 24.06.2026 | Release 7.0 | Release candidate validation completed. |
+| 27.11.2026 | Release 7.1 | - Restricted `uniqueKey` to non-null keys (`client_mandt`, `account_number_of_vendor_or_creditor_lifnr`), pre-deduplicated `adrc` on normalized `nation`, and added `unique_key`/`non_null`/`valid_vendor_country` assertions.<br>- Renamed 3 `j_1_k*` columns (`name_of_representative_j_1_kfrepre`, `type_of_business_j_1_kftbus`, `type_of_industry_j_1_kftind` to `..._j_1k*`).<br>- **IMPORTANT:** Existing 7.0.x deployments require a one-time targeted `--full-refresh` on `vendors` (and downstream `supplier_spend_analysis` afterward). |

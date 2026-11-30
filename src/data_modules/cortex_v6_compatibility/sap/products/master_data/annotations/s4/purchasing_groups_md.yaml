@@ -15,8 +15,8 @@
 description: "This view gives details about the purchasing group master data at the granularity of Client(System) and purchasing group."
 fields:
   - name: "Client_MANDT"
-    description: "Client (Mandant), PK"
+    description: "Client (Mandant)"
   - name: "PurchasingGroup_EKGRP"
-    description: "Purchasing Group, PK"
+    description: "Purchasing Group"
   - name: "PurchasingGroupText_EKNAM"
     description: "Description of  Purchasing Group"

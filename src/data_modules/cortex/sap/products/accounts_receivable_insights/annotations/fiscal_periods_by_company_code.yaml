@@ -1,0 +1,41 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: 'This table is based on the SAP Financial Accounting (FI) module in the Finance domain and
+  is the fiscal period spine of the SAP Accounts Receivable Insights data product. It provides one row per
+  company code and regular fiscal period of the company code''s fiscal year variant (T009/T009B), or per
+  calendar month when the variant has no maintained periods, and is used to resolve fiscal periods and to
+  show fiscal periods without activity. The data is captured at the granularity of Client, Company Code,
+  and Fiscal Year Period.'
+fields:
+- name: client_mandt
+  description: Client
+- name: company_code_bukrs
+  description: Company Code
+- name: fiscal_year_variant_periv
+  description: Fiscal Year Variant of the Company Code
+- name: fiscal_year
+  description: Fiscal Year
+- name: fiscal_period
+  description: Fiscal Period (Regular Posting Period)
+- name: fiscal_year_period
+  description: Fiscal Year and Period (YYYYPPP)
+- name: period_start_date
+  description: First Day of the Fiscal Period
+- name: period_end_date
+  description: Last Day of the Fiscal Period
+- name: is_calendar_month_fallback
+  description: Is Calendar Month Because the Fiscal Year Variant Has No Maintained Periods
+- name: bq_loaded_at
+  description: BigQuery Loaded At

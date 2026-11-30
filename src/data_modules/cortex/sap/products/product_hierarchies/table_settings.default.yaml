@@ -17,52 +17,44 @@ ecc:
     materializationType: incremental
     bigQueryLabels:
     - key: line_of_business
-      value: manufacturing
-    - key: line_of_business
       value: sales
     - key: sap_module
       value: sap_sd
     - key: data_class
       value: masterdata
-    dataformTags: [sap, manufacturing, sales, sap_sd, sap_mm, 
-        source_aligned_product, masterdata, daily]
+    dataformTags: [sap, sales, supply_chain, sap_sd, sap_mm,
+        source_aligned_product, masterdata, monthly]
   flattened_product_hierarchies:
     materializationType: incremental
     bigQueryLabels:
     - key: line_of_business
-      value: manufacturing
-    - key: line_of_business
       value: sales
     - key: sap_module
       value: sap_sd
     - key: data_class
       value: masterdata
-    dataformTags: [sap, manufacturing, sales, sap_sd, sap_mm, 
-        source_aligned_product, masterdata, daily]
+    dataformTags: [sap, sales, supply_chain, sap_sd, sap_mm,
+        source_aligned_product, masterdata, monthly]
 s4:
   product_hierarchies:
     materializationType: incremental
     bigQueryLabels:
     - key: line_of_business
-      value: manufacturing
-    - key: line_of_business
       value: sales
     - key: sap_module
       value: sap_sd
     - key: data_class
       value: masterdata
-    dataformTags: [sap, manufacturing, sales, sap_sd, sap_mm, 
-        source_aligned_product, masterdata, daily]
+    dataformTags: [sap, sales, supply_chain, sap_sd, sap_mm,
+        source_aligned_product, masterdata, monthly]
   flattened_product_hierarchies:
     materializationType: incremental
     bigQueryLabels:
     - key: line_of_business
-      value: manufacturing
-    - key: line_of_business
       value: sales
     - key: sap_module
       value: sap_sd
     - key: data_class
       value: masterdata
-    dataformTags: [sap, manufacturing, sales, sap_sd, sap_mm, 
-        source_aligned_product, masterdata, daily]
+    dataformTags: [sap, sales, supply_chain, sap_sd, sap_mm,
+        source_aligned_product, masterdata, monthly]

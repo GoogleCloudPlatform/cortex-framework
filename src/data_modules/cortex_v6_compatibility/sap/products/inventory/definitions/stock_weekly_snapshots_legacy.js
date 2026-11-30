@@ -19,16 +19,19 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const currencyHelper = require("includes/cortex_v6_compatibility_currency.js");
 
+const materializationType = tableConfig.materializationType || "view";
+
 const publishConfig = publish_config.getPublishConfig(
-  "view",
+  materializationType,
   tableConfig,
   moduleConfig,
   []
 );
 
-publish("stock_weekly_snapshots_legacy", { ...publishConfig, name: "StockWeeklySnapshots" }).query(
+publisher.publish("stock_weekly_snapshots_legacy", publishConfig).query(
   (ctx) => `
 WITH currency_decimal AS (
   ${currencyHelper.getCurrencyDecimalCTE(ctx, moduleConfig.sources.sapModule.datasetId)}
@@ -59,8 +62,11 @@ SELECT
     StockWeeklySnapshots.amount_weekly_cumulative
   ) AS NUMERIC) AS AmountWeeklyCumulative,
   StockWeeklySnapshots.stock_characteristic AS StockCharacteristic
-FROM
-  ${ctx.ref('stock_weekly_snapshots')} AS StockWeeklySnapshots
+-- Normalize stock_characteristic once at the source ('' for unmapped/NULL).
+FROM (
+  SELECT * REPLACE (COALESCE(stock_characteristic, '') AS stock_characteristic)
+  FROM ${ctx.ref('stock_weekly_snapshots')}
+) AS StockWeeklySnapshots
 LEFT JOIN
   ${ctx.ref(moduleConfig.sources.sapMasterData.datasetId, 'CompaniesMD')} AS CompaniesMD
   ON

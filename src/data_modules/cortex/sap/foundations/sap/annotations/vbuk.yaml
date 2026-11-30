@@ -180,8 +180,6 @@ fields:
   description: "Credit Management Te Status"
 - name: "vbtyp_ext"
   description: "Document Category Extension"
-- name: "fsh_ar_stat_hdr"
-  description: "Arun Status At Header"
 - name: "operation_flag"
   description: "Operation Flag"
 - name: "is_deleted"

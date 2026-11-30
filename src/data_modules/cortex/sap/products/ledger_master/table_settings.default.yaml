@@ -23,7 +23,7 @@ ecc:
     - key: data_class
       value: masterdata
     dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata, 
-        daily]
+        monthly]
 s4:
   ledger_master:
     materializationType: incremental
@@ -35,4 +35,4 @@ s4:
     - key: data_class
       value: masterdata
     dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata, 
-        daily]
+        monthly]

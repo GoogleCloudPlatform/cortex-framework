@@ -18,19 +18,19 @@ description: This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Mana
   Ranlvd, Price Npv Type Okuart, and Effective From Databs, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: contract_type_rantyp
     description: Contract Type
   - name: company_code_bukrs
-    description: Company Code, PK
+    description: Company Code
   - name: transaction_rfha
-    description: Transaction, PK
+    description: Transaction
   - name: contract_number_ranlvd
-    description: Contract Number, PK
+    description: Contract Number
   - name: price_npv_type_okuart
-    description: Price/Npv Type, PK
+    description: Price/Npv Type
   - name: effective_from_databs
-    description: Effective From, PK
+    description: Effective From
   - name: net_present_value_barwert
     description: Net Present Value
   - name: currency_of_npv_wbarwert

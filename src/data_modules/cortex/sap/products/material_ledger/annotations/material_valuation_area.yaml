@@ -16,9 +16,9 @@ description: Lists valuation area configurations (from T001K, T001W, T001), incl
   name, plant name, and indicating if Material Ledger is active.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: valuation_area_bwkey
-    description: Valuation Area, PK
+    description: Valuation Area
   - name: plant_name_name1
     description: Plant Name
   - name: company_code_bukrs

@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const materializationType = tableConfig.materializationType || "table";
 
@@ -29,7 +30,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("sd_status_items", { ...publishConfig, name: "SDStatus_Items" }).query(
+publisher.publish("sd_status_items", publishConfig).query(
   (ctx) => `
 SELECT
   VBAP.MANDT AS Client_MANDT,

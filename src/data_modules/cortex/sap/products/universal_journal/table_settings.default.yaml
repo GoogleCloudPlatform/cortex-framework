@@ -28,8 +28,45 @@ s4:
       columns: [company_code_rbukrs]
     partitionDetails:
       column: posting_date_in_the_document_budat
-      partitionType: DATE
+      partitionType: time
+      dataType: DATE
       timeGrain: MONTH
+    assertions:
+      enabled: true
+      lookbackDays: 3
+      standardRules:
+        - ruleType: non_null
+          columns: [year_of_posting_date_budat]
+          prunePartition: true
+          blocking: false
+        - ruleType: range
+          columns: [year_of_posting_date_budat]
+          minValue: 1900
+          maxValue: 2100
+          prunePartition: true
+          blocking: false
+      # Optional rules disabled by default at the rule level so each can be
+      # enabled independently (`enabled: true`). Template lookup and parameter
+      # substitution are validated at build time; table references are
+      # validated when a rule is enabled.
+      customRules:
+        - name: zero_balance_documents
+          enabled: false
+          blocking: false
+          templateFile: zero_balance_ledger_parity.sql
+          params:
+            excluded_document_statuses: ["V", "W", "Z", "S", "M"]
+            excluded_document_types: []
+            tolerance: 0.05
+        - name: fsv_account_assignment
+          enabled: false
+          blocking: false
+          templateFile: fsv_account_assignment_check.sql
+          params:
+            # Cortex demo values. Set to your financial statement version and its chart of accounts.
+            fsv_version: "BABE"
+            chart_of_accounts: "CAUS"
+            ledger: "0L"
   universal_journal_entry_ledgers:
     materializationType: table
     bigQueryLabels:
@@ -38,9 +75,9 @@ s4:
     - key: sap_module
       value: sap_fi
     - key: data_class
-      value: transactional
+      value: masterdata
     dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
-        transactional, daily]
+        masterdata, monthly]
   group_journal_entries:
     materializationType: incremental
     bigQueryLabels:
@@ -52,3 +89,5 @@ s4:
       value: transactional
     dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
         transactional, daily]
+    clusterDetails:
+      columns: [language_key_langu, fiscal_year_ryear, document_number_docnr]

@@ -1,0 +1,390 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales
+  domain and provides Users (`User`) master data, including user identity, contact
+  details, organizational hierarchy, security profile and role assignments, locale
+  and currency settings, and active status flags. The data is captured at the granularity
+  of User Identifier (`user_id`), ensuring a unique audit trail for every record.
+fields:
+  - name: user_id
+    description: 'Unique 18-Character Salesforce User Identifier'
+  - name: username
+    description: 'Login Username of the User'
+  - name: last_name
+    description: 'Last Name of the User'
+  - name: first_name
+    description: 'First Name of the User'
+  - name: name
+    description: 'Concatenated Full Name of the User'
+  - name: company_name
+    description: 'Company Name Associated with the User'
+  - name: division
+    description: 'Company Division of the User'
+  - name: department
+    description: 'Company Department of the User'
+  - name: title
+    description: 'Business Title of the User'
+  - name: street
+    description: 'Street Address of the User'
+  - name: city
+    description: 'City of the User Address'
+  - name: state
+    description: 'State or Province of the User Address'
+  - name: postal_code
+    description: 'Postal or Zip Code of the User Address'
+  - name: country
+    description: 'Country of the User Address'
+  - name: latitude
+    description: 'Latitude Coordinate of the User Address'
+  - name: longitude
+    description: 'Longitude Coordinate of the User Address'
+  - name: geocode_accuracy
+    description: 'Geocode Accuracy Level of the User Address'
+  - name: email
+    description: 'Email Address of the User'
+  - name: email_preferences_auto_bcc
+    description: 'Indicator: Auto BCC'
+  - name: email_preferences_auto_bcc_stay_in_touch
+    description: 'Indicator: Email Preferences Auto BCC Stay in Touch'
+  - name: email_preferences_stay_in_touch_reminder
+    description: 'Indicator: Email Preferences Stay in Touch Reminder'
+  - name: sender_email
+    description: 'From Email Address Used When the User Sends Emails'
+  - name: sender_name
+    description: 'Sender Display Name Used When the User Sends Emails'
+  - name: signature
+    description: 'Plain-Text Email Signature of the User'
+  - name: stay_in_touch_subject
+    description: 'Stay in Touch Subject'
+  - name: stay_in_touch_signature
+    description: 'Stay in Touch Signature'
+  - name: stay_in_touch_note
+    description: 'Stay in Touch Note'
+  - name: phone
+    description: 'Primary Work Phone Number of the User'
+  - name: fax
+    description: 'Fax Number of the User'
+  - name: mobile_phone
+    description: 'Mobile Phone Number of the User'
+  - name: alias
+    description: 'Short Alias Name of the User'
+  - name: community_nickname
+    description: 'Display Nickname in Experience Cloud Communities'
+  - name: badge_text
+    description: 'Recognition Badge Text Overlay on the User Profile Photo'
+  - name: is_active
+    description: 'Indicator: User Account Is Active and Permitted to Log In'
+  - name: time_zone_sid_key
+    description: 'Time Zone Identifier Key of the User'
+  - name: user_role_id
+    description: 'Identifier of the Assigned User Role (UserRole)'
+  - name: locale_sid_key
+    description: 'Locale Identifier Key Governing Date and Number Formatting'
+  - name: receives_info_emails
+    description: 'Indicator: User Receives Informational Emails from Salesforce'
+  - name: receives_admin_info_emails
+    description: 'Indicator: User Receives System Administrator Informational Emails'
+  - name: email_encoding_key
+    description: 'Character Set Encoding for Outbound Emails Sent by the User'
+  - name: default_currency_iso_code
+    description: 'Default ISO 4217 Currency Code for New Records Created by the User'
+  - name: currency_iso_code
+    description: 'Personal ISO 4217 Currency Code of the User'
+  - name: profile_id
+    description: 'Identifier of the Assigned Security Profile (Profile)'
+  - name: user_type
+    description: 'Category of User License'
+  - name: start_day
+    description: 'Start of Workday Hour Shown on the User Calendar'
+  - name: end_day
+    description: 'End of Workday Hour Shown on the User Calendar'
+  - name: language_locale_key
+    description: 'Primary Language and Locale Key of the User'
+  - name: employee_number
+    description: 'Internal Employee Number Assigned to the User'
+  - name: delegated_approver_id
+    description: 'Identifier of the User Designated as Delegated Approval Recipient'
+  - name: manager_id
+    description: 'Identifier of the User Who Manages This User'
+  - name: last_login_date
+    description: 'Date and Time When the User Last Logged In'
+  - name: last_password_change_date
+    description: 'Date and Time When the User Last Changed Their Password'
+  - name: created_date
+    description: 'Date and Time When the User Record Was Created'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created This User Record'
+  - name: last_modified_date
+    description: 'Date and Time When the User Record Was Last Modified'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified This User Record'
+  - name: password_expiration_date
+    description: 'Date and Time When the User Password Expires'
+  - name: number_of_failed_logins
+    description: 'Number of Consecutive Failed Login Attempts for the User'
+  - name: su_access_expiration_date
+    description: 'Date When Support Administrator Login Access Expires'
+  - name: offline_trial_expiration_date
+    description: 'Date and Time When Connect Offline Trial Access Expires'
+  - name: offline_pda_trial_expiration_date
+    description: 'Date and Time When Offline PDA Trial Access Expires'
+  - name: user_permissions_marketing_user
+    description: 'Indicator: User Permissions Marketing User'
+  - name: user_permissions_offline_user
+    description: 'Indicator: User Permissions Offline User'
+  - name: user_permissions_avantgo_user
+    description: 'Indicator: User Permissions Avantgo User'
+  - name: user_permissions_call_center_auto_login
+    description: 'Indicator: User Permissions Call Center Auto Login'
+  - name: user_permissions_sf_content_user
+    description: 'Indicator: User Permissions Salesforce Content User'
+  - name: user_permissions_knowledge_user
+    description: 'Indicator: User Permissions Knowledge User'
+  - name: user_permissions_interaction_user
+    description: 'Indicator: User Permissions Interaction User'
+  - name: user_permissions_support_user
+    description: 'Indicator: User Permissions Support User'
+  - name: forecast_enabled
+    description: 'Indicator: User Is Enabled for Collaborative Forecasts'
+  - name: user_preferences_activity_reminders_popup
+    description: 'Indicator: User Preferences Activity Reminders Popup'
+  - name: user_preferences_event_reminders_checkbox_default
+    description: 'Indicator: User Preferences Event Reminders Checkbox Default'
+  - name: user_preferences_task_reminders_checkbox_default
+    description: 'Indicator: User Preferences Task Reminders Checkbox Default'
+  - name: user_preferences_reminder_sound_off
+    description: 'Indicator: User Preferences Reminder Sound Off'
+  - name: user_preferences_disable_all_feeds_email
+    description: 'Indicator: User Preferences Disable All Feeds Email'
+  - name: user_preferences_disable_followers_email
+    description: 'Indicator: User Preferences Disable Followers Email'
+  - name: user_preferences_disable_profile_post_email
+    description: 'Indicator: User Preferences Disable Profile Post Email'
+  - name: user_preferences_disable_change_comment_email
+    description: 'Indicator: User Preferences Disable Change Comment Email'
+  - name: user_preferences_disable_later_comment_email
+    description: 'Indicator: User Preferences Disable Later Comment Email'
+  - name: user_preferences_dis_prof_post_comment_email
+    description: 'Indicator: User Preferences Disable Profile Post Comment Email'
+  - name: user_preferences_apex_pages_developer_mode
+    description: 'Indicator: User Preferences Apex Pages Developer Mode'
+  - name: user_preferences_receive_no_notifications_as_approver
+    description: 'Indicator: Suppress Approver Notifications'
+  - name: user_preferences_receive_notifications_as_delegated_approver
+    description: 'Indicator: User Preferences Receive Notifications as Delegated Approver'
+  - name: user_preferences_hide_csn_get_chatter_mobile_task
+    description: 'Indicator: User Preferences Hide CSN Get Chatter Mobile Task'
+  - name: user_preferences_disable_mentions_post_email
+    description: 'Indicator: User Preferences Disable Mentions Post Email'
+  - name: user_preferences_dis_mentions_comment_email
+    description: 'Indicator: User Preferences Disable Mentions Comment Email'
+  - name: user_preferences_hide_csn_desktop_task
+    description: 'Indicator: User Preferences Hide CSN Desktop Task'
+  - name: user_preferences_hide_chatter_onboarding_splash
+    description: 'Indicator: User Preferences Hide Chatter Onboarding Splash'
+  - name: user_preferences_hide_second_chatter_onboarding_splash
+    description: 'Indicator: User Preferences Hide Second Chatter Onboarding Splash'
+  - name: user_preferences_dis_comment_after_like_email
+    description: 'Indicator: User Preferences Disable Comment After Like Email'
+  - name: user_preferences_disable_like_email
+    description: 'Indicator: User Preferences Disable Like Email'
+  - name: user_preferences_sort_feed_by_comment
+    description: 'Indicator: User Preferences Sort Feed by Comment'
+  - name: user_preferences_disable_message_email
+    description: 'Indicator: User Preferences Disable Message Email'
+  - name: user_preferences_disable_bookmark_email
+    description: 'Indicator: User Preferences Disable Bookmark Email'
+  - name: user_preferences_disable_share_post_email
+    description: 'Indicator: User Preferences Disable Share Post Email'
+  - name: user_preferences_action_launcher_einstein_gpt_consent
+    description: 'Indicator: User Preferences Action Launcher Einstein GPT Consent'
+  - name: user_preferences_assistive_actions_enabled_in_action_launcher
+    description: 'Indicator: User Preferences Assistive Actions Enabled in Action Launcher'
+  - name: user_preferences_enable_auto_sub_for_feeds
+    description: 'Indicator: User Preferences Enable Auto Subscription for Feeds'
+  - name: user_preferences_disable_file_share_notifications_for_api
+    description: 'Indicator: User Preferences Disable File Share Notifications for API'
+  - name: user_preferences_show_title_to_external_users
+    description: 'Indicator: User Preferences Show Title to External Users'
+  - name: user_preferences_show_manager_to_external_users
+    description: 'Indicator: User Preferences Show Manager to External Users'
+  - name: user_preferences_show_email_to_external_users
+    description: 'Indicator: User Preferences Show Email to External Users'
+  - name: user_preferences_show_work_phone_to_external_users
+    description: 'Indicator: User Preferences Show Work Phone to External Users'
+  - name: user_preferences_show_mobile_phone_to_external_users
+    description: 'Indicator: User Preferences Show Mobile Phone to External Users'
+  - name: user_preferences_show_fax_to_external_users
+    description: 'Indicator: User Preferences Show Fax to External Users'
+  - name: user_preferences_show_street_address_to_external_users
+    description: 'Indicator: User Preferences Show Street Address to External Users'
+  - name: user_preferences_show_city_to_external_users
+    description: 'Indicator: User Preferences Show City to External Users'
+  - name: user_preferences_show_state_to_external_users
+    description: 'Indicator: User Preferences Show State to External Users'
+  - name: user_preferences_show_postal_code_to_external_users
+    description: 'Indicator: User Preferences Show Postal Code to External Users'
+  - name: user_preferences_show_country_to_external_users
+    description: 'Indicator: User Preferences Show Country to External Users'
+  - name: user_preferences_show_profile_pic_to_guest_users
+    description: 'Indicator: User Preferences Show Profile Picture to Guest Users'
+  - name: user_preferences_show_title_to_guest_users
+    description: 'Indicator: User Preferences Show Title to Guest Users'
+  - name: user_preferences_show_city_to_guest_users
+    description: 'Indicator: User Preferences Show City to Guest Users'
+  - name: user_preferences_show_state_to_guest_users
+    description: 'Indicator: User Preferences Show State to Guest Users'
+  - name: user_preferences_show_postal_code_to_guest_users
+    description: 'Indicator: User Preferences Show Postal Code to Guest Users'
+  - name: user_preferences_show_country_to_guest_users
+    description: 'Indicator: User Preferences Show Country to Guest Users'
+  - name: user_preferences_show_forecasting_change_signals
+    description: 'Indicator: User Preferences Show Forecasting Change Signals'
+  - name: user_preferences_live_agent_miaw_setup_deflection
+    description: 'Indicator: User Preferences Live Agent MIAW Setup Deflection'
+  - name: user_preferences_hide_s1_browser_ui
+    description: 'Indicator: User Preferences Hide Salesforce Mobile Browser Interface'
+  - name: user_preferences_disable_endorsement_email
+    description: 'Indicator: User Preferences Disable Endorsement Email'
+  - name: user_preferences_path_assistant_collapsed
+    description: 'Indicator: User Preferences Path Assistant Collapsed'
+  - name: user_preferences_cache_diagnostics
+    description: 'Indicator: User Preferences Cache Diagnostics'
+  - name: user_preferences_show_email_to_guest_users
+    description: 'Indicator: User Preferences Show Email to Guest Users'
+  - name: user_preferences_show_manager_to_guest_users
+    description: 'Indicator: User Preferences Show Manager to Guest Users'
+  - name: user_preferences_show_work_phone_to_guest_users
+    description: 'Indicator: User Preferences Show Work Phone to Guest Users'
+  - name: user_preferences_show_mobile_phone_to_guest_users
+    description: 'Indicator: User Preferences Show Mobile Phone to Guest Users'
+  - name: user_preferences_show_fax_to_guest_users
+    description: 'Indicator: User Preferences Show Fax to Guest Users'
+  - name: user_preferences_show_street_address_to_guest_users
+    description: 'Indicator: User Preferences Show Street Address to Guest Users'
+  - name: user_preferences_lightning_experience_preferred
+    description: 'Indicator: User Preferences Lightning Experience Preferred'
+  - name: user_preferences_preview_lightning
+    description: 'Indicator: User Preferences Preview Lightning'
+  - name: user_preferences_hide_end_user_onboarding_assistant_modal
+    description: 'Indicator: User Preferences Hide End User Onboarding Assistant Modal'
+  - name: user_preferences_hide_lightning_migration_modal
+    description: 'Indicator: User Preferences Hide Lightning Migration Modal'
+  - name: user_preferences_hide_sfx_welcome_mat
+    description: 'Indicator: User Preferences Hide Lightning Welcome Mat'
+  - name: user_preferences_hide_bigger_photo_callout
+    description: 'Indicator: User Preferences Hide Bigger Photo Callout'
+  - name: user_preferences_global_nav_bar_wt_shown
+    description: 'Indicator: User Preferences Global Navigation Bar Walkthrough Shown'
+  - name: user_preferences_global_nav_grid_menu_wt_shown
+    description: 'Indicator: User Preferences Global Navigation Grid Menu Walkthrough Shown'
+  - name: user_preferences_create_lex_apps_wt_shown
+    description: 'Indicator: User Preferences Create Lightning Apps Walkthrough Shown'
+  - name: user_preferences_favorites_wt_shown
+    description: 'Indicator: User Preferences Favorites Walkthrough Shown'
+  - name: user_preferences_record_home_section_collapse_wt_shown
+    description: 'Indicator: User Preferences Record Home Section Collapse Walkthrough Shown'
+  - name: user_preferences_record_home_reserved_wt_shown
+    description: 'Indicator: User Preferences Record Home Reserved Walkthrough Shown'
+  - name: user_preferences_favorites_show_top_favorites
+    description: 'Indicator: User Preferences Favorites Show Top Favorites'
+  - name: user_preferences_exclude_mail_app_attachments
+    description: 'Indicator: User Preferences Exclude Mail Application Attachments'
+  - name: user_preferences_suppress_task_sfx_reminders
+    description: 'Indicator: User Preferences Suppress Task Lightning Reminders'
+  - name: user_preferences_suppress_event_sfx_reminders
+    description: 'Indicator: User Preferences Suppress Event Lightning Reminders'
+  - name: user_preferences_preview_custom_theme
+    description: 'Indicator: User Preferences Preview Custom Theme'
+  - name: user_preferences_has_celebration_badge
+    description: 'Indicator: User Preferences Has Celebration Badge'
+  - name: user_preferences_user_debug_mode_pref
+    description: 'Indicator: User Preferences User Debug Mode Preference'
+  - name: user_preferences_srh_override_activities
+    description: 'Indicator: User Preferences Record Home Override Activities'
+  - name: user_preferences_new_lightning_report_run_page_enabled
+    description: 'Indicator: User Preferences New Lightning Report Run Page Enabled'
+  - name: user_preferences_reverse_open_activities_view
+    description: 'Indicator: User Preferences Reverse Open Activities View'
+  - name: user_preferences_has_sent_warning_email
+    description: 'Indicator: User Preferences Has Sent Warning Email'
+  - name: user_preferences_has_sent_warning_email_238
+    description: 'Indicator: User Preferences Has Sent Warning Email 238'
+  - name: user_preferences_has_sent_warning_email_240
+    description: 'Indicator: User Preferences Has Sent Warning Email 240'
+  - name: user_preferences_dismiss_personal_space_legal_message
+    description: 'Indicator: User Preferences Dismiss Personal Space Legal Message'
+  - name: user_preferences_native_email_client
+    description: 'Indicator: User Preferences Native Email Client'
+  - name: user_preferences_bre_lookup_table_welcome_mat
+    description: 'Indicator: User Preferences Business Rules Engine Lookup Table Welcome Mat'
+  - name: user_preferences_hide_browse_product_redirect_confirmation
+    description: 'Indicator: User Preferences Hide Browse Product Redirect Confirmation'
+  - name: user_preferences_hide_online_sales_app_tab_visibility_requirements_modal
+    description: 'Indicator: User Preferences Hide Online Sales Application Tab Visibility Requirements Modal'
+  - name: user_preferences_hide_online_sales_app_welcome_mat
+    description: 'Indicator: User Preferences Hide Online Sales Application Welcome Mat'
+  - name: user_preferences_hide_managed_eca_mobile_pub_modal
+    description: 'Indicator: User Preferences Hide Managed External Client Application Mobile Modal'
+  - name: user_preferences_show_forecasting_rounded_amounts
+    description: 'Indicator: User Preferences Show Forecasting Rounded Amounts'
+  - name: has_user_verified_phone
+    description: 'Indicator: User Has Verified Their Mobile Phone Number'
+  - name: has_user_verified_email
+    description: 'Indicator: User Has Verified Their Email Address'
+  - name: contact_id
+    description: 'Identifier of the Associated Contact Record for Portal or Community Users'
+  - name: account_id
+    description: 'Identifier of the Associated Account Record for Portal or Community Users'
+  - name: call_center_id
+    description: 'Identifier of the Assigned CTI Call Center'
+  - name: extension
+    description: 'Telephone Extension Number of the User'
+  - name: federation_identifier
+    description: 'Single Sign-On Federation Identifier of the User'
+  - name: about_me
+    description: 'Self-Description Text on the User Profile'
+  - name: full_photo_url
+    description: 'URL for the Full-Sized User Profile Photo'
+  - name: small_photo_url
+    description: 'URL for the Thumbnail User Profile Photo'
+  - name: is_ext_indicator_visible
+    description: 'Indicator: External User Indicator Is Visible on Chatter'
+  - name: out_of_office_message
+    description: 'Out-of-Office Message Displayed on the User Profile'
+  - name: medium_photo_url
+    description: 'URL for the Medium-Sized User Profile Photo'
+  - name: digest_frequency
+    description: 'Frequency of Personal Chatter Email Digests'
+  - name: default_group_notification_frequency
+    description: 'Default Notification Frequency When Joining Chatter Groups'
+  - name: last_viewed_date
+    description: 'Date and Time When the Record Was Last Viewed by the Current User'
+  - name: last_referenced_date
+    description: 'Date and Time When the Record Was Last Referenced by the Current User'
+  - name: banner_photo_url
+    description: 'URL for the User Profile Banner Photo'
+  - name: small_banner_photo_url
+    description: 'URL for the Small Banner Photo'
+  - name: medium_banner_photo_url
+    description: 'URL for the Medium Banner Photo'
+  - name: is_profile_photo_active
+    description: 'Indicator: User Has an Active Profile Photo'
+  - name: individual_id
+    description: 'Identifier of the Associated Data Protection and Privacy Individual Record'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

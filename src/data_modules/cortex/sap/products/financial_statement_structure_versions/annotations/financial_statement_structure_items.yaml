@@ -19,11 +19,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: financial_statement_version_versn
-    description: Fs Version, PK
+    description: Fs Version
   - name: node_id_id
-    description: Node Id, PK
+    description: Node Id
   - name: node_type_type
     description: Type
   - name: financial_statement_item_ergsl

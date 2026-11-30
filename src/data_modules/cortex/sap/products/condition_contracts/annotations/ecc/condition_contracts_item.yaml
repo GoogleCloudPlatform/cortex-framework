@@ -19,11 +19,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   Number Item, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: condition_contract_num
-    description: Condition Contract, PK
+    description: Condition Contract
   - name: item_guid
-    description: Item Guid, PK
+    description: Item Guid
   - name: condition_contract_guid
     description: Condition Contract Guid
   - name: eligible_customer_eligible_cust

@@ -21,7 +21,7 @@ import pytest
 from google.api_core import exceptions
 from google.cloud import dataform_v1beta1
 
-from common.clients.dataform import DataformClient
+from common.clients.dataform import DEFAULT_RPC_TIMEOUT_SECONDS, DataformClient
 
 
 @pytest.fixture
@@ -65,7 +65,9 @@ def test_get_repository(provider, mock_client, mock_return, expected_result, sid
 
     result = provider.get_repository(REPO_NAME)
     assert result == expected_result
-    mock_client.get_repository.assert_called_once_with(name=REPO_NAME)
+    mock_client.get_repository.assert_called_once_with(
+        name=REPO_NAME, timeout=DEFAULT_RPC_TIMEOUT_SECONDS
+    )
 
 
 @pytest.mark.parametrize(
@@ -124,7 +126,9 @@ def test_get_workspace(provider, mock_client, mock_return, expected_result, side
 
     result = provider.get_workspace(WORKSPACE_NAME)
     assert result == expected_result
-    mock_client.get_workspace.assert_called_once_with(name=WORKSPACE_NAME)
+    mock_client.get_workspace.assert_called_once_with(
+        name=WORKSPACE_NAME, timeout=DEFAULT_RPC_TIMEOUT_SECONDS
+    )
 
 
 @pytest.mark.parametrize(
@@ -170,7 +174,9 @@ def test_create_workspace(provider, mock_client, side_effect, expected):
             parent=REPO_NAME,
             workspace_id=WORKSPACE,
         )
-        mock_client.create_workspace.assert_called_once_with(request=expected_request)
+        mock_client.create_workspace.assert_called_once_with(
+            request=expected_request, timeout=DEFAULT_RPC_TIMEOUT_SECONDS
+        )
     else:
         mock_client.create_workspace.assert_called_once()
 
@@ -207,7 +213,9 @@ def test_write_file(provider, mock_client, side_effect, expected):
             path="file.sqlx",
             contents=b"test content",
         )
-        mock_client.write_file.assert_called_once_with(request=expected_request)
+        mock_client.write_file.assert_called_once_with(
+            request=expected_request, timeout=DEFAULT_RPC_TIMEOUT_SECONDS
+        )
     else:
         mock_client.write_file.assert_called_once()
 
@@ -237,7 +245,9 @@ def test_delete_file(provider, mock_client, side_effect, expected):
             workspace=WORKSPACE_NAME,
             path="file.sqlx",
         )
-        mock_client.remove_file.assert_called_once_with(request=expected_request)
+        mock_client.remove_file.assert_called_once_with(
+            request=expected_request, timeout=DEFAULT_RPC_TIMEOUT_SECONDS
+        )
     else:
         mock_client.remove_file.assert_called_once()
 
@@ -267,7 +277,9 @@ def test_delete_directory(provider, mock_client, side_effect, expected):
             workspace=WORKSPACE_NAME,
             path="models",
         )
-        mock_client.remove_directory.assert_called_once_with(request=expected_request)
+        mock_client.remove_directory.assert_called_once_with(
+            request=expected_request, timeout=DEFAULT_RPC_TIMEOUT_SECONDS
+        )
     else:
         mock_client.remove_directory.assert_called_once()
 
@@ -300,7 +312,9 @@ def test_read_file(provider, mock_client, mock_return, expected_result, side_eff
             workspace=WORKSPACE_NAME,
             path="file.sqlx",
         )
-        mock_client.read_file.assert_called_once_with(request=expected_request)
+        mock_client.read_file.assert_called_once_with(
+            request=expected_request, timeout=DEFAULT_RPC_TIMEOUT_SECONDS
+        )
     else:
         mock_client.read_file.assert_called_once()
 
@@ -323,7 +337,9 @@ def test_query_directory_contents_success(provider, mock_client):
         path="",
         page_token=None,
     )
-    mock_client.query_directory_contents.assert_called_once_with(request=expected_request)
+    mock_client.query_directory_contents.assert_called_once_with(
+        request=expected_request, timeout=DEFAULT_RPC_TIMEOUT_SECONDS
+    )
 
 
 def test_query_directory_contents_pagination(provider, mock_client):
@@ -359,8 +375,8 @@ def test_query_directory_contents_pagination(provider, mock_client):
     )
     mock_client.query_directory_contents.assert_has_calls(
         [
-            call(request=expected_request1),
-            call(request=expected_request2),
+            call(request=expected_request1, timeout=DEFAULT_RPC_TIMEOUT_SECONDS),
+            call(request=expected_request2, timeout=DEFAULT_RPC_TIMEOUT_SECONDS),
         ]
     )
 
@@ -571,73 +587,13 @@ def test_modify_workflow_config_existing_differs_recreates(provider, mock_client
     )
 
     # Verify delete called
-    mock_client.delete_workflow_config.assert_called_once_with(name=workflow_path)
+    mock_client.delete_workflow_config.assert_called_once_with(
+        name=workflow_path, timeout=DEFAULT_RPC_TIMEOUT_SECONDS
+    )
     # Verify create called after delete
     mock_client.create_workflow_config.assert_called_once()
     # Verify update NOT called
     mock_client.update_workflow_config.assert_not_called()
-
-
-def test_delete_repository_success(provider, mock_client):
-    mock_client.repository_path.return_value = REPO_NAME
-    assert provider.delete_repository(project=PROJECT, region=REGION, repo=REPO, force=True) is True
-    expected_request = dataform_v1beta1.DeleteRepositoryRequest(
-        name=REPO_NAME,
-        force=True,
-    )
-    mock_client.delete_repository.assert_called_once_with(request=expected_request)
-
-
-def test_delete_repository_not_found_ignored(provider, mock_client):
-    mock_client.repository_path.return_value = REPO_NAME
-    mock_client.delete_repository.side_effect = exceptions.NotFound("Not found")
-    assert provider.delete_repository(project=PROJECT, region=REGION, repo=REPO) is True
-    mock_client.delete_repository.assert_called_once()
-
-
-def test_delete_repository_error_returns_false(provider, mock_client):
-    mock_client.repository_path.return_value = REPO_NAME
-    mock_client.delete_repository.side_effect = Exception("Failed")
-    assert provider.delete_repository(project=PROJECT, region=REGION, repo=REPO) is False
-
-
-def test_delete_workspace_success(provider, mock_client):
-    mock_client.workspace_path.return_value = WORKSPACE_NAME
-    assert (
-        provider.delete_workspace(project=PROJECT, region=REGION, repo=REPO, workspace=WORKSPACE)
-        is True
-    )
-    mock_client.delete_workspace.assert_called_once_with(name=WORKSPACE_NAME)
-
-
-def test_delete_workspace_not_found_ignored(provider, mock_client):
-    mock_client.workspace_path.return_value = WORKSPACE_NAME
-    mock_client.delete_workspace.side_effect = exceptions.NotFound("Not found")
-    assert (
-        provider.delete_workspace(project=PROJECT, region=REGION, repo=REPO, workspace=WORKSPACE)
-        is True
-    )
-
-
-def test_delete_workspace_error_returns_false(provider, mock_client):
-    mock_client.workspace_path.return_value = WORKSPACE_NAME
-    mock_client.delete_workspace.side_effect = Exception("Failed")
-    assert (
-        provider.delete_workspace(project=PROJECT, region=REGION, repo=REPO, workspace=WORKSPACE)
-        is False
-    )
-
-
-def test_query_workflow_invocation_actions_success(provider, mock_client):
-    mock_response = MagicMock()
-    action = dataform_v1beta1.WorkflowInvocationAction()
-    mock_response.workflow_invocation_actions = [action]
-    mock_response.next_page_token = ""
-    mock_client.query_workflow_invocation_actions.return_value = mock_response
-
-    actions = provider.query_workflow_invocation_actions(name="invocation_name")
-    assert actions == [action]
-    mock_client.query_workflow_invocation_actions.assert_called_once()
 
 
 def test_create_workflow_invocation_success(provider, mock_client):
@@ -938,3 +894,550 @@ def test_delete_directory_exhausts_retries_returns_false(mock_client):
 
     assert success is False
     assert mock_client.remove_directory.call_count == 5
+
+
+def test_create_compilation_result_with_release_config(provider, mock_client):
+    mock_client.repository_path.return_value = REPO_NAME
+    mock_client.release_config_path.return_value = f"{REPO_NAME}/releaseConfigs/rel1"
+    mock_res = MagicMock(spec=dataform_v1beta1.CompilationResult)
+    mock_res.name = "compilation_res_1"
+    mock_client.create_compilation_result.return_value = mock_res
+
+    res = provider.create_compilation_result(
+        project=PROJECT,
+        region=REGION,
+        repo=REPO,
+        release_config_id="rel1",
+    )
+
+    assert res == mock_res
+    mock_client.create_compilation_result.assert_called_once()
+    req = mock_client.create_compilation_result.call_args[1]["request"]
+    assert req.parent == REPO_NAME
+    assert req.compilation_result.release_config == f"{REPO_NAME}/releaseConfigs/rel1"
+
+
+def test_create_compilation_result_with_workspace_id(provider, mock_client):
+    mock_client.repository_path.return_value = REPO_NAME
+    mock_client.workspace_path.return_value = WORKSPACE_NAME
+    mock_res = MagicMock(spec=dataform_v1beta1.CompilationResult)
+    mock_res.name = "compilation_res_1"
+    mock_client.create_compilation_result.return_value = mock_res
+
+    res = provider.create_compilation_result(
+        project=PROJECT,
+        region=REGION,
+        repo=REPO,
+        workspace=WORKSPACE,
+    )
+
+    assert res == mock_res
+    mock_client.create_compilation_result.assert_called_once()
+    req = mock_client.create_compilation_result.call_args[1]["request"]
+    assert req.parent == REPO_NAME
+    assert req.compilation_result.workspace == WORKSPACE_NAME
+
+
+def test_create_compilation_result_with_parent_and_workspace_path(provider, mock_client):
+    mock_res = MagicMock(spec=dataform_v1beta1.CompilationResult)
+    mock_res.name = "compilation_res_1"
+    mock_client.create_compilation_result.return_value = mock_res
+
+    res = provider.create_compilation_result(
+        parent=REPO_NAME,
+        workspace=WORKSPACE_NAME,
+    )
+
+    assert res == mock_res
+    mock_client.create_compilation_result.assert_called_once()
+    req = mock_client.create_compilation_result.call_args[1]["request"]
+    assert req.parent == REPO_NAME
+    assert req.compilation_result.workspace == WORKSPACE_NAME
+
+
+def test_create_compilation_result_missing_target_returns_none(provider, mock_client):
+    res = provider.create_compilation_result(parent=REPO_NAME)
+    assert res is None
+    mock_client.create_compilation_result.assert_not_called()
+
+
+def test_create_compilation_result_error_returns_none(provider, mock_client):
+    mock_client.create_compilation_result.side_effect = Exception("API error")
+
+    res = provider.create_compilation_result(
+        parent=REPO_NAME,
+        workspace=WORKSPACE_NAME,
+    )
+
+    assert res is None
+
+
+def test_create_workflow_invocation_with_parent(provider, mock_client):
+    mock_inv = MagicMock(spec=dataform_v1beta1.WorkflowInvocation)
+    mock_inv.name = "invocation_1"
+    mock_client.create_workflow_invocation.return_value = mock_inv
+
+    res = provider.create_workflow_invocation(
+        parent=REPO_NAME,
+        compilation_result_name="compilation_res_1",
+        service_account="sa@example.com",
+    )
+
+    assert res == mock_inv
+    mock_client.create_workflow_invocation.assert_called_once()
+    req = mock_client.create_workflow_invocation.call_args[1]["request"]
+    assert req.parent == REPO_NAME
+    assert req.workflow_invocation.compilation_result == "compilation_res_1"
+    assert req.workflow_invocation.invocation_config.service_account == "sa@example.com"
+
+
+def test_custom_rpc_timeout_forwarded_to_client_methods(mock_client):
+    """Verifies custom timeout passed to DataformClient is forwarded to underlying RPCs."""
+    custom_timeout = 15.0
+    client = DataformClient(client=mock_client, timeout=custom_timeout)
+    mock_client.workspace_path.return_value = WORKSPACE_NAME
+
+    client.commit_workspace(
+        project=PROJECT,
+        region=REGION,
+        repo=REPO,
+        workspace=WORKSPACE,
+        commit_message="test commit",
+    )
+    assert mock_client.commit_workspace_changes.call_args.kwargs["timeout"] == custom_timeout
+
+    client.push_workspace(
+        project=PROJECT,
+        region=REGION,
+        repo=REPO,
+        workspace=WORKSPACE,
+    )
+    assert mock_client.push_git_commits.call_args.kwargs["timeout"] == custom_timeout
+
+
+def test_write_file_deadline_exceeded_exhausts_retries_deterministically(mock_client):
+    """Verifies DeadlineExceeded triggers retry_with_backoff and returns False after max_retries."""
+    mock_client.workspace_path.return_value = WORKSPACE_NAME
+    mock_rate_limiter = MagicMock()
+    client = DataformClient(client=mock_client, rate_limiter=mock_rate_limiter)
+
+    mock_client.write_file.side_effect = exceptions.DeadlineExceeded("RPC timed out after 60s")
+
+    with patch("time.sleep", return_value=None):
+        b64_content = base64.b64encode(b"test content").decode("utf-8")
+        success = client.write_file(
+            project=PROJECT,
+            region=REGION,
+            repo=REPO,
+            workspace=WORKSPACE,
+            rel_path="file.sqlx",
+            b64_content=b64_content,
+        )
+
+    assert success is False
+    assert mock_client.write_file.call_count == 5
+
+
+def test_create_compilation_result_sets_cortex_full_refresh_var(provider, mock_client):
+    """Verifies compilation_variables and fully_refresh_incremental_tables_enabled inject vars."""
+    mock_res = MagicMock(spec=dataform_v1beta1.CompilationResult)
+    mock_res.name = f"{REPO_NAME}/compilationResults/cr_full"
+    mock_client.create_compilation_result.return_value = mock_res
+
+    res = provider.create_compilation_result(
+        parent=REPO_NAME,
+        workspace=WORKSPACE_NAME,
+        compilation_variables={"env": "prod"},
+        fully_refresh_incremental_tables_enabled=True,
+    )
+    assert res == mock_res
+    req = mock_client.create_compilation_result.call_args.kwargs["request"]
+    assert dict(req.compilation_result.code_compilation_config.vars) == {
+        "env": "prod",
+        "cortex_full_refresh": "true",
+    }
+
+    # Explicit table-scoped cortex_full_refresh selector in compilation_variables is preserved
+    mock_client.create_compilation_result.reset_mock()
+    provider.create_compilation_result(
+        parent=REPO_NAME,
+        git_commitish="main",
+        compilation_variables={"cortex_full_refresh": "orders"},
+        fully_refresh_incremental_tables_enabled=True,
+    )
+    req_scoped = mock_client.create_compilation_result.call_args.kwargs["request"]
+    assert req_scoped.compilation_result.git_commitish == "main"
+    assert dict(req_scoped.compilation_result.code_compilation_config.vars) == {
+        "cortex_full_refresh": "orders",
+    }
+
+    # Direct release_config_id compilation with overrides switches source to git_commitish
+    # (clearing release_config) and preserves default_notebook_runtime_options
+    mock_client.create_compilation_result.reset_mock()
+    mock_client.get_release_config.return_value = dataform_v1beta1.ReleaseConfig(
+        name=f"{REPO_NAME}/releaseConfigs/prod_rel",
+        git_commitish="release/7.1",
+        code_compilation_config=dataform_v1beta1.CodeCompilationConfig(
+            table_prefix="pfx_",
+            vars={"sap_client": "100"},
+            default_notebook_runtime_options=dataform_v1beta1.NotebookRuntimeOptions(
+                gcs_output_bucket="gs://nb-bucket",
+                ai_platform_notebook_runtime_template="projects/p/locations/r/notebookRuntimeTemplates/t1",
+            ),
+        ),
+    )
+    provider.create_compilation_result(
+        parent=REPO_NAME,
+        release_config_id="prod_rel",
+        fully_refresh_incremental_tables_enabled=True,
+    )
+    req_rel = mock_client.create_compilation_result.call_args.kwargs["request"]
+    assert req_rel.compilation_result.release_config == ""
+    assert req_rel.compilation_result.git_commitish == "release/7.1"
+    assert req_rel.compilation_result.code_compilation_config.table_prefix == "pfx_"
+    assert (
+        req_rel.compilation_result.code_compilation_config.default_notebook_runtime_options.gcs_output_bucket
+        == "gs://nb-bucket"
+    )
+    assert (
+        req_rel.compilation_result.code_compilation_config.default_notebook_runtime_options.ai_platform_notebook_runtime_template
+        == "projects/p/locations/r/notebookRuntimeTemplates/t1"
+    )
+    assert dict(req_rel.compilation_result.code_compilation_config.vars) == {
+        "sap_client": "100",
+        "cortex_full_refresh": "true",
+    }
+
+    # Fails closed when ReleaseConfig has empty git_commitish
+    mock_client.create_compilation_result.reset_mock()
+    mock_client.get_release_config.return_value = dataform_v1beta1.ReleaseConfig(
+        name=f"{REPO_NAME}/releaseConfigs/prod_rel",
+        git_commitish="",
+    )
+    assert (
+        provider.create_compilation_result(
+            parent=REPO_NAME,
+            release_config_id="prod_rel",
+            fully_refresh_incremental_tables_enabled=True,
+        )
+        is None
+    )
+    mock_client.create_compilation_result.assert_not_called()
+
+
+def test_create_workflow_invocation_full_refresh_recompiles_with_cortex_full_refresh(
+    provider, mock_client
+):
+    """Ensures full-refresh workflow invocations recompile with cortex_full_refresh='true'."""
+    orig_cr_name = f"{REPO_NAME}/compilationResults/cr_inc"
+    refreshed_cr_name = f"{REPO_NAME}/compilationResults/cr_full"
+
+    existing_cr = dataform_v1beta1.CompilationResult(
+        name=orig_cr_name,
+        workspace=WORKSPACE_NAME,
+        code_compilation_config=dataform_v1beta1.CodeCompilationConfig(
+            default_schema="analytics",
+            vars={"custom_var": "42"},
+        ),
+    )
+    mock_client.get_compilation_result.return_value = existing_cr
+
+    recompiled_cr = MagicMock(spec=dataform_v1beta1.CompilationResult)
+    recompiled_cr.name = refreshed_cr_name
+    mock_client.create_compilation_result.return_value = recompiled_cr
+
+    mock_inv = MagicMock(spec=dataform_v1beta1.WorkflowInvocation)
+    mock_inv.name = f"{REPO_NAME}/workflowInvocations/inv_full"
+    mock_client.create_workflow_invocation.return_value = mock_inv
+
+    res = provider.create_workflow_invocation(
+        parent=REPO_NAME,
+        compilation_result_name=orig_cr_name,
+        included_tags=["daily"],
+        service_account="runner@example.com",
+        fully_refresh_incremental_tables_enabled=True,
+    )
+    assert res == mock_inv
+
+    comp_req = mock_client.create_compilation_result.call_args.kwargs["request"]
+    assert comp_req.compilation_result.workspace == WORKSPACE_NAME
+    assert comp_req.compilation_result.code_compilation_config.default_schema == "analytics"
+    assert dict(comp_req.compilation_result.code_compilation_config.vars) == {
+        "custom_var": "42",
+        "cortex_full_refresh": "true",
+    }
+
+    inv_req = mock_client.create_workflow_invocation.call_args.kwargs["request"]
+    assert inv_req.workflow_invocation.compilation_result == refreshed_cr_name
+    assert inv_req.workflow_invocation.invocation_config.fully_refresh_incremental_tables_enabled
+    assert list(inv_req.workflow_invocation.invocation_config.included_tags) == ["daily"]
+    assert inv_req.workflow_invocation.invocation_config.service_account == "runner@example.com"
+
+    # When compilation_result already carries cortex_full_refresh='true', skip extra compilation
+    mock_client.create_compilation_result.reset_mock()
+    mock_client.create_workflow_invocation.reset_mock()
+    already_full_cr = dataform_v1beta1.CompilationResult(
+        name=refreshed_cr_name,
+        workspace=WORKSPACE_NAME,
+        code_compilation_config=dataform_v1beta1.CodeCompilationConfig(
+            vars={"cortex_full_refresh": "true"}
+        ),
+    )
+    mock_client.get_compilation_result.return_value = already_full_cr
+
+    res_reused = provider.create_workflow_invocation(
+        parent=REPO_NAME,
+        compilation_result_name=refreshed_cr_name,
+        fully_refresh_incremental_tables_enabled=True,
+    )
+    assert res_reused == mock_inv
+    mock_client.create_compilation_result.assert_not_called()
+    inv_reused_req = mock_client.create_workflow_invocation.call_args.kwargs["request"]
+    assert inv_reused_req.workflow_invocation.compilation_result == refreshed_cr_name
+    inv_reused_cfg = inv_reused_req.workflow_invocation.invocation_config
+    assert inv_reused_cfg.fully_refresh_incremental_tables_enabled
+
+    # Table-scoped cortex_full_refresh selector (e.g. 'orders') must recompile to 'true'
+    mock_client.create_compilation_result.reset_mock()
+    mock_client.create_workflow_invocation.reset_mock()
+    table_scoped_cr = dataform_v1beta1.CompilationResult(
+        name=f"{REPO_NAME}/compilationResults/cr_orders_only",
+        workspace=WORKSPACE_NAME,
+        code_compilation_config=dataform_v1beta1.CodeCompilationConfig(
+            vars={"cortex_full_refresh": "orders", "env": "stage"}
+        ),
+    )
+    mock_client.get_compilation_result.return_value = table_scoped_cr
+    res_upgraded = provider.create_workflow_invocation(
+        parent=REPO_NAME,
+        compilation_result_name=table_scoped_cr.name,
+        fully_refresh_incremental_tables_enabled=True,
+    )
+    assert res_upgraded == mock_inv
+    upgraded_comp_req = mock_client.create_compilation_result.call_args.kwargs["request"]
+    assert dict(upgraded_comp_req.compilation_result.code_compilation_config.vars) == {
+        "cortex_full_refresh": "true",
+        "env": "stage",
+    }
+
+    # Release-sourced CompilationResult pins resolved_git_commit_sha & merges ReleaseConfig settings
+    mock_client.create_compilation_result.reset_mock()
+    mock_client.create_workflow_invocation.reset_mock()
+    rel_name = f"{REPO_NAME}/releaseConfigs/prod_rel"
+    mock_client.get_release_config.return_value = dataform_v1beta1.ReleaseConfig(
+        name=rel_name,
+        git_commitish="main",
+        code_compilation_config=dataform_v1beta1.CodeCompilationConfig(
+            default_schema="sap_prod",
+            schema_suffix="prod",
+            vars={"sap_client": "800"},
+        ),
+    )
+    rel_sourced_cr = dataform_v1beta1.CompilationResult(
+        name=f"{REPO_NAME}/compilationResults/cr_rel_inc",
+        release_config=rel_name,
+        resolved_git_commit_sha="deadbeef1234",
+        code_compilation_config=dataform_v1beta1.CodeCompilationConfig(
+            vars={"override_var": "1"},
+        ),
+    )
+    mock_client.get_compilation_result.return_value = rel_sourced_cr
+    res_rel_recomp = provider.create_workflow_invocation(
+        parent=REPO_NAME,
+        compilation_result_name=rel_sourced_cr.name,
+        fully_refresh_incremental_tables_enabled=True,
+    )
+    assert res_rel_recomp == mock_inv
+    rel_recomp_req = mock_client.create_compilation_result.call_args.kwargs["request"]
+    assert rel_recomp_req.compilation_result.git_commitish == "deadbeef1234"
+    assert rel_recomp_req.compilation_result.code_compilation_config.default_schema == "sap_prod"
+    assert rel_recomp_req.compilation_result.code_compilation_config.schema_suffix == "prod"
+    assert dict(rel_recomp_req.compilation_result.code_compilation_config.vars) == {
+        "sap_client": "800",
+        "override_var": "1",
+        "cortex_full_refresh": "true",
+    }
+
+
+def test_create_workflow_invocation_full_refresh_from_workflow_config_and_fail_closed(
+    provider, mock_client
+):
+    """Compiles from workflow_config.release_config on full refresh and fails closed on errors."""
+    mock_client.repository_path.return_value = REPO_NAME
+    wc_name = f"{REPO_NAME}/workflowConfigs/daily_wf"
+    rel_name = f"{REPO_NAME}/releaseConfigs/prod_rel"
+    mock_client.workflow_config_path.return_value = wc_name
+    mock_client.get_workflow_config.return_value = dataform_v1beta1.WorkflowConfig(
+        name=wc_name,
+        release_config=rel_name,
+        invocation_config=dataform_v1beta1.InvocationConfig(
+            included_tags=["daily"],
+            service_account="wf-sa@example.com",
+            transitive_dependencies_included=True,
+            query_priority=dataform_v1beta1.InvocationConfig.QueryPriority.BATCH,
+        ),
+    )
+    mock_client.get_release_config.return_value = dataform_v1beta1.ReleaseConfig(
+        name=rel_name,
+        git_commitish="main",
+        code_compilation_config=dataform_v1beta1.CodeCompilationConfig(
+            default_schema="sap_prod",
+            schema_suffix="prod",
+            vars={"sap_client": "800"},
+        ),
+    )
+    recompiled_cr = MagicMock(spec=dataform_v1beta1.CompilationResult)
+    recompiled_cr.name = f"{REPO_NAME}/compilationResults/cr_wf_full"
+    mock_client.create_compilation_result.return_value = recompiled_cr
+    mock_inv = MagicMock(spec=dataform_v1beta1.WorkflowInvocation)
+    mock_inv.name = f"{REPO_NAME}/workflowInvocations/inv_wf_full"
+    mock_client.create_workflow_invocation.return_value = mock_inv
+
+    res = provider.create_workflow_invocation(
+        project=PROJECT,
+        region=REGION,
+        repo=REPO,
+        workflow_config_id="daily_wf",
+        fully_refresh_incremental_tables_enabled=True,
+    )
+    assert res == mock_inv
+    comp_req = mock_client.create_compilation_result.call_args.kwargs["request"]
+    assert comp_req.compilation_result.release_config == ""
+    assert comp_req.compilation_result.git_commitish == "main"
+    assert comp_req.compilation_result.code_compilation_config.default_schema == "sap_prod"
+    assert comp_req.compilation_result.code_compilation_config.schema_suffix == "prod"
+    assert dict(comp_req.compilation_result.code_compilation_config.vars) == {
+        "sap_client": "800",
+        "cortex_full_refresh": "true",
+    }
+    inv_req = mock_client.create_workflow_invocation.call_args.kwargs["request"]
+    assert inv_req.workflow_invocation.compilation_result == recompiled_cr.name
+    assert inv_req.workflow_invocation.workflow_config == ""
+    assert list(inv_req.workflow_invocation.invocation_config.included_tags) == ["daily"]
+    assert inv_req.workflow_invocation.invocation_config.service_account == "wf-sa@example.com"
+    assert inv_req.workflow_invocation.invocation_config.transitive_dependencies_included is True
+    assert (
+        inv_req.workflow_invocation.invocation_config.query_priority
+        == dataform_v1beta1.InvocationConfig.QueryPriority.BATCH
+    )
+    assert inv_req.workflow_invocation.invocation_config.fully_refresh_incremental_tables_enabled
+
+    # Routes through release_compilation_result when populated to pin resolved_git_commit_sha
+    mock_client.create_compilation_result.reset_mock()
+    mock_client.create_workflow_invocation.reset_mock()
+    mock_client.get_release_config.reset_mock()
+    mock_client.get_release_config.return_value = dataform_v1beta1.ReleaseConfig(
+        name=rel_name,
+        git_commitish="main",
+        release_compilation_result=f"{REPO_NAME}/compilationResults/cr_scheduled_rel",
+        code_compilation_config=dataform_v1beta1.CodeCompilationConfig(
+            default_schema="sap_prod",
+            vars={"sap_client": "800"},
+            default_notebook_runtime_options=dataform_v1beta1.NotebookRuntimeOptions(
+                gcs_output_bucket="gs://rel-nb",
+            ),
+        ),
+    )
+    mock_client.get_compilation_result.return_value = dataform_v1beta1.CompilationResult(
+        name=f"{REPO_NAME}/compilationResults/cr_scheduled_rel",
+        release_config=rel_name,
+        resolved_git_commit_sha="pinnedsha999",
+    )
+    res_pinned = provider.create_workflow_invocation(
+        project=PROJECT,
+        region=REGION,
+        repo=REPO,
+        workflow_config_id="daily_wf",
+        fully_refresh_incremental_tables_enabled=True,
+    )
+    assert res_pinned == mock_inv
+    assert mock_client.get_release_config.call_count == 1
+    pinned_comp_req = mock_client.create_compilation_result.call_args.kwargs["request"]
+    assert pinned_comp_req.compilation_result.release_config == ""
+    assert pinned_comp_req.compilation_result.git_commitish == "pinnedsha999"
+    assert (
+        pinned_comp_req.compilation_result.code_compilation_config.default_notebook_runtime_options.gcs_output_bucket
+        == "gs://rel-nb"
+    )
+    assert dict(pinned_comp_req.compilation_result.code_compilation_config.vars) == {
+        "sap_client": "800",
+        "cortex_full_refresh": "true",
+    }
+
+    # Falls back to ReleaseConfig.git_commitish when resolved_git_commit_sha is empty,
+    # and fails closed when both are empty
+    mock_client.create_compilation_result.reset_mock()
+    mock_client.get_compilation_result.return_value = dataform_v1beta1.CompilationResult(
+        name=f"{REPO_NAME}/compilationResults/cr_scheduled_rel",
+        release_config=rel_name,
+        resolved_git_commit_sha="",
+    )
+    assert (
+        provider.create_workflow_invocation(
+            parent=REPO_NAME,
+            compilation_result_name=f"{REPO_NAME}/compilationResults/cr_scheduled_rel",
+            fully_refresh_incremental_tables_enabled=True,
+        )
+        == mock_inv
+    )
+    rel_git_req = mock_client.create_compilation_result.call_args.kwargs["request"]
+    assert rel_git_req.compilation_result.release_config == ""
+    assert rel_git_req.compilation_result.git_commitish == "main"
+
+    mock_client.create_compilation_result.reset_mock()
+    mock_client.get_release_config.return_value = dataform_v1beta1.ReleaseConfig(
+        name=rel_name,
+        git_commitish="",
+    )
+    assert (
+        provider.create_workflow_invocation(
+            parent=REPO_NAME,
+            compilation_result_name=f"{REPO_NAME}/compilationResults/cr_scheduled_rel",
+            fully_refresh_incremental_tables_enabled=True,
+        )
+        is None
+    )
+    assert (
+        provider.create_workflow_invocation(
+            project=PROJECT,
+            region=REGION,
+            repo=REPO,
+            workflow_config_id="daily_wf",
+            fully_refresh_incremental_tables_enabled=True,
+        )
+        is None
+    )
+    mock_client.create_compilation_result.assert_not_called()
+
+    # Fails closed on get_workflow_config, get_release_config, or get_compilation_result errors
+    mock_client.create_workflow_invocation.reset_mock()
+    mock_client.get_release_config.side_effect = RuntimeError("release lookup error")
+    assert (
+        provider.create_workflow_invocation(
+            project=PROJECT,
+            region=REGION,
+            repo=REPO,
+            workflow_config_id="daily_wf",
+            fully_refresh_incremental_tables_enabled=True,
+        )
+        is None
+    )
+    mock_client.get_workflow_config.side_effect = RuntimeError("wf lookup error")
+    assert (
+        provider.create_workflow_invocation(
+            project=PROJECT,
+            region=REGION,
+            repo=REPO,
+            workflow_config_id="daily_wf",
+            fully_refresh_incremental_tables_enabled=True,
+        )
+        is None
+    )
+    mock_client.get_compilation_result.side_effect = RuntimeError("lookup error")
+    failed = provider.create_workflow_invocation(
+        parent=REPO_NAME,
+        compilation_result_name=f"{REPO_NAME}/compilationResults/cr_broken",
+        fully_refresh_incremental_tables_enabled=True,
+    )
+    assert failed is None
+    mock_client.create_workflow_invocation.assert_not_called()

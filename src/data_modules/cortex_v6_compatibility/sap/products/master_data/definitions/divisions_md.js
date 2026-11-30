@@ -19,15 +19,18 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
+
+const materializationType = tableConfig.materializationType || "view";
 
 const publishConfig = publish_config.getPublishConfig(
-  "view",
+  materializationType,
   tableConfig,
   moduleConfig,
   []
 );
 
-publish("divisions_md", { ...publishConfig, name: "DivisionsMD" }).query(
+publisher.publish("divisions_md", publishConfig).query(
   (ctx) => `
 SELECT
   TSPA.mandt AS Client_MANDT,

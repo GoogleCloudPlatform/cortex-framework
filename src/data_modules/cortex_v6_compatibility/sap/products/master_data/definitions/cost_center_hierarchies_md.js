@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const materializationType = tableConfig.materializationType || "view";
 const publishConfig = publish_config.getPublishConfig(
@@ -28,7 +29,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("cost_center_hierarchies_md", { ...publishConfig, name: "CostCenterHierarchiesMD" }).query(
+publisher.publish("cost_center_hierarchies_md", publishConfig).query(
   (ctx) => `
 SELECT
   setheadert.MANDT AS Client_MANDT,

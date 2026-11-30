@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const materializationType = tableConfig.materializationType || "table";
 const publishConfig = publish_config.getPublishConfig(
@@ -28,7 +29,7 @@ const publishConfig = publish_config.getPublishConfig(
   ["Client_MANDT", "SalesDocument_VBELN", "Item_POSNR"]
 );
 
-publish("sales_orders_v2", { ...publishConfig, name: "SalesOrders_V2" }).query(
+publisher.publish("sales_orders_v2", publishConfig).query(
   (ctx) => `
 WITH TCURX AS (
   
@@ -45,20 +46,6 @@ WITH TCURX AS (
     CAST(POWER(10, 2 - COALESCE(CURRDEC, 0)) AS NUMERIC) AS CURRFIX
   FROM
     ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 'tcurx')}
-),
-
-AGGPRCD_ELEMENTS AS (
-  SELECT
-    PRCD_ELEMENTS.KNUMV,
-    PRCD_ELEMENTS.KPOSN,
-    PRCD_ELEMENTS.CLIENT,
-    SUM(IF(PRCD_ELEMENTS.KRECH = 'C' AND PRCD_ELEMENTS.KOAID = 'B' AND PRCD_ELEMENTS.KINAK IS NULL, PRCD_ELEMENTS.KWERT, NULL)) AS ListPrice,
-    SUM(IF(PRCD_ELEMENTS.KRECH = 'C' AND PRCD_ELEMENTS.KOAID = 'B' AND PRCD_ELEMENTS.KSCHL = 'PB00', PRCD_ELEMENTS.KWERT, NULL)) AS AdjustedPrice,
-    SUM(IF(PRCD_ELEMENTS.KOAID = 'A' AND PRCD_ELEMENTS.KINAK IS NULL, PRCD_ELEMENTS.KWERT, NULL)) AS Discount,
-    SUM(IF(PRCD_ELEMENTS.KFKIV = 'X' AND PRCD_ELEMENTS.KOAID = 'B' AND PRCD_ELEMENTS.KINAK IS NULL, PRCD_ELEMENTS.KWERT, NULL)) AS InterCompanyPrice
-  FROM
-    ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 'prcd_elements')} AS PRCD_ELEMENTS
-  GROUP BY PRCD_ELEMENTS.KNUMV, PRCD_ELEMENTS.KPOSN, PRCD_ELEMENTS.CLIENT
 ),
 
 AGGVBEP AS (

@@ -13,68 +13,115 @@
 # limitations under the License.
 
 ecc:
-  SalesOrders_V2:
+  sales_orders_v2:
+    tableName: SalesOrders_V2
     materializationType: table
-  Billing:
+  billing:
+    tableName: Billing
     materializationType: table
-  DeliveryHeaders:
+  delivery_headers:
+    tableName: DeliveryHeaders
+    materializationType: table
+  delivery_line_items:
+    tableName: DeliveryLineItems
+    materializationType: table
+  delivery_fact:
+    tableName: DeliveryFact
+    materializationType: table
+  sales_order_status:
+    tableName: SalesOrderStatus
+    materializationType: table
+  sd_status_items:
+    tableName: SDStatus_Items
+    materializationType: table
+  sales_status_items:
+    tableName: SalesStatus_Items
+    materializationType: table
+  pricing_conditions:
+    tableName: PricingConditions
+    materializationType: table
+  sales_order_pricing:
+    tableName: SalesOrderPricing
+    materializationType: table
+  deliveries_status_per_sales_org:
+    tableName: DeliveriesStatus_PerSalesOrg
+    materializationType: table
+  sd_document_flow:
+    tableName: SDDocumentFlow
     materializationType: view
-  DeliveryLineItems:
+  sales_fulfillment:
+    tableName: SalesFulfillment
+    materializationType: table
+  sales_fulfillment_per_order:
+    tableName: SalesFulfillment_perOrder
+    materializationType: table
+  deliveries:
+    tableName: Deliveries
+    materializationType: table
+  one_touch_order:
+    tableName: OneTouchOrder
+    materializationType: table
+  order_to_cash:
+    tableName: OrderToCash
+    materializationType: table
+  prcd_elements:
     materializationType: view
-  DeliveryFact:
-    materializationType: table
-  SalesOrderStatus:
-    materializationType: table
-  SDStatus_Items:
-    materializationType: table
-  SalesStatus_Items:
-    materializationType: table
-  PricingConditions:
-    materializationType: table
-  SalesOrderPricing:
-    materializationType: table
-  DeliveriesStatus_PerSalesOrg:
-    materializationType: table
-  SDDocumentFlow:
-    materializationType: view
-  SalesFulfillment:
-    materializationType: table
-  SalesFulfillment_perOrder:
+  sales_orders:
+    tableName: SalesOrders
     materializationType: table
 
 s4:
-  SalesOrders_V2:
+  sales_orders_v2:
+    tableName: SalesOrders_V2
     materializationType: table
-  Billing:
+  billing:
+    tableName: Billing
     materializationType: table
-  DeliveryHeaders:
+  delivery_headers:
+    tableName: DeliveryHeaders
+    materializationType: table
+  delivery_line_items:
+    tableName: DeliveryLineItems
+    materializationType: table
+  delivery_fact:
+    tableName: DeliveryFact
+    materializationType: table
+  sales_order_status:
+    tableName: SalesOrderStatus
+    materializationType: table
+  sd_status_items:
+    tableName: SDStatus_Items
+    materializationType: table
+  sales_status_items:
+    tableName: SalesStatus_Items
+    materializationType: table
+  pricing_conditions:
+    tableName: PricingConditions
+    materializationType: table
+  sales_order_pricing:
+    tableName: SalesOrderPricing
+    materializationType: table
+  deliveries_status_per_sales_org:
+    tableName: DeliveriesStatus_PerSalesOrg
+    materializationType: table
+  sd_document_flow:
+    tableName: SDDocumentFlow
     materializationType: view
-  DeliveryLineItems:
-    materializationType: view
-  DeliveryFact:
+  sales_fulfillment:
+    tableName: SalesFulfillment
     materializationType: table
-  SalesOrderStatus:
+  sales_fulfillment_per_order:
+    tableName: SalesFulfillment_perOrder
     materializationType: table
-  SDStatus_Items:
+  deliveries:
+    tableName: Deliveries
     materializationType: table
-  SalesStatus_Items:
+  one_touch_order:
+    tableName: OneTouchOrder
     materializationType: table
-  PricingConditions:
+  order_to_cash:
+    tableName: OrderToCash
     materializationType: table
-  SalesOrderPricing:
+  sales_orders:
+    tableName: SalesOrders
     materializationType: table
-  DeliveriesStatus_PerSalesOrg:
-    materializationType: table
-  SDDocumentFlow:
-    materializationType: view
-  SalesFulfillment:
-    materializationType: table
-  SalesFulfillment_perOrder:
-    materializationType: table
-
-
-
-
-
-
-

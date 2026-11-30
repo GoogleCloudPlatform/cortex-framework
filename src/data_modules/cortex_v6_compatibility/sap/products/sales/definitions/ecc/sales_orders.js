@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const materializationType = tableConfig.materializationType || "table";
 const publishConfig = publish_config.getPublishConfig(
@@ -28,7 +29,7 @@ const publishConfig = publish_config.getPublishConfig(
   ["Client_MANDT", "SalesDocument_VBELN", "Item_POSNR"]
 );
 
-publish("sales_orders", { ...publishConfig, name: "SalesOrders" }).query(
+publisher.publish("sales_orders", publishConfig).query(
   (ctx) => `
 WITH TCURX AS (
   
@@ -52,10 +53,10 @@ AGGPRCD_ELEMENTS AS (
     PRCD_ELEMENTS.KNUMV,
     PRCD_ELEMENTS.KPOSN,
     PRCD_ELEMENTS.CLIENT,
-    SUM(IF(PRCD_ELEMENTS.KRECH = 'C' AND PRCD_ELEMENTS.KOAID = 'B' AND PRCD_ELEMENTS.KINAK IS NULL, PRCD_ELEMENTS.KWERT, NULL)) AS ListPrice,
-    SUM(IF(PRCD_ELEMENTS.KRECH = 'C' AND PRCD_ELEMENTS.KOAID = 'B' AND PRCD_ELEMENTS.KSCHL = 'PB00', PRCD_ELEMENTS.KWERT, NULL)) AS AdjustedPrice,
-    SUM(IF(PRCD_ELEMENTS.KOAID = 'A' AND PRCD_ELEMENTS.KINAK IS NULL, PRCD_ELEMENTS.KWERT, NULL)) AS Discount,
-    SUM(IF(PRCD_ELEMENTS.KFKIV = 'X' AND PRCD_ELEMENTS.KOAID = 'B' AND PRCD_ELEMENTS.KINAK IS NULL, PRCD_ELEMENTS.KWERT, NULL)) AS InterCompanyPrice
+    SUM(IF(PRCD_ELEMENTS.KRECH = 'C' AND PRCD_ELEMENTS.KOAID = 'B' AND COALESCE(TRIM(PRCD_ELEMENTS.KINAK), '') = '', PRCD_ELEMENTS.KWERT, NULL)) AS ListPrice,
+    SUM(IF(PRCD_ELEMENTS.KRECH = 'C' AND PRCD_ELEMENTS.KOAID = 'B' AND PRCD_ELEMENTS.KSCHL = 'PB00' AND COALESCE(TRIM(PRCD_ELEMENTS.KINAK), '') = '', PRCD_ELEMENTS.KWERT, NULL)) AS AdjustedPrice,
+    SUM(IF(PRCD_ELEMENTS.KOAID = 'A' AND COALESCE(TRIM(PRCD_ELEMENTS.KINAK), '') = '', PRCD_ELEMENTS.KWERT, NULL)) AS Discount,
+    SUM(IF(PRCD_ELEMENTS.KFKIV = 'X' AND PRCD_ELEMENTS.KOAID = 'B' AND COALESCE(TRIM(PRCD_ELEMENTS.KINAK), '') = '', PRCD_ELEMENTS.KWERT, NULL)) AS InterCompanyPrice
   FROM
     ${ctx.ref('prcd_elements')} AS PRCD_ELEMENTS
   GROUP BY PRCD_ELEMENTS.KNUMV, PRCD_ELEMENTS.KPOSN, PRCD_ELEMENTS.CLIENT

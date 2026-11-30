@@ -14,7 +14,6 @@
 
 displayName: Cortex V6 Compatibility Finance
 description: Backward-compatible Finance data product from Cortex V6.
-type: finance
 category: consumption_product
 dependencies:
   sapMasterData:
@@ -32,6 +31,7 @@ dependencies:
         - kna1
         - tcurx
         - tcurr
+        - tcurf
         - t002
         - ska1
         - skat
@@ -49,4 +49,6 @@ dependencies:
         - sethanahier0101
         - sethanahier0106
 builder: sap_product
-
+labels:
+  line_of_business: finance
+  sap_module: sap_fi

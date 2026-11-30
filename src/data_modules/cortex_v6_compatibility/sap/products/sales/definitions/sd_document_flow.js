@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const materializationType = tableConfig.materializationType || "view";
 
@@ -29,14 +30,17 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("sd_document_flow", { ...publishConfig, name: "SDDocumentFlow" }).query(
+publisher.publish("sd_document_flow", publishConfig).query(
   (ctx) => `
 SELECT
   SO.mandt AS Client_MANDT,
   SO.VBELV AS SalesOrder_VBELV,
   SO.POSNV AS SalesItem_POSNV,
-  Deliveries.VBELV AS DeliveryNumber_VBELV,
-  Deliveries.POSNV AS DeliveryItem_POSNV,
+  -- Delivery keys come from the order -> delivery link (equal to
+  -- Deliveries.VBELV/POSNV when an invoice exists) so they are also filled for
+  -- delivered-but-not-yet-billed items.
+  SO.VBELN AS DeliveryNumber_VBELV,
+  SO.POSNN AS DeliveryItem_POSNV,
   Deliveries.VBELN AS InvoiceNumber_VBELN,
   Deliveries.POSNN AS InvoiceItem_POSNN,
   SO.RFMNG AS DeliveredQty_RFMNG,
@@ -49,8 +53,10 @@ FROM ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 'vbfa')} AS SO
 LEFT OUTER JOIN ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 'vbfa')} AS Deliveries
   ON SO.VBELN = Deliveries.VBELV AND SO.mandt = Deliveries.mandt
     AND SO.POSNN = Deliveries.POSNV
+    -- Invoice filter belongs in the ON clause: in WHERE it turned the LEFT JOIN
+    -- into an inner join and dropped delivered-but-not-yet-billed flows.
+    AND Deliveries.vbtyp_n IN ('M')
 WHERE SO.vbtyp_V = 'C'
   AND SO.vbtyp_n IN ('J', 'T')
-  AND Deliveries.vbtyp_n IN ('M')
 `
 );
