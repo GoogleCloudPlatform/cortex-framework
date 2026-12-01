@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -35,13 +36,13 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 SELECT
   t161.mandt AS client_mandt,
   t161.bstyp AS purch_document_category_bstyp,
   t161.bsart AS purchasing_document_type_bsart,
-  t161t.spras AS language_key_spras,
+  COALESCE(t161t.spras, '') AS language_key_spras,
   t161t.batxt AS purchasing_document_type_description_batxt,
   t161.bsakz AS control_indicator_bsakz,
   t161.pincr AS item_number_interval_pincr,
@@ -92,17 +93,6 @@ SELECT
   t161.sapmp_atnam AS characteristic_name_sapmp_atnam,
   t161.sapmp_gauf AS global_local_group_may_be_undone_sapmp_gauf,
   t161.tolsl AS tolerance_key_tolsl,
-  t161.fsh_vas_act AS vas_active_flag_fsh_vas_act,
-  t161.fsh_vas_kalsm AS determination_procedure_fsh_vas_kalsm,
-  t161.fsh_vas_del AS vas_deletion_criteria_fsh_vas_del,
-  t161.fsh_vas_detdt AS vas_determination_date_fsh_vas_detdt,
-  t161.fsh_excl_return AS excl_return_items_fsh_excl_return,
-  t161.fsh_var_kalsm AS determination_procedure_fsh_var_kalsm,
-  t161.fsh_dpr_detpro AS determination_procedure_fsh_dpr_detpro,
-  t161.fsh_po_idoc AS generic_material_creation_fsh_po_idoc,
-  t161.fsh_vas_corr AS vas_quantity_correlation_fsh_vas_corr,
-  t161.fsh_auto_dc AS auto_distribution_fsh_auto_dc,
-  t161.fsh_vm_act AS variants_optional_fsh_vm_act,
   t161.rfm_contract_cons AS contract_consumption_by_po_items_rfm_contract_cons,
   t161.rfm_contract_detr AS contract_determination_for_po_items_rfm_contract_detr,
   t161.mill_omkz AS use_reference_characteristics_mill_omkz,
@@ -125,4 +115,14 @@ ${sql_helper.buildDynamicWhere([
   incremental.getFilter(ctx, ["t161", "t161t"])
 ])}
 `
+).postOps((ctx) =>
+  materializationType === "incremental" && ctx.incremental()
+    ? [
+        sql_helper.buildSentinelCleanupPostOp(
+          ctx.self(),
+          ["client_mandt", "purch_document_category_bstyp", "purchasing_document_type_bsart"],
+          ["language_key_spras"]
+        ),
+      ]
+    : []
 );

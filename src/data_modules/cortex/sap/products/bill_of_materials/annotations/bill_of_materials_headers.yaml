@@ -18,15 +18,15 @@ description: This view is based on SAP S/4HANA or SAP ECC Production Planning (P
   record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: bill_of_material_category_stlty
-    description: Bill of Material Category, PK
+    description: Bill of Material Category
   - name: bill_of_material_stlnr
-    description: Bill of Material, PK
+    description: Bill of Material
   - name: alternative_bill_of_material_stlal
-    description: Alternative Bill of Material, PK
+    description: Alternative Bill of Material
   - name: counter_stkoz
-    description: Counter, PK
+    description: Counter
   - name: valid_from_datuv
     description: Valid From
   - name: technical_status_from_techv

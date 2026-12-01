@@ -18,18 +18,24 @@ ecc:
     bigQueryLabels:
       - key: line_of_business
         value: supply_chain
-    dataformTags: [sap, consumption_product, supply_chain, daily]
+      - key: sap_module
+        value: sap_mm
+      - key: data_class
+        value: reporting
+    dataformTags: [sap, supply_chain, sap_mm, consumption_product, reporting, daily]
     filters:
       language: 'E'
-      address_version_nation: ''
 s4:
   supplier_spend_analysis:
     materializationType: incremental
     bigQueryLabels:
       - key: line_of_business
         value: supply_chain
-    dataformTags: [sap, consumption_product, supply_chain, daily]
+      - key: sap_module
+        value: sap_mm
+      - key: data_class
+        value: reporting
+    dataformTags: [sap, supply_chain, sap_mm, consumption_product, reporting, daily]
     filters:
       language: 'E'
-      address_version_nation: ''
 

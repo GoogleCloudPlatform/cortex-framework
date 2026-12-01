@@ -14,12 +14,12 @@
 
 """Pytest configuration and global fixtures."""
 
+import importlib
 import logging
 import os
 import pathlib
-import shutil
-import subprocess
-from unittest import mock
+import sys
+from collections.abc import Sequence
 from unittest.mock import patch
 
 import pytest
@@ -27,128 +27,71 @@ from google.api_core.client_options import ClientOptions
 from google.auth.credentials import AnonymousCredentials
 from google.cloud import bigquery
 
-from tools.build import main as cortex_build
+logger = logging.getLogger(__name__)
+
+_CORTEX_CHECKOUT_MARKER = pathlib.Path("common") / "services" / "namespace_import.py"
 
 
-@pytest.fixture(scope="session")
-def generated_workspace(tmp_path_factory):
-    """Session-scoped fixture to build the Dataform workspace once for all offline tests."""
-
-    # We use a session-scoped temp directory to avoid polluting the actual repository's dist/
-    # This ensures tests are isolated from local developer builds.
-    test_dist_dir = tmp_path_factory.mktemp("dist")
-    logger.info("Generating global test workspace at %s", test_dist_dir)
-
-    # 1. Run cortex-build in-process, mocking the network APIs and output directory
+def _is_foreign_cortex_checkout_path(
+    candidate: pathlib.Path,
+    active_repo_root: pathlib.Path,
+) -> bool:
+    """Returns True if ``candidate`` belongs to another Cortex checkout outside active root."""
     try:
-        with (
-            patch(
-                "data_modules.cortex.sap.foundations.sap.metadata_provider.BigQueryMetadataProvider.get_schema_and_keys"
-            ) as mock_get_schema,
-            patch(
-                "data_modules.cortex.sap.foundations.sap.metadata_provider.BigQueryMetadataProvider.fetch"
-            ),
-            patch("tools.build.GcpEnvironmentChecker") as mock_checker,
-            patch("common.services.telemetry.telemetry_logger.EventLogger"),
-            patch(
-                "common.services.external_module_provider.BigLakeDeltaSharingClient"
-            ) as mock_lakehouse,
-            patch("common.clients.bq.bigquery.BigQueryManager"),
-            patch("common.clients.resource_manager.ResourceManagerClient"),
-            patch("google.auth.default") as mock_google_auth,
-        ):
-            mock_google_auth.return_value = (mock.Mock(), "dummy_project")
-            mock_checker.return_value.validate_all.return_value = True
-            mock_lakehouse.return_value.list_schemas.return_value = [{"name": "dummy_schema"}]
-            mock_lakehouse.return_value.list_tables.return_value = [{"name": "dummy_table"}]
-            # Provide dummy primary keys so the builder doesn't crash on empty tables
-            mock_get_schema.return_value = (
-                ["mandt", "test_key"],
-                ["mandt", "test_key"],
-                {"mandt": "STRING", "test_key": "STRING"},
-            )
-            cortex_build(
-                [
-                    "--config",
-                    str(pathlib.Path(__file__).parent / "config.unittest.yaml"),
-                    "--output-dir",
-                    str(test_dist_dir),
-                ]
-            )
-    except SystemExit as e:
-        if e.code != 0:
-            pytest.fail(f"Global workspace build exited with code {e.code}")
+        resolved = candidate.resolve()
+    except (OSError, ValueError):
+        return False
 
-    # Verify the build actually succeeded by checking the temp directory directly
-    if not (test_dist_dir / "workflow_settings.yaml").exists():
-        pytest.fail("Dataform workspace not generated during session setup.")
+    if resolved == active_repo_root or resolved.is_relative_to(active_repo_root):
+        return False
+    if "site-packages" in resolved.parts or "dist-packages" in resolved.parts:
+        return False
 
-    # 2. Compile the Dataform workspace once for all tests to use
-    logger.info("Compiling Dataform workspace via CLI.")
-
-    df_cmd = ["dataform", "compile", "--json", str(test_dist_dir)]
-    if not shutil.which("dataform"):
-        if shutil.which("npx"):
-            logger.info("dataform not found in PATH. Falling back to npx -y @dataform/cli@latest.")
-            df_cmd = ["npx", "-y", "@dataform/cli@latest", "compile", "--json", str(test_dist_dir)]
-        else:
-            pytest.fail(
-                "Dataform CLI (and npx) not found in PATH. Failed offline compilation tests."
-            )
-
-    try:
-        result = subprocess.run(
-            df_cmd,
-            capture_output=True,
-            text=True,
-            check=True,
+    return (
+        (resolved / _CORTEX_CHECKOUT_MARKER).is_file()
+        or (
+            resolved.name == "data_modules"
+            and (resolved.parent / _CORTEX_CHECKOUT_MARKER).is_file()
         )
-        with open(test_dist_dir / "manifest.json", "w") as f:
-            f.write(result.stdout)
-    except FileNotFoundError:
-        pytest.fail("Dataform CLI not found. Failed offline compilation tests.")
-    except subprocess.CalledProcessError as e:
-        error_output = f"{e.stderr}\n{e.stdout}"
-        if "npm error 403" in error_output and "google-artifactregistry-auth" not in error_output:
-            logger.warning(
-                "NPM 403 Forbidden error detected. "
-                "Attempting to refresh Google Artifact Registry auth..."
-            )
-            try:
-                subprocess.run(
-                    [
-                        "npx",
-                        "--yes",
-                        "--registry=https://registry.npmjs.org/",
-                        "google-artifactregistry-auth",
-                    ],
-                    capture_output=True,
-                    text=True,
-                    check=True,
-                )
-                logger.info("Auth refreshed successfully. Retrying compilation...")
-                result = subprocess.run(
-                    df_cmd,
-                    capture_output=True,
-                    text=True,
-                    check=True,
-                )
-                with open(test_dist_dir / "manifest.json", "w") as f:
-                    f.write(result.stdout)
-            except subprocess.CalledProcessError as retry_e:
-                pytest.fail(
-                    "Dataform compile failed globally after refreshing auth: "
-                    f"{retry_e.stderr}\n{retry_e.stdout}"
-                )
-        else:
-            pytest.fail(f"Dataform compile failed globally: {e.stderr}\n{e.stdout}")
+        or (resolved / "src" / _CORTEX_CHECKOUT_MARKER).is_file()
+    )
 
-    yield test_dist_dir
 
-    # Teardown: Clean up the temp directory after all tests finish
-    logger.info("Cleaning up global test workspace at %s", test_dist_dir)
-    if test_dist_dir.exists():
-        shutil.rmtree(test_dist_dir)
+def prune_foreign_cortex_checkout_paths(
+    sys_path: Sequence[str],
+    repo_root_path: pathlib.Path,
+) -> list[str]:
+    """Strips foreign Cortex worktree paths from ``sys_path`` and ensures active repo dirs."""
+    resolved_root = repo_root_path.resolve()
+    kept: list[str] = []
+    for entry in sys_path:
+        target = pathlib.Path(entry) if entry else pathlib.Path.cwd()
+        if _is_foreign_cortex_checkout_path(target, resolved_root):
+            continue
+        kept.append(entry)
+
+    required = (
+        str(resolved_root / "src"),
+        str(resolved_root / "src" / "data_modules"),
+        str(resolved_root),
+    )
+    existing_resolved: set[pathlib.Path] = set()
+    for entry in kept:
+        try:
+            existing_resolved.add((pathlib.Path(entry) if entry else pathlib.Path.cwd()).resolve())
+        except (OSError, ValueError):
+            continue
+
+    to_prepend = [req for req in required if pathlib.Path(req).resolve() not in existing_resolved]
+    return [*to_prepend, *kept]
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Configure pytest session, isolating sys.path from shared-.venv foreign git worktrees."""
+    del config
+    repo_root_path = pathlib.Path(__file__).resolve().parent.parent
+    sys.path[:] = prune_foreign_cortex_checkout_paths(sys.path, repo_root_path)
+    importlib.invalidate_caches()
 
 
 @pytest.fixture(scope="session")
@@ -170,60 +113,6 @@ def bq_client() -> bigquery.Client:
     return bigquery.Client()
 
 
-logger = logging.getLogger(__name__)
-
-
-class ZetaSqlValidator:
-    """Helper class for offline ZetaSQL syntax validation.
-
-    This class provides methods to validate BigQuery SQL syntax without executing
-    a live query, utilizing ZetaSQL parser bindings for hermetic testing.
-    """
-
-    def __init__(self) -> None:
-        try:
-            from zetasql.core.local_service import (  # type: ignore[import-not-found, import-untyped]
-                ZetaSqlLocalService,
-            )
-
-            self.service = ZetaSqlLocalService.get_instance()
-        except ImportError:
-            logger.warning("zetasql not installed. Using stub validator.")
-            self.service = None
-
-    def validate_syntax(self, sql: str) -> tuple[bool, str]:
-        if not sql or sql.isspace():
-            return False, "SQL is empty."
-
-        if not self.service:
-            # Fallback stub if library is missing
-            if "SYNTAX ERROR" in sql.upper():
-                return False, "Stub: Syntax error detected."
-            return True, ""
-
-        try:
-            from zetasql.core.exceptions import (  # type: ignore[import-not-found, import-untyped]
-                ServerError,
-            )
-
-            self.service.parse(sql_statement=sql)
-            return True, ""
-        except ServerError as e:
-            error_str = str(e)
-            # ZetaSqlLocalService.parse defaults to single-statement parsing.
-            # If it encounters a BigQuery Script (multiple statements, BEGIN, MERGE),
-            # it successfully parses the first part and complains about the rest.
-            if "Expected end of input but got keyword" in error_str:
-                return True, ""
-            return False, error_str
-
-
-@pytest.fixture(scope="session")
-def zetasql_validator() -> ZetaSqlValidator:
-    """Fixture to provide a ZetaSqlValidator instance for offline SQL syntax checks."""
-    return ZetaSqlValidator()
-
-
 @pytest.fixture(scope="session")
 def repo_root(request) -> pathlib.Path:
     """Returns the root of the repository using pytest's native rootdir discovery."""
@@ -232,10 +121,28 @@ def repo_root(request) -> pathlib.Path:
 
 @pytest.fixture(autouse=True)
 def mock_telemetry_logger(request):
-    """Automatically mock the EventLogger for all tests to prevent real HTTP calls."""
-    if "test_telemetry_logger" in request.node.nodeid:
-        yield
-        return
+    """Mocks EventLogger and resets TelemetryConsentManager runtime state for every test."""
+    from common.services.telemetry.consent_manager import TelemetryConsentManager
 
-    with patch("common.services.telemetry.telemetry_logger.EventLogger") as mock_logger:
-        yield mock_logger
+    TelemetryConsentManager.set_runtime_disabled(False)
+    try:
+        if "test_telemetry_logger" in request.node.nodeid:
+            yield
+            return
+
+        with patch("common.services.telemetry.telemetry_logger.EventLogger") as mock_logger:
+            yield mock_logger
+    finally:
+        TelemetryConsentManager.set_runtime_disabled(False)
+
+
+@pytest.fixture(autouse=True)
+def restore_namespace_mounts():
+    """Restore LocalNamespaceFinder to its default workspace state after tests mutate mounts."""
+    from common.services.namespace_import import LocalNamespaceFinder
+
+    if LocalNamespaceFinder.has_active_overrides():
+        LocalNamespaceFinder.reconcile(())
+    yield
+    if LocalNamespaceFinder.has_active_overrides():
+        LocalNamespaceFinder.reconcile(())

@@ -20,7 +20,6 @@ description: This data product includes information about SAP bill of materials 
   serves manufacturing analytics, production planning, inventory management, and cost
   roll-up calculations in SAP ERP environments.
 category: source_aligned_product
-type: bill_of_materials
 dependencies:
   sapModule:
     supportedVersions:
@@ -33,3 +32,6 @@ dependencies:
       - stas
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: manufacturing
+  sap_module: sap_pp

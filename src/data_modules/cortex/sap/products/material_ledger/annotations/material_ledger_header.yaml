@@ -16,9 +16,9 @@ description: Contains master records (from CKMLHD) linking a material, plant, an
   unique valuation header number (kalnr).
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: valuation_header_kalnr
-    description: Valuation Header Number, PK
+    description: Valuation Header Number
   - name: material_number_matnr
     description: Material Number
   - name: valuation_area_bwkey

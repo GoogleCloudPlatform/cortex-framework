@@ -1,0 +1,48 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: User role in the Salesforce organization role hierarchy for data access and sharing.
+fields:
+- name: Id
+  description: Unique 18-character Salesforce record identifier.
+- name: Name
+  description: Name of the record.
+- name: ParentRoleId
+  description: ID of the parent role in the organizational role hierarchy.
+- name: RollupDescription
+  description: Role description used in reports and forecast rollups.
+- name: OpportunityAccessForAccountOwner
+  description: Opportunity access level granted to account owners in this role.
+- name: CaseAccessForAccountOwner
+  description: Case access level granted to account owners in this role.
+- name: ContactAccessForAccountOwner
+  description: Contact access level granted to account owners in this role.
+- name: ForecastUserId
+  description: ID of the user designated as forecast manager for this role.
+- name: MayForecastManagerShare
+  description: Indicates whether forecast managers may share forecasts.
+- name: LastModifiedDate
+  description: Date and time when this record was last modified.
+- name: LastModifiedById
+  description: ID of the user who last modified this record.
+- name: SystemModstamp
+  description: System timestamp indicating when the record was committed to the database.
+- name: DeveloperName
+  description: Unique developer API name for the record.
+- name: PortalAccountId
+  description: ID of the partner account associated with this portal role.
+- name: PortalType
+  description: Type of portal associated with this role.
+- name: PortalAccountOwnerId
+  description: ID of the owner of the partner account.

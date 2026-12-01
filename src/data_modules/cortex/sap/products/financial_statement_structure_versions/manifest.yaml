@@ -17,10 +17,9 @@ description: This data product includes information about SAP financial statemen
   structure versions from the Financial Accounting (FI) module in the Finance domain
   in SAP S/4HANA or SAP ECC. The Financial Statement Structure & Versions data product
   encapsulates SAP Financial Statement Versions (FSVs) hierarchy, item definitions,
-  and the assignments of Financial Statement Items to General Ledger (G/L) accounts
-  across ECC and S/4HANA systems.
+  and the assignments of Financial Statement Items to General Ledger (G/L) accounts,
+  along with flattened leaf-to-ancestor FSV hierarchies across ECC and S/4HANA systems.
 category: source_aligned_product
-type: financial_statement_structure_versions
 dependencies:
   sapModule:
     supportedVersions:
@@ -31,5 +30,15 @@ dependencies:
       - fagl_011pc
       - fagl_011qt
       - fagl_011zc
+      - ska1
+      - skat
+      - t002
+      s4:
+      - hrrp_directory
+      - hrrp_node
+      - hrrp_nodet
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module: sap_fi

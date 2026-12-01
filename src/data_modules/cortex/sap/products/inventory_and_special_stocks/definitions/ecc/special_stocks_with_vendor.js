@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -38,7 +39,7 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 SELECT
   mslb.mandt AS client_mandt,
@@ -47,7 +48,7 @@ SELECT
   mslb.charg AS batch_charg,
   mslb.sobkz AS special_stock_indicator_sobkz,
   mslb.lifnr AS vendor_lifnr,
-  t148t.spras AS language_key_spras,
+  COALESCE(t148t.spras, '') AS language_key_spras,
   t148t.sotxt AS special_stock_description_sotxt,
   mslb.lfgja AS fiscal_year_current_period_lfgja,
   mslb.lfmon AS current_period_lfmon,
@@ -85,4 +86,21 @@ ${sql_helper.buildDynamicWhere([
   incremental.getFilter(ctx, ["mslb", "t148t"])
 ])}
 `
+).postOps((ctx) =>
+  materializationType === "incremental" && ctx.incremental()
+    ? [
+        sql_helper.buildSentinelCleanupPostOp(
+          ctx.self(),
+          [
+            "client_mandt",
+            "material_matnr",
+            "plant_werks",
+            "batch_charg",
+            "special_stock_indicator_sobkz",
+            "vendor_lifnr",
+          ],
+          ["language_key_spras"]
+        ),
+      ]
+    : []
 );

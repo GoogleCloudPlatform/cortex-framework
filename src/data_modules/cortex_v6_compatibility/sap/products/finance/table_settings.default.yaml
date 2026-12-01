@@ -13,56 +13,71 @@
 # limitations under the License.
 
 ecc:
-  AccountingDocuments:
+  accounting_documents:
+    tableName: AccountingDocuments
     materializationType: view
-  AccountingDocumentsReceivable:
+  accounting_documents_receivable:
+    tableName: AccountingDocumentsReceivable
     materializationType: table
   fsv_glaccounts:
     materializationType: view
-  FSVTextsMD:
+  fsv_texts_md:
+    tableName: FSVTextsMD
     materializationType: view
-  FSVHierarchyFlattened:
+  fsv_hierarchy_flattened:
+    tableName: FSVHierarchyFlattened
     materializationType: table
-  BalanceSheet:
-    materializationType: view
-  ProfitAndLoss:
-    materializationType: view
-  FinancialStatement:
-    materializationType: view
+  balance_sheet:
+    tableName: BalanceSheet
+    materializationType: table
+  profit_and_loss:
+    tableName: ProfitAndLoss
+    materializationType: table
+  financial_statement:
+    tableName: FinancialStatement
+    materializationType: table
   profit_centers:
     materializationType: view
-  ProfitCenterHierarchyFlattened:
+  profit_center_hierarchy_flattened:
+    tableName: ProfitCenterHierarchyFlattened
     materializationType: table
   cost_centers:
     materializationType: view
-  CostCenterHierarchyFlattened:
+  cost_center_hierarchy_flattened:
+    tableName: CostCenterHierarchyFlattened
     materializationType: table
 
 s4:
-  AccountingDocuments:
+  accounting_documents:
+    tableName: AccountingDocuments
     materializationType: view
-  AccountingDocumentsReceivable:
+  accounting_documents_receivable:
+    tableName: AccountingDocumentsReceivable
     materializationType: table
   fsv_glaccounts:
     materializationType: view
-  FSVTextsMD:
+  fsv_texts_md:
+    tableName: FSVTextsMD
     materializationType: view
-  FSVHierarchyFlattened:
+  fsv_hierarchy_flattened:
+    tableName: FSVHierarchyFlattened
     materializationType: table
-  BalanceSheet:
-    materializationType: view
-  ProfitAndLoss:
-    materializationType: view
-  FinancialStatement:
-    materializationType: view
+  balance_sheet:
+    tableName: BalanceSheet
+    materializationType: table
+  profit_and_loss:
+    tableName: ProfitAndLoss
+    materializationType: table
+  financial_statement:
+    tableName: FinancialStatement
+    materializationType: table
   profit_centers:
     materializationType: view
-  ProfitCenterHierarchyFlattened:
+  profit_center_hierarchy_flattened:
+    tableName: ProfitCenterHierarchyFlattened
     materializationType: table
   cost_centers:
     materializationType: view
-  CostCenterHierarchyFlattened:
+  cost_center_hierarchy_flattened:
+    tableName: CostCenterHierarchyFlattened
     materializationType: table
-
-
-

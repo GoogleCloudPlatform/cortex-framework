@@ -15,9 +15,9 @@
 description: "Asset Transaction Types"
 fields:
 - name: "mandt"
-  description: "Client (Mandant), PK"
+  description: "Client (Mandant)"
 - name: "bwasl"
-  description: "Asset Transaction Type, PK"
+  description: "Asset Transaction Type"
 - name: "bwagrp"
   description: "Transaction Type Group"
 - name: "xverga"

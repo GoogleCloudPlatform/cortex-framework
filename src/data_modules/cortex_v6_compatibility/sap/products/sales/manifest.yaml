@@ -14,7 +14,6 @@
 
 displayName: Cortex V6 Compatibility Sales
 description: Backward-compatible Sales data product from Cortex V6.
-type: sales
 category: consumption_product
 dependencies:
   sapMasterData:
@@ -55,5 +54,6 @@ dependencies:
         - tvkot
         - vbfa
 builder: sap_product
-
-
+labels:
+  line_of_business: sales
+  sap_module: sap_sd

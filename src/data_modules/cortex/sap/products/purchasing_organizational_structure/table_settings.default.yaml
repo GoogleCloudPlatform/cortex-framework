@@ -23,7 +23,7 @@ ecc:
     - key: data_class
       value: masterdata
     dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
-      hourly]
+      monthly]
   purchasing_groups:
     materializationType: incremental
     bigQueryLabels:
@@ -34,7 +34,7 @@ ecc:
     - key: data_class
       value: masterdata
     dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
-      hourly]
+      monthly]
 s4:
   purchasing_organizations:
     materializationType: incremental
@@ -46,7 +46,7 @@ s4:
     - key: data_class
       value: masterdata
     dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
-      hourly]
+      monthly]
   purchasing_groups:
     materializationType: incremental
     bigQueryLabels:
@@ -57,4 +57,4 @@ s4:
     - key: data_class
       value: masterdata
     dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
-      hourly]
+      monthly]

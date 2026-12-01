@@ -1,0 +1,36 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+displayName: Salesforce Leads
+description: This data product includes information about Salesforce leads from
+  the Sales Cloud module in the Sales domain in Salesforce. It provides a standardized
+  catalog of prospective customers and unverified sales leads, company and firmographic
+  metrics in both transaction and corporate currencies, primary addresses with geocodes,
+  lead qualification status and conversion linkages, and resolved lead owner attributes
+  for enterprise analytics and CRM funnel reporting.
+category: source_aligned_product
+dependencies:
+  sfdcModule:
+    modulePath: cortex.sfdc.foundations.sfdc
+    tables:
+    - lead
+    - user
+    - account
+    - contact
+    - opportunity
+    - currency_type
+builder: sfdc_product
+labels:
+  line_of_business: sales
+  salesforce_module: sales_cloud

@@ -19,9 +19,9 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: purchasing_document_number_ebeln
-    description: Purchasing Document Number, PK
+    description: Purchasing Document Number
   - name: deletion_flag_loekz
     description: Deletion Indicator in Purchasing Document
   - name: company_code_bukrs
@@ -50,15 +50,15 @@ fields:
     description: Language Key
   - name: terms_payment_key_zterm
     description: Terms of Payment Key
-  - name: discount_days1_zbd1_t
+  - name: discount_days1_zbd1t
     description: Cash (Prompt Payment) Discount Days
-  - name: discount_days2_zbd2_t
+  - name: discount_days2_zbd2t
     description: Cash (Prompt Payment) Discount Days
-  - name: discount_days3_zbd3_t
+  - name: discount_days3_zbd3t
     description: Cash (Prompt Payment) Discount Days
-  - name: cash_discount_percentage1_zbd1_p
+  - name: cash_discount_percentage1_zbd1p
     description: Cash Discount Percentage 1
-  - name: cash_discount_percentage2_zbd2_p
+  - name: cash_discount_percentage2_zbd2p
     description: Cash Discount Percentage 2
   - name: purchasing_organization_ekorg
     description: Purchasing Organization
@@ -124,7 +124,7 @@ fields:
     description: Number of Foreign Trade Data in MM and SD Documents
   - name: our_reference_unsez
     description: Our Reference
-  - name: logical_system_logsy
+  - name: logical_system_logsys
     description: Logical System
   - name: item_number_interval_upinc
     description: Item Number Interval for Subitems

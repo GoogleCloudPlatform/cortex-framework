@@ -19,17 +19,17 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: financial_statement_version_versn
-    description: Fs Version, PK
+    description: Fs Version
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: financial_statement_item_ergsl
-    description: Financial Statement Item, PK
+    description: Financial Statement Item
   - name: text_type_txtyp
-    description: Text Type, PK
+    description: Text Type
   - name: line_number_zeile
-    description: Line, PK
+    description: Line
   - name: financial_statement_item_text_txt45
     description: Text
   - name: source_last_updated_at

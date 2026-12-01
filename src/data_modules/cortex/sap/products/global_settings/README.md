@@ -17,11 +17,13 @@ This data product exposes the following BigQuery data assets:
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
 | `company_codes` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI), Sales and Distribution (SD), Materials Management (MM), Controlling (CO), Production Planning (PP), Project System (PS) module in the Cross-Functional domain and provides the core enterprise structures by providing company definitions from SAP T001, detailing organizational locations, base currency identifiers, charts of accounts, and active fiscal year variants. The data is captured at the granularity of Client (System) and Company Code, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `languages` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI), Sales and Distribution (SD), Materials Management (MM), Controlling (CO), Production Planning (PP), Project System (PS) module in the Cross-Functional domain and provides a system-wide language dictionary from SAP T002 and T002T mapping language keys to standardized names to support multilingual localized reporting settings. The data is captured at the granularity of Language Key and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+| `languages` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI), Sales and Distribution (SD), Materials Management (MM), Controlling (CO), Production Planning (PP), Project System (PS) module in the Cross-Functional domain and provides a system-wide language dictionary from SAP T002 and T002T mapping maintenance text languages and target language keys to localized language names to support multilingual reporting settings. The data is captured at the granularity of Text Language Key and Target Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `countries` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI), Sales and Distribution (SD), Materials Management (MM), Controlling (CO), Production Planning (PP), Project System (PS) module in the Cross-Functional domain and provides country-specific master records from SAP T005 and T005T containing localized names, formatting standards, regional settings, and international code mappings to enable international trading analytics. The data is captured at the granularity of Client (System), Country Key, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `country_dialing_codes` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI), Sales and Distribution (SD), Materials Management (MM), Controlling (CO), Production Planning (PP), Project System (PS) module in the Cross-Functional domain and provides international and country-specific telephone and fax dialing codes from SAP T005K to enable telecommunication metadata lookup. The data is captured at the granularity of Client (System), Country Key, and Telephone Fax Prefix Telewk, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `country_tax_regions` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI), Sales and Distribution (SD), Materials Management (MM), Controlling (CO), Production Planning (PP), Project System (PS) module in the Cross-Functional domain and provides Stores state, provincial, and regional master details from SAP T005S and T005U alongside language-specific descriptions to enable regional tax key lookups. The data is captured at the granularity of Client (System), Country Key, Region, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `system_status_texts` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI), Sales and Distribution (SD), Materials Management (MM), Controlling (CO), Production Planning (PP), Project System (PS) module in the Cross-Functional domain and provides language-dependent status texts for system statuses from SAP TJ02T to enable localized status mappings. The data is captured at the granularity of System Status and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `system_status_texts` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI), Sales and Distribution (SD), Materials Management (MM), Controlling (CO), Production Planning (PP), Project System (PS) module in the Cross-Functional domain and provides language-dependent status texts for system statuses from SAP TJ02T to enable localized status mappings. The data is captured at the granularity of System Status and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
@@ -32,7 +34,7 @@ erDiagram
     countries {
         string client_mandt PK
         string country_key_land1 PK
-        string language_key_spras PK
+        string language_spras PK
     }
     country_dialing_codes {
         string client_mandt PK
@@ -47,7 +49,7 @@ erDiagram
     }
     languages {
         string language_key_spras PK
-        string language_key_laiso PK
+        string description_language_sprsl PK
     }
     system_status_texts {
         string system_status_istat PK
@@ -78,25 +80,19 @@ This section details the critical engineering and design decisions behind the tr
 ### A. Granularity & Primary Keys
 
 * **company_codes:** Client (`client_mandt`) and Company Code (`company_code_bukrs`).
-* **languages:** Client (`client_mandt`) and Language Key (`language_key_spras`).
+* **languages:** Text Language Key (`language_key_spras`, maintenance text language) and Target Language Key (`description_language_sprsl`, target language named by `language_name_sptxt`).
 * **countries:** Client (`client_mandt`), Country Key (`country_key_land1`), and Language (`language_spras`).
 * **country_dialing_codes:** Client (`client_mandt`) and Country Key (`country_key_land1`).
 * **country_tax_regions:** Client (`client_mandt`), Country Key (`country_key_land1`), Region (`region_bland`), and Language Key (`language_key_spras`).
 * **system_status_texts:** System Status Key (`status_key_istat`) and Language Key (`language_key_spras`).
-* **company_codes:** `client_mandt` and `company_code_bukrs`.
-* **languages:** `client_mandt` and `language_key_spras`.
-* **countries:** `client_mandt`, `country_key_land1`, and `language_spras`.
-* **country_dialing_codes:** `client_mandt` and `country_key_land1`.
-* **country_tax_regions:** `client_mandt`, `country_key_land1`, `region_bland`, and `language_key_spras`.
-* **system_status_texts:** `status_key_istat` and `language_key_spras`.
 
 ### B. Joins & Relationship Logic
 
 * **company_codes:** No joins are required, as the company metadata and text descriptions are fully self-contained within the `t001` source table.
-* **languages:** `t002` is LEFT JOINed with `t002t` on `mandt` (client) and `spras` (language) to enrich language codes with their localized textual labels.
-* **countries:** `t005` is LEFT JOINed with `t005t` on `mandt` (client) and `land1` (country key) to attach localized country names.
+* **languages:** `t002` (maintenance text languages, projecting `language_key_spras` and `iso_code_laiso`) is LEFT JOINed with `t002t` on `spras` (cross-client tables without `mandt`) to resolve target language keys (`description_language_sprsl`) and localized names (`language_name_sptxt`), defaulting missing target language keys via `COALESCE(t002t.sprsl, '')`.
+* **countries:** `t005` is LEFT JOINed with `t005t` on `mandt` (client) and `land1` (country key) to attach localized country names, defaulting missing language keys via `COALESCE(t005t.spras, '')`.
 * **country_dialing_codes:** No joins are required, as all country dialling attributes are fully self-contained within the `t005k` source table.
-* **country_tax_regions:** `t005s` is LEFT JOINed with `t005u` on `mandt` (client), `land1` (country key), and `bland` (region key) to associate tax region codes with their language-specific textual names.
+* **country_tax_regions:** `t005s` is LEFT JOINed with `t005u` on `mandt` (client), `land1` (country key), and `bland` (region key) to associate tax region codes with their language-specific textual names, defaulting missing language keys via `COALESCE(t005u.spras, '')`.
 * **system_status_texts:** No joins are required, as all status metadata attributes are fully self-contained within the `tj02t` source table.
 * *Note on text joins:* Joining with `t005t` can multiply rows per country if multiple languages are defined in the master data, or fail to display texts if records are not maintained for a specific language key.
 
@@ -137,3 +133,4 @@ This section details the critical engineering and design decisions behind the tr
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 24.06.2026 | Release | Release candidate validation completed. |
+| 17.11.2026 | Bug Fix | Guarded nullable `LEFT JOIN` unique keys with `COALESCE(..., '')` and added incremental empty-sentinel cleanup across `countries` (including `client_mandt` in `uniqueKeys`), `country_tax_regions`, and `languages`; existing incremental deployments should run a one-time `--full-refresh` to purge legacy NULL-key rows. |

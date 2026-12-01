@@ -1,0 +1,62 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+displayName: SAP Accounts Payable Insights
+description: This data product includes information about accounts payable insights
+  from the Financial Accounting (FI) and Materials Management (MM) modules in the
+  Finance and Supply Chain domains in SAP S/4HANA or SAP ECC. It provides line-item
+  payable tracking, 3-way match verification, payment block analysis, key-date vendor
+  aging snapshots, and fiscal-period working capital KPIs (AP turnover, days payable
+  outstanding, and cash discount utilization).
+category: consumption_product
+dependencies:
+  sapAccountingDocuments:
+    modulePath: cortex.sap.products.accounting_documents
+    tables:
+      - accounting_documents_header
+      - accounting_documents_item
+  sapAccountsPayable:
+    modulePath: cortex.sap.products.accounts_payable
+  sapCurrencyConversion:
+    modulePath: cortex.sap.products.currency_conversion
+    tables:
+      - exchange_rates
+  sapFiscalYearVariants:
+    modulePath: cortex.sap.products.fiscal_year_variants
+    tables:
+      - fiscal_year_variant_periods
+      - fiscal_year_variants
+  sapGlobalSettings:
+    modulePath: cortex.sap.products.global_settings
+    tables:
+      - company_codes
+  sapPurchasingDocuments:
+    modulePath: cortex.sap.products.purchasing_documents
+    tables:
+      - purchasing_documents_history
+  sapVendorInvoices:
+    modulePath: cortex.sap.products.vendor_invoices
+    tables:
+      - vendor_invoice_headers
+      - vendor_invoice_items
+  sapVendors:
+    modulePath: cortex.sap.products.vendors
+    tables:
+      - vendors
+builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module:
+    - sap_fi
+    - sap_mm

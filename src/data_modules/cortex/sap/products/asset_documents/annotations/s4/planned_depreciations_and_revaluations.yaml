@@ -19,21 +19,21 @@ description: This view is based on SAP S/4HANA Financial Accounting (FI) module 
   at the granularity of system default keys, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: company_code_bukrs
-    description: Company Code, PK
+    description: Company Code
   - name: asset_number_anln1
-    description: Asset Number, PK
+    description: Asset Number
   - name: asset_subnumber_anln2
-    description: Asset Subnumber, PK
+    description: Asset Subnumber
   - name: fiscal_year_gjahr
-    description: Fiscal Year, PK
+    description: Fiscal Year
   - name: depreciation_area_afabe
-    description: Depreciation Area, PK
+    description: Depreciation Area
   - name: posting_period_poper
-    description: Posting Period, PK
+    description: Posting Period
   - name: sla_line_item_type_slalittype
-    description: Subledger Accounting Line Item Type, PK
+    description: Subledger Accounting Line Item Type
   - name: ledger_group_ldgrp
     description: Ledger Group
   - name: group_asset_anlgr

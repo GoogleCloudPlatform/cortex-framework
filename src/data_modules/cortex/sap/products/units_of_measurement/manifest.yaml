@@ -20,7 +20,6 @@ description: This data product includes information about SAP units of measureme
   ensures mathematically accurate conversions and standardizations across diverse
   international supply chains.
 category: source_aligned_product
-type: units_of_measurement
 dependencies:
   sapModule:
     supportedVersions:
@@ -33,3 +32,10 @@ dependencies:
       - t006t
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business:
+  - sales
+  - supply_chain
+  sap_module:
+  - sap_mm
+  - sap_sd

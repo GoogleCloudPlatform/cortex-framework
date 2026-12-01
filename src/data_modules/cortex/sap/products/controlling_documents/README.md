@@ -22,21 +22,7 @@ This data product exposes the following BigQuery data assets:
 | `controlling_internal_posting_cost_totals` | This view is based on the SAP S/4HANA or SAP ECC Controlling (CO) module and provides aggregated cost totals for internal allocations from SAP COSS (e.g., secondary cost element postings). It tracks internal cost shifts between cost centers, WBS elements, and orders. The data is captured at the granularity of Client, Ledger, Object Number, Fiscal Year, Value Type, Version, Cost Element, Controlling Subkey, Business Transaction, Partner Object, Source Object, Debit/Credit Indicator, Transaction Currency, and Period Block to enable precise internal cost-allocation auditability. | `SAP ECC` / `SAP S/4HANA` |
 | `controlling_commitment_line_items` | This view is based on the SAP S/4HANA or SAP ECC Controlling (CO) module and provides detailed line items for commitments from SAP COOI (e.g., Purchase Order commitments). It tracks obligations and financial reservations against cost objects and projects before actual expenses occur. The data is captured at the granularity of Client, Reference Document Category, Reference Document Number, Reference Item, Account Assignment Number, Deadline Item, Reference Document Type, Vendor, Ledger, Object Number, Controlling Subkey, Reference Organizational Unit, Reference Procedure, and Logical System to support proactive budget control. | `SAP ECC` / `SAP S/4HANA` |
 
-
-## 3. Data Foundation & Source Tables
-
-To build these assets, the following source tables must be available in the data foundation layer:
-
-| Source Table | Name / Description | System Source | Used by Asset(s) |
-| :--- | :--- | :--- | :--- |
-| `cobk` | CO Object: Document Header | `Common` | `controlling_document_headers` |
-| `coep` | CO Object: Line Items (by Period) | `Common` | `controlling_document_period_line_items` |
-| `cosp` | CO Object: Cost Totals for External Postings | `Common` | `controlling_external_posting_cost_totals` |
-| `coss` | CO Object: Cost Totals for Internal Postings | `Common` | `controlling_internal_posting_cost_totals` |
-| `cooi` | Commitments Management: Line Items | `Common` | `controlling_commitment_line_items` |
-| `tcurx` | Decimal Places for Currency Codes | `Common` | Declared dependency |
-
-### Entity-Relationship (ER) Diagram
+### Entity Relationship Diagram (ERD)
 
 <!-- ERD_START -->
 ```mermaid
@@ -107,6 +93,18 @@ erDiagram
 ```
 <!-- ERD_END -->
 
+## 3. Data Foundation & Source Tables
+
+To build these assets, the following source tables must be available in the data foundation layer:
+
+| Source Table | Name / Description | System Source | Used by Asset(s) |
+| :--- | :--- | :--- | :--- |
+| `cobk` | CO Object: Document Header | `Common` | `controlling_document_headers` |
+| `coep` | CO Object: Line Items (by Period) | `Common` | `controlling_document_period_line_items` |
+| `cosp` | CO Object: Cost Totals for External Postings | `Common` | `controlling_external_posting_cost_totals` |
+| `coss` | CO Object: Cost Totals for Internal Postings | `Common` | `controlling_internal_posting_cost_totals` |
+| `cooi` | Commitments Management: Line Items | `Common` | `controlling_commitment_line_items` |
+| `tcurx` | Decimal Places for Currency Codes | `Common` | Declared dependency |
 
 ## 4. Transformations & Design Decisions
 

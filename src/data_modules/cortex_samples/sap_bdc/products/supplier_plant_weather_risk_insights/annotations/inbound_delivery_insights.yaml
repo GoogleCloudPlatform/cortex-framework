@@ -1,0 +1,178 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: Pure-SAP BDC inbound delivery and vendor performance foundation table at the delivery item grain (delivery_document, delivery_document_item). Combines SAP inbound purchase order deliveries (LIKP/LIPS), purchase orders (EKKO/EKPO), schedule lines (EKET), and 4-step physical origin waterfall addresses (OrganizationAddress, Supplier, Plant) without measure duplication across split shipments, providing full visibility into order quantities (total, delivered, open), Cortex-standardized OTIF and lead-time performance, and SAP-native supplier-to-plant reliability and volatility benchmarks.
+fields:
+  - name: delivery_document
+    description: SAP Delivery Document number (VBELN).
+  - name: delivery_document_item
+    description: Line item number within the delivery document (POSNR).
+  - name: bill_of_lading_bolnr
+    description: Bill of Lading Number (BOLNR) linking the SAP delivery to carrier tracking.
+  - name: purchase_order
+    description: Originating SAP Purchase Order document number (VGBEL).
+  - name: purchase_order_item
+    description: Normalized originating line item number within the purchase order (PurchaseOrderItem / VGPOS).
+  - name: purchase_order_date
+    description: Date the purchase order was issued.
+  - name: material
+    description: Material / Product number associated with the delivery and PO item.
+  - name: material_description
+    description: Description of the material / purchased item from the PO line item.
+  - name: material_group
+    description: Material group category code.
+  - name: material_type
+    description: SAP material classification (e.g. ROH for raw materials, HALB for semi-finished).
+  - name: product_group
+    description: Product group from product master data.
+  - name: base_unit
+    description: Base unit of measure.
+  - name: origin_location_type
+    description: Indicates which step of the 4-tier SAP origin waterfall resolved the physical dispatch address (MANUAL_PO_ADDRESS_OVERRIDE, GOODS_SUPPLIER_PARTNER_LLIEF, INTERNAL_SUPPLYING_PLANT_STO, or ORDERING_SUPPLIER_MASTER).
+  - name: ordering_supplier
+    description: Commercial ordering/invoicing vendor account number on the Purchase Order or Delivery (EKKO-LIFNR / LIKP-LIFNR).
+  - name: supplying_supplier
+    description: Goods Supplier / Delivering Partner number (EKPO-LLIEF / EKKO-LLIEF) when the physical shipping facility differs from the ordering vendor.
+  - name: supplying_plant
+    description: Internal Supplying Plant code (EKPO-RESWK / EKKO-RESWK / LFA1-WERKS) for Stock Transport Orders (STOs).
+  - name: supplier
+    description: Physical dispatching Supplier or Supplying Plant ID in SAP resolved via the 4-step SAP Origin Waterfall (Delivering Supplier LLIEF -> Supplying Plant RESWK -> Ordering Supplier LIFNR).
+  - name: supplier_name
+    description: Commercial legal name of the physical dispatching supplier or internal supplying plant resolved via the 4-step SAP Origin Waterfall.
+  - name: origin_country
+    description: ISO country code of the physical dispatch origin location resolved via the 4-step SAP Origin Waterfall (Manual PO Address Override ADRNR -> Delivering Supplier LLIEF -> Supplying Plant RESWK -> Ordering Supplier LIFNR).
+  - name: origin_region
+    description: State, province, or region code of the physical dispatch origin location resolved via SAP BDC Supplier / OrganizationAddress.
+  - name: origin_city
+    description: Physical city of the dispatch origin location resolved via the 4-step SAP Origin Waterfall (Manual PO Address Override ADRNR -> Delivering Supplier LLIEF -> Supplying Plant RESWK -> Ordering Supplier LIFNR).
+  - name: origin_postal_code
+    description: Postal code of the physical dispatch origin location resolved via the 4-step SAP Origin Waterfall (Manual PO Address Override ADRNR -> Delivering Supplier LLIEF -> Supplying Plant RESWK -> Ordering Supplier LIFNR).
+  - name: is_supplier_blocked
+    description: Boolean flag indicating if the vendor is blocked for purchasing or marked for deletion.
+  - name: target_location
+    description: Target delivery location / receiving SAP Plant ID (WERKS).
+  - name: storage_location
+    description: Receiving SAP Storage Location code (LIPS-LGORT / EKPO-LGORT).
+  - name: target_location_name
+    description: Name of the receiving plant facility.
+  - name: target_location_country
+    description: ISO country code of the receiving plant.
+  - name: target_location_region
+    description: State, province, or region code of the receiving SAP plant resolved via SAP BDC Plant AddressID and OrganizationAddress (Region).
+  - name: target_location_city
+    description: Physical city name of the receiving SAP plant resolved via SAP BDC Plant AddressID and OrganizationAddress (CityName).
+  - name: target_location_postal_code
+    description: Postal code of the receiving SAP plant resolved via SAP BDC Plant AddressID and OrganizationAddress (PostalCode).
+  - name: shipping_point
+    description: Shipping point / receiving point ID (VSTEL).
+  - name: route_id
+    description: SAP route identifier (ROUTE).
+  - name: mode_of_transport
+    description: Derived multimodal transportation mode classified purely from SAP delivery transport type (LIKP-TRATY), Incoterms, and origin/destination country pair (Road, Rail, Air, Ocean, Intermodal).
+  - name: incoterms_classification
+    description: SAP Incoterms Part 1 code (LIKP-INCO1 / EKKO-INCO1).
+  - name: purchasing_organization
+    description: SAP purchasing organization responsible for procurement.
+  - name: company_code
+    description: SAP company code.
+  - name: company_code_name
+    description: Commercial entity name of the company code.
+  - name: company_currency
+    description: Local reporting currency of the company code.
+  - name: document_currency
+    description: Purchasing document currency.
+  - name: delivery_quantity
+    description: Exact quantity shipped / delivered specifically on this delivery line item (additive across delivery items).
+  - name: delivery_base_unit
+    description: Unit of measurement from the custom SAP BDC delivery item share (`LIPS.MEINS`, compared against `po_quantity_unit` and `order_price_unit` when `LIPS.VRKME` / `LIPS.LGMNG` are absent).
+  - name: po_total_ordered_quantity
+    description: Total lifetime ordered quantity on the originating purchase order line item (PO item attribute).
+  - name: po_cumulative_delivered_quantity
+    description: Cumulative quantity shipped or received across all deliveries fulfilling this PO line item (in `po_quantity_unit` when all delivery units match or schedule-line GR quantities are available).
+  - name: po_open_quantity
+    description: Remaining outstanding open quantity on the PO line item (GREATEST(0, po_total_ordered_quantity - po_cumulative_delivered_quantity)).
+  - name: po_associated_deliveries_count
+    description: Total count of distinct deliveries created against this PO line item.
+  - name: schedule_line_count
+    description: Number of purchase order schedule lines associated with the PO line item.
+  - name: schedule_line_open_quantity
+    description: Total open quantity remaining across purchase order schedule lines.
+  - name: is_po_completely_delivered
+    description: Boolean flag indicating if the purchase order item is completely fulfilled (IsCompleted / ELIKZ = 'X', aligned with Cortex SAP VendorPerformance IsDelivered).
+  - name: quantity_fill_rate_pct
+    description: Percentage of the purchase order item quantity fulfilled by cumulative goods receipt / delivery quantities when units match or schedule-line GR quantities in po_quantity_unit are available (NULL on unconvertible cross-UoM mismatches).
+  - name: net_price_amount
+    description: Contractual net price per price unit in document currency.
+  - name: total_po_item_net_amount
+    description: Total monetary order value of the PO line item in document currency (group by document_currency when aggregating).
+  - name: delivery_proportional_net_amount
+    description: Monetary value represented specifically by this delivery line item in document currency (group by document_currency when aggregating; assumes LIPS.VRKME = LIPS.MEINS on custom shares without lgmng/vrkme, falling back to order_price_unit pricing or NULL on unconvertible cross-UoM mismatches).
+  - name: open_po_net_amount
+    description: Open undelivered monetary backlog across the PO schedule lines in document currency.
+  - name: planned_delivery_date
+    description: Contractual scheduled delivery date from the SAP delivery document (LFDAT).
+  - name: committed_schedule_line_date
+    description: Latest committed delivery date across PO schedule lines (MAX(ItemDeliveryDate_EINDT), aligned with Cortex SAP VendorPerformance, with planned delivery date fallback).
+  - name: statistical_delivery_date
+    description: Statistical delivery date from the PO schedule lines used for supplier OTIF evaluation.
+  - name: actual_delivery_date
+    description: Actual delivery receipt date resolved from SAP proof of delivery (PODAT) or actual goods movement date (WADAT_IST), remaining NULL while in transit.
+  - name: planned_goods_movement_date_wadat
+    description: Planned goods movement date on the SAP delivery document header (LIKP-WADAT).
+  - name: loading_date_lddat
+    description: Loading date on the SAP delivery document header (LIKP-LDDAT).
+  - name: actual_goods_movement_date_wadat_ist
+    description: Actual goods movement date posted on the SAP delivery document header (LIKP-WADAT_IST).
+  - name: proof_of_delivery_date_podat
+    description: Proof of delivery date recorded on the SAP delivery document header (LIKP-PODAT).
+  - name: shipment_dispatch_base_date
+    description: Starting anchor date for transit projections resolved from SAP loading date (LDDAT), planned goods movement date (WADAT), schedule line goods issue or loading date, or committed schedule line date minus SAP historical transit days.
+  - name: delivery_schedule_variance_days
+    description: Variance in days between actual delivery date and planned delivery date.
+  - name: planned_lead_time_days
+    description: Planned procurement lead time in days from purchase order date to committed schedule line delivery date.
+  - name: actual_lead_time_days
+    description: Vendor cycle time in days for completed purchase order items (DATE_DIFF(MAX(actual_delivery_date), purchase_order_date, DAY) when ELIKZ = 'X', else NULL, aligned with Cortex SAP VendorPerformance VendorCycleTimeInDays).
+  - name: lead_time_variance_days
+    description: Variance in days between actual lead time and planned lead time (positive values indicate delay).
+  - name: vendor_average_lead_time_days
+    description: Average vendor cycle time in days across completed purchase order items per ordering supplier (ROUND(AVG(actual_lead_time_days) OVER (PARTITION BY ordering_supplier), 1), aligned with Cortex SAP VendorLeadTimeOverview AverageLeadTimeInDays).
+  - name: sap_historical_lead_time_days
+    description: Empirical SAP historical dispatch-to-receipt transit duration in days resolved from received SAP deliveries (`actual_delivery_date IS NOT NULL`) on the `(supplier, target_location)` lane, falling back to the item's planned transit duration (`effective_committed_delivery_date - effective_dispatch_anchor_date`), supplier-wide received transit average, and overall dataset received transit average.
+  - name: sap_supplier_reliability_score
+    description: Empirical SAP on-time delivery percentage (0.0 to 100.0) computed from historical SAP deliveries for the supplier-to-plant lane.
+  - name: sap_lead_time_volatility_index
+    description: SAP lead-time volatility index (5.0 to 100.0) derived from the standard deviation of received SAP dispatch-to-receipt transit durations (`actual_delivery_date - effective_dispatch_anchor_date`) on the supplier-to-plant lane.
+  - name: is_on_time_delivery
+    description: Boolean flag for completed PO items indicating whether the final delivery arrived on or before the committed schedule line delivery date (NULL when open, aligned with Cortex SAP VendorPerformance IsDeliveredOnTime).
+  - name: is_in_full_delivery
+    description: Boolean flag for completed PO items indicating whether cumulative delivered quantity met the ordered quantity or fell within contractual underdelivery and overdelivery tolerance limits (NULL when open or on unconvertible cross-UoM mismatches without schedule-line GR quantities, aligned with Cortex SAP VendorPerformance IsDeliveredInFull).
+  - name: is_otif_delivery
+    description: Boolean flag for completed PO items indicating whether the delivery achieved both On-Time and In-Full (OTIF) fulfillment (NULL when open, aligned with Cortex SAP VendorPerformance IsDeliveredOnTimeInFull).
+  - name: vendor_on_time_delivery
+    description: Categorical On-Time delivery classification ('NotDelayed', 'Delayed', or 'NotApplicable' when open, aligned with Cortex SAP VendorPerformance VendorOnTimeDelivery).
+  - name: vendor_in_full_delivery
+    description: Categorical In-Full delivery classification ('DeliveredInFull', 'NotDeliveredInFull', or 'NotApplicable' when open, aligned with Cortex SAP VendorPerformance VendorInFullDelivery).
+  - name: vendor_on_time_in_full_delivery
+    description: Categorical On-Time In-Full classification ('OTIF', 'NotOTIF', or 'NotApplicable' when open, aligned with Cortex SAP VendorPerformance VendorOnTimeInFullDelivery).
+  - name: past_due_or_open_items
+    description: Backlog status for open PO items ('PastDue' if CURRENT_DATE() > committed_schedule_line_date, 'Open' if not yet due, or 'NotApplicable' if completely delivered, aligned with Cortex SAP VendorPerformance PastDueOrOpenItems).
+  - name: is_rejected
+    description: Boolean flag indicating whether the purchase order item is a returns/rejected item (IsReturnsItem / RETPO = 'X', aligned with Cortex SAP VendorPerformance IsRejected).
+  - name: rejected_quantity
+    description: Cumulative returned/rejected quantity for returns PO items (aligned with Cortex SAP VendorPerformance RejectedQuantity).
+  - name: delivery_status
+    description: Operational status of the delivery shipment (DELIVERED, IN_TRANSIT, DELAYED).
+  - name: sap_execution_milestone_status
+    description: SAP-native execution stage (GOODS_RECEIPT_POSTED, DISPATCHED_IN_TRANSIT, or SCHEDULED_PRE_DISPATCH).

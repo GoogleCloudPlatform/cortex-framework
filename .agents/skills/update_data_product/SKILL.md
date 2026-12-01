@@ -1,108 +1,139 @@
 ---
-name: update-data-product
-description: Detailed steps and quality gates for updating or modifying existing data products in Cortex Framework V7.
+name: update_data_product
+description: Performs downstream impact analysis (lineage, BigQuery views, Looker) and applies approved, validated in-place updates to an existing custom-namespace data product. Use when the user wants to change columns, joins, keys or settings of a custom data product; use extend_data_product for shipped cortex products.
 ---
 
-# Modifying/Updating an Existing Data Product
+# Update Cortex Data Product
 
-This skill governs the end-to-end workflow for researching, planning, implementing, and validating changes to an existing Cortex data product (in either standard or custom namespaces). 
-
-Because modifying existing products carries risk of breaking downstream dependencies or replication chains, you **MUST** perform thorough impact research and obtain user approval on the plan **BEFORE** modifying any files.
-
----
-
-## Phase 1: Impact Research & Analysis (MANDATORY 4 STEPS)
-
-Before writing any code, you must execute the following research steps and present an **Impact Analysis Report** to the user.
-
-### 1. Target Discovery & Namespace Auditing
-*   Locate the target data product under `src/data_modules/<namespace>/<source>/products/<type>/`.
-*   Identify the namespace. If it is in the standard `cortex` namespace, you **MUST** warn the user that modifying standard modules directly is against best practices and risks being overwritten during future framework updates. You **MUST** recommend using the **Clone & Modify** strategy (copying the core product folder to your custom namespace under `src/data_modules/<custom_namespace>/<source>/products/<type>/` and registering it in `config.yaml` as an override) to ensure upgrade safety and isolation.
-
-
-### 2. Downstream Dependency Analysis
-*   Use grep search or glob tools to identify all models, views, Dataform definitions, or BI configs across the repository that query or depend on the tables and columns of this target data product.
-*   Document all dependencies in the impact report to prevent breaking downstream transformations.
-
-### 3. GCP & BI Deployed Assets Impact Analysis (BigQuery, Data Catalog & Looker MCP)
-*   If MCP access to GCP BigQuery, GCP Knowledge/Data Catalog, and/or Looker BI is available, you **MUST** use it to trace and understand if your changes impact already deployed assets in GCP or Looker:
-    *   **Read Config Targets**: Parse the active `.cortex/config.yaml` (or active profile config) to extract target environment details, specifically:
-        *   `buildEnvironment.buildProjectId` (Target Google Cloud Project)
-        *   `data.targets.<foundation_target>.datasetId` (Foundation dataset)
-        *   `data.targets.<product_target>.datasetId` (Product dataset)
-    *   **Query View Definitions**: Use the available BigQuery MCP tools (e.g. view retrieval, metadata search, or table inspection tools) to check definitions of existing active views or scheduled queries in BigQuery to identify any external dependencies (e.g., other projects, dashboards, or reporting tools) that query this table/view.
-    *   **Inspect Lineage**: If a GCP Knowledge/Data Catalog MCP is configured, use it to lookup metadata records or trace lineages to discover downstream cloud assets.
-    *   **Trace Looker Dependencies**: If a Looker MCP is available, use it to search for Looker views, LookML Explores, dimensions, measures, or active dashboards that reference the target tables/columns being updated to prevent breaking downstream business intelligence dashboards.
-
-### 4. Source Foundation & Schema Alignment
-*   Identify if the proposed updates require new source fields or tables from the data foundation.
-*   Verify that all required columns exist in the foundation annotations (`src/data_modules/<namespace>/<source>/foundations/sap/annotations/`).
-*   If source tables are from SAP, use the `query-sap-ddic` skill (via the `cortex-framework-core/.venv/bin/python external-skills/.agents/skills/query_sap_ddic/scripts/query_sap_ddic.py` script) to query and verify the exact field schemas, data types, and check table relations directly from the replicated SAP Data Dictionary (DDIC) tables in BigQuery.
-*   **Custom Z-Fields Check:** If any new fields are custom SAP fields (prefixed with `ZZ` or `YY`), retrieve their exact technical structure from the DDIC and ensure they are added to the mapping plan following the standard naming convention (converting to description-original aliasing).
-
-
-### 5. Formulate the Impact Analysis Report
-*   Summarize your research (including repository mapping and GCP deployed assets) using the [impact_report_template.md](assets/impact_report_template.md) template.
+## Overview
+This skill provides the workflow for evolving and modifying existing custom data products. It enforces a strict **Downstream Impact Analysis** phase and a **Mandatory Update Implementation Plan** before making any file modifications.
 
 ---
 
-## Phase 2: Propose Implementation Plan (MANDATORY USER APPROVAL GATING)
+## Step 0: Check for Custom Organizational Overrides (MANDATORY)
 
-Once the impact has been documented, you must formulate a detailed **Implementation Plan** and wait for explicit user approval.
-
-1.  Create the plan using the [implementation_plan_template.md](assets/implementation_plan_template.md) template.
-2.  **CRITICAL GATE**: You **MUST** present the plan to the user and request explicit permission to proceed. **DO NOT** edit or write any code until the user has reviewed and confirmed the plan in writing.
+Read every file in `.agents/skills/update_data_product/custom/` except `.keep` and apply it (instruction files are merged into this workflow; custom scripts are used as they specify). **Custom instructions and scripts take precedence** over this skill. If the folder only holds `.keep`, continue with the steps below. See *Skill Customization & Extensibility* in `AGENTS.md`.
 
 ---
 
-## Phase 3: Implement the Changes
+## Inputs & Scope Guard (MANDATORY)
 
-Once approved, modify the files by applying the changes cleanly. Follow all conventions defined in the [style_guide.md](../create_data_product/references/style_guide.md).
+* `<config_path>`: the active config file (see *Active Config File* in `AGENTS.md`). Ask if more than one exists.
+* `<product_module_id>`: the product's `moduleId` in `data.modules.products` of `<config_path>`. Resolve its `modulePath` there.
 
-### 1. Annotations Update
-*   Modify files in `src/data_modules/<namespace>/<source>/products/<type>/annotations/` (e.g., `ecc/` or `s4/` directories if they differ).
-*   **Do NOT overwrite** existing annotations or user-added descriptions. Add new fields cleanly or update description blocks non-destructively.
-
-### 2. Dataform Definitions Update (`.js` / `.sqlx` files)
-*   Update the Dataform models in `src/data_modules/<namespace>/<source>/products/<type>/definitions/`.
-*   Ensure all aliasing conforms to standard `snake_case`.
-*   Ensure all database, schema, and table targets are dynamically resolved from `moduleConfig` per standard V7 modularity.
-*   Include namespaced `require` imports at the top of `.js` files for includes.
-*   **Data Modeling Standards (CRITICAL):** For any standard data patterns modified or introduced—such as currency decimal shifts, date dimension breakdowns, audit columns (`source_last_updated_at`, `bq_loaded_at`), incremental filtering, and validity timestamps—you **MUST** refer to and follow the [Data Modeling Standards](../data_modeling_standards/SKILL.md) guide.
-
-### 3. Settings & Configuration Update
-*   If custom partition settings, parameters, or variables are added, update `src/data_modules/<namespace>/<source>/products/<type>/table_settings.default.yaml` (or custom `table_settings.yaml` if explicitly configured in `config.yaml`) or `config.yaml` as appropriate. Note that `tableSettings` entry in `config.yaml` is optional.
-*   **Custom Namespace Registration:** If the data product uses a new or custom namespace, ensure that this custom namespace is registered under the `data.namespaces` block inside `config/config.yaml` and the active configuration file (if not already present).
-
-### 4. Python Unit Tests Update (`tests/unit/<namespace>/test_<type>.py`)
-*   **MANDATORY:** Whenever the user provides new requirements or changes to the data model (e.g., modified SQL transformation logic, joins, filtering criteria, or projected fields), you **MUST** update or expand the corresponding Python unit tests.
-
+> [!CAUTION]
+> **Scope guard.** This skill only edits products in a **custom namespace** (`src/data_modules/<custom_namespace>/...`). If the product's `modulePath` starts with `cortex.` (files under `src/data_modules/cortex/...`), STOP: shipped products are never edited in place. Use [extend_data_product](../extend_data_product/SKILL.md) to clone it into a custom namespace. If the product is not registered in `<config_path>`, ask the user before continuing.
 
 ---
 
-## Phase 4: The Quality Gate (MANDATORY EXECUTION)
+## Phase 1: Downstream Impact Analysis & Schema Inspection (MANDATORY)
 
-Immediately after making the modifications, execute the Quality Gate checks without asking for permission. You cannot mark the task complete until all checks pass.
+Before modifying any code or configurations, you MUST assess downstream impacts and verify physical source schemas: Default to `--format markdown` (compact; includes the SAP DDIC section). Use `--format yaml` only when you need per-field labels or nested RECORD subfields. (The raw DDIC `show` below keeps `--format yaml` because it reads `columns[].sap` details such as `decimals`.)
+1. **Inspect Current Target Product Schema:**
+   Inspect existing projected columns, data types, and primary keys before modifying:
+   ```bash
+   uv run cortex-metadata show --config <config_path> --module-id <product_module_id> --table <table_name> --format markdown
+   ```
 
-1.  **EXECUTE BUILD**: Run `uv run cortex-build --config <active_config_file_path.yaml>`. Fix any compilation, JS syntax, or YAML parsing errors immediately.
-2.  **TRIGGER VALIDATION SKILL**: Run the `validate-data-product` skill to ensure:
-    *   All referenced source fields exist in the data foundation.
-    *   Fields conform to naming conventions.
-    *   Reference integrity across schemas is perfectly maintained.
-3.  **UPDATE/CREATE PYTHON UNIT TESTS:** If the user provided new requirements or if SQL transformation logic, joins, or filtering criteria were modified, use the `create-python-tests` skill to update or create Python unit tests validating the changes. Execute the full test suite using `uv run pytest` (without targeting a single file) to ensure both custom and baseline tests pass.
-4.  **REPORT RESULTS**: Provide the user with a structured Quality Report outlining build, validation, and Python test execution status.
+2. **Trace Model DAG & Column Lineage:**
+   ```bash
+   # Trace table dependencies
+   uv run cortex-metadata lineage --config <config_path> --module-id <product_module_id> --format tree
+   
+   # Trace column-level upstream sources
+   uv run cortex-metadata lineage --config <config_path> --module-id <product_module_id> --table <table_name> --column <column_name> --format tree
+   ```
+
+3. **Inspect Upstream Foundation & Candidate Source Tables:**
+   Inspect conformed upstream schemas for new or modified fields (auto-fetches from source on cache miss):
+   ```bash
+   uv run cortex-metadata show --config <config_path> --module-id <upstream_module_id> --table <table_name> --format markdown
+   ```
+   Or search for candidate fields across upstream modules:
+   ```bash
+   uv run cortex-metadata search --config <config_path> "<term>" --module-id <upstream_module_id> --format markdown
+   ```
+
+4. **Inspect Live BigQuery & Looker Assets:**
+   - **BigQuery views (read-only):** find views that reference each changed table, in every project that may consume it (at least the product's target project):
+     ```bash
+     bq query --use_legacy_sql=false --location=<bigQueryLocation> 'SELECT table_schema, table_name FROM `<project>`.`region-<bigQueryLocation>`.INFORMATION_SCHEMA.VIEWS WHERE view_definition LIKE "%<table_name>%"'
+     ```
+     Use the lowercase location in the region qualifier (e.g. `region-us`, `region-europe-west1`). If the query cannot run (no access), record "Not inspected: <reason>".
+   - **Looker:** inspect LookML views, explores and dashboards only if Looker tools are available in this session. Otherwise record "Not inspected" and ask the user whether Looker content uses the changed columns.
+
+5. **Inspect Source Schema via DDIC or Salesforce Metadata:**
+   - **If SAP (MANDATORY FOR SAP):**
+     - Read `.agents/skills/inspect_cortex_metadata/references/sap_ddic.md`.
+     - Execute DDIC inspection for the affected SAP source tables:
+       ```bash
+       uv run cortex-metadata fetch --config <config_path> --module-id <sap_data_source_id> --table <raw_table> --strict
+       uv run cortex-metadata show --config <config_path> --module-id <sap_data_source_id> --table <raw_table> --format yaml
+       ```
+       (`<sap_data_source_id>` is the SAP foundation's `dataSourceId` in `<config_path>`.)
+     - Confirm exact field names, data types (`columns[].sap`), primary keys (`tableProperties.primaryKeys`), and descriptions.
+   - **If Salesforce (`sfdc`):**
+     - Read [Salesforce](../create_data_product/references/sources/salesforce.md) and [salesforce_patterns](../data_modeling_standards/references/source_patterns/salesforce_patterns.md).
+     - Inspect every referenced SObject table in the Salesforce foundation (`uv run cortex-metadata show --config <config_path> --module-id <sfdc_foundation_module_id> --table <table_name> --format markdown`) to confirm exact PascalCase API column names, watermark column (`SystemModstamp` vs. `CreatedDate` on append-only SObjects such as `*History` tables like `CaseHistory` that lack `SystemModstamp`), and any newly joined lookup or currency (`currency_type`, `dated_conversion_rate`) foundation tables.
+
+6. **Inspect Data Quality Assertions & Security Governance:**
+   - **Assertions:** read the `assertions:` block of each changed table (the product's `table_settings.default.yaml`, and any override in its `inlineTableSettings` / `tableSettings` entry in `<config_path>`, which replaces the blueprint block for that table). List rules that reference renamed, removed or re-keyed columns (`columns`, `parentColumns`, custom SQL); a `unique_key` rule without `columns` follows `uniqueKeys` automatically.
+   - **Security:** if `data.security` exists in `<config_path>`, list the Tier 2 `domainRules` whose `modulePaths` / `moduleIds` match the product and the Tier 3 `security:` blocks on its tables. A renamed or removed column can silently drop a `columnTags` match (`matchExact` / `matchSuffix`), stop a `mandatoryRowFilters` rule from applying (`applyIfColumnsExist`), break a Tier 3 `columnTags` key or `filterPredicate`, or leave an enabled Tier 2 rule matching zero tables (build error). A new column may newly match a Tier 2 tag. See [row_and_column_security.md](../create_data_product/references/row_and_column_security.md).
+
+7. **Present Mandatory Impact Report:**
+   You MUST read [impact_report_template.md](assets/impact_report_template.md) and present the complete impact report covering:
+   - Target Data Product Details
+   - Downstream Dependency Mapping
+   - BigQuery & Looker BI Asset Impact
+   - Foundation & Source Schema Alignment (with DDIC or Salesforce SObject inspection results)
+   - Data Quality & Security Impact
+   - Potential Breaking Changes & Risks
 
 
 ---
 
-## Phase 5: Update Documentation
+## Phase 2: Mandatory Update Implementation Plan Proposal
 
-*   Update the `README.md` inside the target data product directory (`src/data_modules/<namespace>/<source>/products/<type>/README.md`).
-*   **Do NOT overwrite** the existing documentation. Read it first and integrate your changes, design decisions, and logical flows cleanly into the existing document.
+Before making any file edits, you MUST present an implementation plan following [implementation_plan_template.md](assets/implementation_plan_template.md):
+1. **Proposed Code & Definition Changes:** Specific annotations and Dataform `.js` files to be updated.
+2. **Field Mappings & Logic Reasoning:** Source-to-target mapping delta with business reasoning.
+3. **Verification & Quality Gate Plan:** Path of updated unit test file and quality gate commands.
 
-## Phase 6: Propose ER Diagram Generation
+> [!CAUTION]
+> Do NOT create or modify any code files until you have presented this structured plan and received explicit confirmation from the user.
 
-*   After updating the documentation, you **MUST** explicitly ask the user if they would like to generate or update the ER diagrams for the modified data product using the following script:
-    `cortex-framework-core/.venv/bin/python external-skills/.agents/skills/generate_er_diagram/scripts/generate_er_diagram.py -p <type> -f mermaid`
-    > "Would you like to generate or update the Entity-Relationship (ER) diagrams for this modified data product? (Supported formats: Mermaid, Graphviz DOT, draw.io XML)"
+---
 
+## Phase 3: In-Place Implementation
+1. **Update Annotations:** Modify `annotations/*.yaml` to reflect new or modified fields.
+2. **Update Dataform Models:** Update `definitions/*.js` adhering to [Data Modeling Standards](../data_modeling_standards/SKILL.md). For Salesforce updates, ensure strict 1:1 `snake_case` SObject column naming is preserved, newly joined lookup/currency foundation tables are added to `manifest.yaml` `dependencies` + `GREATEST(...) AS source_last_updated_at` + `incremental.getFilter(ctx, [...], "sfdc")`, the `IsDeleted` architectural boundary is maintained (source-aligned products project `<alias>.IsDeleted AS is_deleted` unfiltered without `WHERE <alias>.IsDeleted IS FALSE`, while consumption products exclude `is_deleted = TRUE` conditionally in 1:N child rollups and filter `WHERE NOT COALESCE(<detail>.is_deleted, FALSE)` in `*_overview` cohorts), and `const currency = require("includes/sfdc_currency.js");` (top-level `WITH source_currency AS (...)` CTE), `includes/polymorphic_helper.js`, and `date.getDateDimension()` are applied where appropriate.
+3. **Update Table Settings:** Adjust the product's `table_settings.default.yaml` if partitioning, clustering, or tags change (for Salesforce, use canonical `salesforce` `dataformTags`, keep schedule cadence uniform across all tables in the product, and configure `MONTH` partitioning on `<entity>_created_date` + `clusterDetails` for consumption tables). Time partitions need `partitionType: time` plus `dataType` (`DATE` | `DATETIME` | `TIMESTAMP`); without `dataType` the table is left unpartitioned. `clusterDetails` takes at most 4 unique columns.
+   > [!WARNING]
+   > **Full refresh required** for incremental tables when `uniqueKeys`, partitioning or clustering change. Record it in the plan and the report; the user selects **Run with full refresh** when executing (see `build_and_deploy_data_product`, Stage 3).
+4. **Update Assertions & Security (when affected, per Phase 1.6):** update the `assertions:` rules of changed tables (and add rules for new columns if the user asked), following [data_quality_assertions.md](../create_data_product/references/data_quality_assertions.md). Security changes go only into `<config_path>` (`data.security` or the product's `inlineTableSettings` / `tableSettings`), never into `table_settings.default.yaml`; to retire a policy or tag set `enabled: false` (or `policyTag: null`) instead of deleting it. When governed columns are added or security changes, the deployment must run `uv run cortex-apply-security --config <config_path>` after the Dataform workflow (see [row_and_column_security.md](../create_data_product/references/row_and_column_security.md)).
+5. **Update Unit Tests:** update `tests/unit/<custom_namespace>/test_<data_product_name>.py` for new or changed columns, joins, filters and keys, following [create_python_tests](../create_python_tests/SKILL.md).
+6. **Update README.md:** reflect the change in the column and logic sections, and add a row to the *Change Log* table (`<YYYY-MM-DD> | Update | <change details>`).
+7. **Refresh the ER Diagram (when joins, sources or `uniqueKeys` changed):**
+   ```bash
+   # The cache holds the compiled SQL, so refresh it after every change to the product
+   uv run cortex-metadata fetch --config <config_path> --module-id <product_module_id>
+   uv run cortex-metadata erd --config <config_path> --module-id <product_module_id> --format markdown --no-auto-fetch
+   ```
+   Replace the diagram in the README's ERD section (`## 5. Entity Relationship Diagram (ERD)` in create's template; `### Entity Relationship Diagram (ERD)` under `## 2. Data Assets Catalog` in a README cloned from a shipped product) with the output and resolve every **Warnings** line.
+
+---
+
+## Phase 4: Automated Quality Gate
+> [!CAUTION]
+> **MANDATORY QUALITY GATE. DO NOT SKIP.** Before reporting completion, you MUST run the full `validate_data_product` gate and show its ledger. Skipping, shortening or reordering steps, or reporting success while any step fails, counts as a failed task. If a step cannot run (e.g. no GCP access), stop and report it as **BLOCKED**. Never report it as passed.
+
+Read and execute [validate_data_product](../validate_data_product/SKILL.md) every step exactly as written (structure → targeted pytest → full pytest → `cortex-build` → `cortex-compile` → BigQuery dry run → grain → source quirks → ledger) against `<config_path>`. After any fix, re-run the gate from Step 1 until every ledger row is PASS, then present the ledger to the user.
+
+---
+
+## Phase 5: Final Completion Report (MANDATORY)
+
+Present a structured completion report titled `# 📋 Completion Report` following create's [completion_report_template.md](../create_data_product/assets/completion_report_template.md). Set **Skill** to `update_data_product`, mark each asset as Updated or Unchanged, and state under *Sources & Materialization* whether a full refresh is required. The report MUST contain:
+1. **Deliverables Summary:** updated files, README change-log row, ER diagram and unit tests.
+2. **Quality Gate Verification:** the full `validate_data_product` ledger.
+3. **Next Steps:** deployment with `build_and_deploy_data_product` (including the full-refresh note and, when security is affected, `cortex-apply-security` after the workflow execution), downstream assets from the impact report to update, open items.

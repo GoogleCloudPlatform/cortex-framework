@@ -20,7 +20,6 @@ description: This data product includes information about SAP material batches f
   visibility into batch master records at both the cross-plant (client) and plant
   levels, alongside real-time batch stock quantities at specific storage locations.
 category: source_aligned_product
-type: material_batches
 dependencies:
   sapModule:
     supportedVersions:
@@ -35,3 +34,6 @@ dependencies:
       - t001w
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: supply_chain
+  sap_module: sap_mm

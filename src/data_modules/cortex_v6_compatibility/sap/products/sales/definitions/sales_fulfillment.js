@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const languages = moduleConfig.moduleSettings?.languages || ['E'];
 
@@ -31,35 +32,38 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("sales_fulfillment", { ...publishConfig, name: "SalesFulfillment" }).query(
+publisher.publish("sales_fulfillment", publishConfig).query(
   (ctx) => `
 WITH
   SO AS (
     SELECT
       SO.Client_MANDT,
-      SO.InvoiceUoM_MEINS,
-      SO.InvoiceCurrency_WAERS,
+      -- Delivered-but-not-yet-billed flows (kept by SDDocumentFlow since the
+      -- invoice filter moved into its LEFT JOIN) carry a NULL invoice currency;
+      -- fall back to the order currency so they are neither split into a
+      -- separate group nor dropped by the currency join below.
+      COALESCE(SO.InvoiceCurrency_WAERS, SO.Currency_WAERK) AS InvoiceCurrency_WAERS,
       SO.MaterialNumber_MATNR,
       SO.MaterialText_MAKTX,
       SO.DeliveredUoM_MEINS,
       SO.ProductHierarchy_PRODH,
       SO.Language_SPRAS,
-      SUM(SO.InvoiceQty_RFMNG) AS BilledQty,
-      SUM(SO.InvoiceValue_RFWRT) AS InvoicePrice,
       SUM(SO.DeliveredQty_RFMNG) AS DeliveredQty,
-      (SUM(SO.DeliveredQty_RFMNG) - SUM(SO.InvoiceQty_RFMNG)) AS DeliveredPendingBilling
+      (SUM(SO.DeliveredQty_RFMNG) - IFNULL(SUM(SO.InvoiceQty_RFMNG), 0)) AS DeliveredPendingBilling
     FROM ${ctx.ref('SalesStatus_Items')} AS SO
     WHERE Language_SPRAS IN UNNEST(${JSON.stringify(languages)})
     GROUP BY
-      SO.Client_MANDT, Currency_WAERK, DeliveredUoM_MEINS,
-      InvoiceUoM_MEINS, InvoiceCurrency_WAERS,
+      SO.Client_MANDT, SO.Currency_WAERK, SO.DeliveredUoM_MEINS,
+      COALESCE(SO.InvoiceCurrency_WAERS, SO.Currency_WAERK),
       SalesUnit_VRKME, MaterialNumber_MATNR, MaterialText_MAKTX,
       ProductHierarchy_PRODH, Language_SPRAS
   )
 
 SELECT
-  SO.Client_MANDT,
-  SO.MaterialNumber_MATNR,
+  -- Keys fall back to SalesOrders_V2 so materials without deliveries keep
+  -- their identity instead of collapsing into NULL keys.
+  COALESCE(SO.Client_MANDT, vbap.Client_MANDT) AS Client_MANDT,
+  COALESCE(SO.MaterialNumber_MATNR, vbap.MaterialNumber_MATNR) AS MaterialNumber_MATNR,
   SO.MaterialText_MAKTX,
   vbap.SalesUnit_VRKME,
   vbap.Currency_WAERK,
@@ -69,15 +73,15 @@ SELECT
   vbap.SalesOrganization_VKORG,
   SUM(vbap.CumulativeOrderQuantity_KWMENG) AS SalesQty,
   SUM(vbap.NetPrice_NETWR) AS NetPrice,
-  (SUM(vbap.CumulativeOrderQuantity_KWMENG) - SO.DeliveredQty) AS PendingDelivery
+  (SUM(vbap.CumulativeOrderQuantity_KWMENG) - IFNULL(SO.DeliveredQty, 0)) AS PendingDelivery
 FROM ${ctx.ref('SalesOrders_V2')} AS vbap
 LEFT OUTER JOIN SO
   ON SO.Client_MANDT = vbap.Client_MANDT
     AND SO.MaterialNumber_MATNR = vbap.MaterialNumber_MATNR
     AND SO.InvoiceCurrency_WAERS = vbap.Currency_WAERK
 GROUP BY
-  SO.Client_MANDT, vbap.SalesUnit_VRKME, vbap.Currency_WAERK,
-  SO.MaterialNumber_MATNR, SO.MaterialText_MAKTX, SO.DeliveredUoM_MEINS,
+  COALESCE(SO.Client_MANDT, vbap.Client_MANDT), vbap.SalesUnit_VRKME, vbap.Currency_WAERK,
+  COALESCE(SO.MaterialNumber_MATNR, vbap.MaterialNumber_MATNR), SO.MaterialText_MAKTX, SO.DeliveredUoM_MEINS,
   SO.DeliveredQty, SO.DeliveredPendingBilling, vbap.SalesOrganization_VKORG
 `
 );

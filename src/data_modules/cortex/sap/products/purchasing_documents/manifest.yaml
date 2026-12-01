@@ -20,7 +20,6 @@ description: This data product includes information about SAP purchasing documen
   supplier lead-time compliance, spending analytics, and automated procurement workflow
   efficiency.
 category: source_aligned_product
-type: purchasing_documents
 dependencies:
   sapModule:
     supportedVersions:
@@ -39,3 +38,6 @@ dependencies:
       - tcurx
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: supply_chain
+  sap_module: sap_mm

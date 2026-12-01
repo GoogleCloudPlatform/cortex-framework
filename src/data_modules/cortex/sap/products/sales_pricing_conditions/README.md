@@ -17,15 +17,7 @@ This data product exposes the following BigQuery data assets:
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
 | `pricing_elements` | This view is based on SAP S/4HANA Sales and Distribution (SD) module in the Sales domain and provides Pricing elements (transactional data) containing conditions, rates, and values for S/4HANA. The data is captured at the granularity of Client (System), Document Condition Number, Item, Step Number, and Counter, ensuring a unique audit trail for every record. | `SAP S/4HANA` |
-| `sales_pricing_conditions` | This view is based on SAP ECC Sales and Distribution (SD) module in the Sales domain and provides Sales pricing conditions containing conditions, rates, and values for ECC. The data is captured at the granularity of Client (System), Document Condition Number, Item, Step Number, and Counter, ensuring a unique audit trail for every record. | `SAP ECC` |## 3. Data Foundation & Source Tables
-
-To build these assets, the following source tables must be available in the data foundation layer:
-
-| Source Table | Name / Description | System Source | Used by Asset(s) |
-| :--- | :--- | :--- | :--- |
-| `prcd_elements` | Pricing Elements (S/4HANA replacement for konv) | `S4-only` | `pricing_elements` |
-| `konv` | Conditions (Transaction Data for ECC) | `ECC-only` | `sales_pricing_conditions` |
-| `tcurx` | Decimal Places for Currencies | `Common` | Both |
+| `sales_pricing_conditions` | This view is based on SAP ECC Sales and Distribution (SD) module in the Sales domain and provides Sales pricing conditions containing conditions, rates, and values for ECC. The data is captured at the granularity of Client (System), Document Condition Number, Item, Step Number, and Counter, ensuring a unique audit trail for every record. | `SAP ECC` |
 
 ### Entity Relationship Diagram (ERD)
 
@@ -66,6 +58,15 @@ erDiagram
 ```
 <!-- ERD_END -->
 
+## 3. Data Foundation & Source Tables
+
+To build these assets, the following source tables must be available in the data foundation layer:
+
+| Source Table | Name / Description | System Source | Used by Asset(s) |
+| :--- | :--- | :--- | :--- |
+| `prcd_elements` | Pricing Elements (S/4HANA replacement for konv) | `S4-only` | `pricing_elements` |
+| `konv` | Conditions (Transaction Data for ECC) | `ECC-only` | `sales_pricing_conditions` |
+| `tcurx` | Decimal Places for Currencies | `Common` | Both |
 
 ## 4. Transformations & Design Decisions
 

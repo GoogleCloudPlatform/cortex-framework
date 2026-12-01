@@ -1,0 +1,42 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: "Calculates Days Payable Outstanding (DPO) per client, company code, fiscal year, fiscal period, and target currency by combining overdue and partially paid Accounts Payable balances with monthly Cost of Goods Sold (COGS)."
+fields:
+  - name: "Client_MANDT"
+    description: "Client (Mandant)"
+  - name: "CompanyCode_BUKRS"
+    description: "Company Code"
+  - name: "CompanyText_BUTXT"
+    description: "Company Name"
+  - name: "FiscalYear"
+    description: "Fiscal Year"
+  - name: "FiscalPeriod"
+    description: "Fiscal Period"
+  - name: "TargetCurrency_TCURR"
+    description: "To-currency"
+  - name: "PeriodAPInSourceCurrency"
+    description: "Cumulative Accounts Payable balance for the fiscal period in source currency"
+  - name: "PeriodAPInTargetCurrency"
+    description: "Cumulative Accounts Payable balance for the fiscal period in target currency"
+  - name: "COGSInSourceCurrency"
+    description: "Cost of Goods Sold for the fiscal period in source currency"
+  - name: "COGSInTargetCurrency"
+    description: "Cost of Goods Sold for the fiscal period in target currency"
+  - name: "NumberOfDays"
+    description: "Number of calendar days in the fiscal period"
+  - name: "DaysPayableOutstandingInSourceCurrency"
+    description: "Days Payable Outstanding (DPO) in source currency"
+  - name: "DaysPayableOutstandingInTargetCurrency"
+    description: "Days Payable Outstanding (DPO) in target currency"

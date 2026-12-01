@@ -15,17 +15,18 @@
 """Unit tests for LakehouseCatalogBuilder."""
 
 import pathlib
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
-from common.builders.base import Source
+from common.builders.base import BuildContext, Source
 from common.builders.lakehouse_catalog_builder import LakehouseCatalogBuilder
-from common.schemas.config_schema import CatalogConfig
-from common.services.external_module_provider import CatalogTableMetadata
+from common.schemas.config_schema import LakehouseCatalogConfig
+from common.schemas.workspace_schema import ResolvedCatalog
+from common.services.catalog_service import CatalogTableMetadata
 
 
-def test_build_output_formatting(tmp_path: pathlib.Path):
+def test_build_output_formatting(tmp_path: pathlib.Path) -> None:
     """Verify that Source objects are added without trailing table names in dataset field."""
-    catalog_config = CatalogConfig.model_validate(
+    catalog_config = LakehouseCatalogConfig.model_validate(
         {
             "id": "my_catalog",
             "type": "lakehouse_delta_share",
@@ -59,34 +60,31 @@ def test_build_output_formatting(tmp_path: pathlib.Path):
         ),
     ]
 
-    sources_registry: set[Source] = set()
-    with patch(
-        "common.builders.lakehouse_catalog_builder.ExternalModuleProvider"
-    ) as mock_provider_cls:
-        mock_provider = MagicMock()
-        mock_provider.fetch_all_metadata.return_value = mock_metadata
-        mock_provider_cls.return_value = mock_provider
+    node = ResolvedCatalog(
+        id="my_catalog",
+        catalog_type="lakehouse_delta_share",
+        enabled=True,
+        config=catalog_config,
+        builder_cls=LakehouseCatalogBuilder,
+    )
+    mock_service = MagicMock()
+    mock_service.get_records_for_catalog.return_value = mock_metadata
+    ctx = BuildContext(
+        output_dir=tmp_path,
+        workspace=MagicMock(),
+        catalog_service=mock_service,
+    )
 
-        builder.build(
-            module_id="my_catalog",
-            module_config=catalog_config,
-            global_config=MagicMock(),
-            manifest=MagicMock(),
-            base_dir=tmp_path,
-            annotations_dir=tmp_path,
-            output_dir=tmp_path,
-            module_dir_name="catalog",
-            sources_registry=sources_registry,
-        )
+    builder.build(node, ctx)
 
-    assert len(sources_registry) == 2
+    assert len(ctx.sources) == 2
     assert (
         Source(
             project="cat_proj",
             dataset="my_catalog_phys.share_1.schema_1",
             table="table_a",
         )
-        in sources_registry
+        in ctx.sources
     )
     assert (
         Source(
@@ -94,5 +92,5 @@ def test_build_output_formatting(tmp_path: pathlib.Path):
             dataset="my_catalog_phys.share_1.schema_1",
             table="table_b",
         )
-        in sources_registry
+        in ctx.sources
     )

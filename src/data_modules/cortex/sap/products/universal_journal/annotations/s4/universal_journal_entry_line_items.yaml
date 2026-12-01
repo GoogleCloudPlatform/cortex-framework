@@ -19,17 +19,17 @@ description: This view is based on SAP S/4HANA Financial Accounting (FI), Contro
   and Ledger G L Line Item, ensuring a unique audit trail for every record.
 fields:
   - name: client_rclnt
-    description: Client, PK
+    description: Client
   - name: ledger_in_general_ledger_accounting_rldnr
-    description: Ledger in General Ledger Accounting, PK
+    description: Ledger in General Ledger Accounting
   - name: company_code_rbukrs
-    description: Company Code, PK
+    description: Company Code
   - name: fiscal_year_gjahr
-    description: Fiscal Year, PK
+    description: Fiscal Year
   - name: accounting_document_number_belnr
-    description: Accounting Document Number, PK
+    description: Accounting Document Number
   - name: line_item_docln
-    description: Line Item, PK
+    description: Line Item
   - name: general_ledger_fiscal_year_ryear
     description: General Ledger Fiscal Year
   - name: document_number_ledger_docnr_ld
@@ -42,10 +42,10 @@ fields:
     description: Transaction Type for General Ledger
   - name: co_business_transaction_vrgng
     description: Controlling Business Transaction
-  - name: business_transaction_type_bttype
+  - name: business_transaction_category_bttype
+    description: Business Transaction Category
+  - name: business_transaction_type_cbttype
     description: Business Transaction Type
-  - name: custom_business_transaction_type_not_used_yet_cbttype
-    description: Custom Business Transaction Type (Not Used Yet)
   - name: reference_procedure_awtyp
     description: Reference Procedure
   - name: logical_system_awsys
@@ -532,8 +532,8 @@ fields:
     description: Origin G/L Account of a Variance
   - name: account_assignment_accas
     description: Account Assignment
-  - name: account_assignment_type_accasty
-    description: Account Assignment Type
+  - name: object_type_accasty
+    description: Object Type
   - name: activity_type_lstar
     description: Activity Type
   - name: order_number_aufnr
@@ -582,8 +582,8 @@ fields:
     description: Operating Concern
   - name: partner_account_assignment_paccas
     description: Partner Account Assignment
-  - name: partner_account_assignment_type_paccasty
-    description: Partner Account Assignment Type
+  - name: partner_object_type_paccasty
+    description: Partner Object Type
   - name: partner_activity_type_plstar
     description: Partner Activity Type
   - name: partner_order_number_paufnr

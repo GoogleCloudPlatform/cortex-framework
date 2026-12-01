@@ -15,11 +15,11 @@
 description: 'Controlling Object: Document Header'
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: controlling_area_kokrs
-    description: Controlling Area, PK
+    description: Controlling Area
   - name: document_number_belnr
-    description: Document Number, PK
+    description: Document Number
   - name: fiscal_year_gjahr
     description: Fiscal Year
   - name: version_versn

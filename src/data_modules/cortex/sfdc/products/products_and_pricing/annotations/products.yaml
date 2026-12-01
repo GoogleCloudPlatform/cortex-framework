@@ -1,0 +1,88 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales
+  domain and provides Products (`Product2`) master data, including product names,
+  product codes, stock keeping units, product family groupings, units of measure,
+  lifecycle availability and end-of-life dates, sale configuration attributes, active
+  and archive status flags, and audit metadata. The data is captured at the granularity
+  of Product Identifier (`product_id`), ensuring a unique audit trail for every
+  record.
+fields:
+  - name: product_id
+    description: 'Unique 18-Character Salesforce Product Record Identifier'
+  - name: is_deleted
+    description: 'Indicator: Product Record Has Been Soft-Deleted'
+  - name: name
+    description: 'Display Name of the Product'
+  - name: product_code
+    description: 'Internal Product Code or Catalog Number of the Product'
+  - name: description
+    description: 'Text Description of the Product'
+  - name: is_active
+    description: 'Indicator: Product Is Active for Sales and Quoting'
+  - name: created_date
+    description: 'Date and Time When the Product Record Was Created'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Product Record'
+  - name: last_modified_date
+    description: 'Date and Time When the Product Record Was Last Modified'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified the Product Record'
+  - name: family
+    description: 'Product Family or Category Grouping Assigned to the Product'
+  - name: currency_iso_code
+    description: 'Three-Letter ISO 4217 Currency Code Associated with the Product'
+  - name: external_data_source_id
+    description: 'Identifier of the Associated External Data Source for the Product'
+  - name: external_id
+    description: 'Unique Identifier of the Product Record in an External System'
+  - name: display_url
+    description: 'URL Leading to a Specific External Details Page for the Product'
+  - name: quantity_unit_of_measure
+    description: 'Unit of Measure Used for Product Quantities'
+  - name: is_archived
+    description: 'Indicator: Product Record Is Archived'
+  - name: last_viewed_date
+    description: 'Date and Time When the Product Record Was Last Viewed by the Current User'
+  - name: last_referenced_date
+    description: 'Date and Time When the Product Record Was Last Referenced by the Current User'
+  - name: stock_keeping_unit
+    description: 'Stock Keeping Unit (SKU) Identifier Assigned to the Product'
+  - name: type
+    description: 'Product Classification Type Indicating Base or Bundle Product'
+  - name: availability_date
+    description: 'Date and Time When the Product Becomes Available for Sale'
+  - name: discontinued_date
+    description: 'Date and Time When the Product Is Discontinued from Sale'
+  - name: based_on_id
+    description: 'Identifier of the Source Template Product on Which This Product Is Based'
+  - name: end_of_life_date
+    description: 'Date and Time When the Product Reaches End of Life'
+  - name: help_text
+    description: 'Guidance Help Text Displayed for the Product'
+  - name: is_assetizable
+    description: 'Indicator: Product Can Be Converted to a Customer Asset After Sale'
+  - name: configure_during_sale
+    description: 'Configuration Behavior Applied to the Product During a Sale'
+  - name: is_sold_only_with_other_prods
+    description: 'Indicator: Product Can Only Be Sold Together with Other Products'
+  - name: specification_type
+    description: 'Specification Classification Type of the Product'
+  - name: used_for
+    description: 'Intended Usage Classification of the Product'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

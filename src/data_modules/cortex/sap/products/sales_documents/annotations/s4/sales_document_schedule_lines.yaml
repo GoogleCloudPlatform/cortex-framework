@@ -18,13 +18,13 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   Sales Document Item, and Schedule Line Number, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: sales_document_vbeln
-    description: Sales Document, PK
+    description: Sales Document
   - name: sales_document_item_posnr
-    description: Sales Document Item, PK
+    description: Sales Document Item
   - name: schedule_line_number_etenr
-    description: Schedule Line Number, PK
+    description: Schedule Line Number
   - name: schedule_line_category_ettyp
     description: Schedule Line Category
   - name: item_relevantfor_delivery_lfrel

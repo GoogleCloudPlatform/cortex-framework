@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -35,7 +36,7 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 SELECT
   ekes.mandt AS client_mandt,
@@ -68,7 +69,6 @@ SELECT
   ekes.handoverdate AS handover_date_handoverdate,
   ekes.handovertime AS handover_time_handovertime,
   ekes.sgt_scat AS stock_segment_sgt_scat,
-  ekes.fsh_salloc_qty AS allocated_stock_quantity_fsh_salloc_qty,
   IFNULL(
     ekes.recordstamp,
     TIMESTAMP('1900-01-01 00:00:00+00')

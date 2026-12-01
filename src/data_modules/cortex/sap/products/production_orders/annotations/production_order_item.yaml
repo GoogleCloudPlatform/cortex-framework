@@ -18,11 +18,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Production Planning (P
   a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: order_number_aufnr
-    description: Order Number, PK
+    description: Order Number
   - name: order_item_number_posnr
-    description: Order Item Number, PK
+    description: Order Item Number
   - name: special_procurement_psobs
     description: Special Procurement
   - name: quota_arrangement_qunum
@@ -209,16 +209,6 @@ fields:
     description: Stock Segment
   - name: customer_kunnr2
     description: Customer Number
-  - name: season_year_fsh_season_year
-    description: Season Year
-  - name: season_fsh_season
-    description: Season
-  - name: collection_fsh_collection
-    description: Collection
-  - name: theme_fsh_theme
-    description: Theme
-  - name: allocated_stock_quantity_fsh_salloc_qty
-    description: Allocated Stock Quantity
   - name: number_of_original_order_mill_oc_aufnr_u
     description: Number of Original Order
   - name: confirmed_quantity_mill_oc_rumng

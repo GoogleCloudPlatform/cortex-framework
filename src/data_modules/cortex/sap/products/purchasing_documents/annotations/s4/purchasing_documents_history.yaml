@@ -19,21 +19,21 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: purchasing_document_ebeln
-    description: Purchasing Document, PK
+    description: Purchasing Document
   - name: item_ebelp
-    description: Item, PK
+    description: Item
   - name: seq_number_of_account_assignment_zekkn
-    description: Sequential Number of Account Assignment, PK
+    description: Sequential Number of Account Assignment
   - name: transaction_event_type_vgabe
-    description: Transaction/Event Type, PK
+    description: Transaction/Event Type
   - name: material_document_year_gjahr
-    description: Material Document Year, PK
+    description: Material Document Year
   - name: material_document_belnr
-    description: Material Document, PK
+    description: Material Document
   - name: material_document_item_buzei
-    description: Material Document.Item, PK
+    description: Material Document.Item
   - name: po_history_category_bewtp
     description: PO History Category
   - name: movement_type_bwart
@@ -174,7 +174,7 @@ fields:
     description: Stock Segment
   - name: ses_unit_of_measure_sesuom
     description: Ses Unit of Measure
-  - name: logical_system_logsy
+  - name: logical_system_logsys
     description: Logical System
   - name: slqupd_et_upd
     description: Schedule Line Updated
@@ -188,15 +188,7 @@ fields:
     description: Goods Receipt Blkd Stk in Basis Or Parallel Unit of Measure
   - name: die_complete_flag_j_sc_die_comp_f
     description: Die Complete Flag
-  - name: season_year_fsh_season_year
-    description: Season Year
-  - name: season_fsh_season
-    description: Season
-  - name: collection_fsh_collection
-    description: Collection
-  - name: theme_fsh_theme
-    description: Theme
-  - name: quantity_quantity_diff
+  - name: quantity_qty_diff
     description: Quantity
   - name: characteristic_value_1_wrf_charstc1
     description: Characteristic Value 1

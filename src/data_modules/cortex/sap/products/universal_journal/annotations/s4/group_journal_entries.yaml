@@ -15,23 +15,23 @@
 description: This view is based on SAP S/4HANA Financial Accounting (FI), Controlling (CO)
   module in the Finance domain and provides group-level consolidation journal entries from S/4HANA's ACDOCU
   table, supporting corporate financial consolidation reporting. The data is captured at the granularity
-  of Client (System), Ledger, Dimension Rdimen, Fiscal Year, Document Number, and Line Item, ensuring
-  a unique audit trail for every record.
+  of Client (System), Ledger, Dimension Rdimen, Fiscal Year, Document Number, Line Item, and Language
+  Key, ensuring a unique audit trail for every record.
 fields:
   - name: client_rclnt
-    description: Client, PK
+    description: Client
   - name: ledger_rldnr
-    description: Ledger, PK
+    description: Ledger
   - name: dimension_rdimen
-    description: Dimension, PK
+    description: Dimension
   - name: fiscal_year_ryear
-    description: Fiscal Year, PK
+    description: Fiscal Year
   - name: document_number_docnr
-    description: Document Number, PK
+    description: Document Number
   - name: line_item_docln
-    description: Document Line Item, PK
+    description: Document Line Item
   - name: language_key_langu
-    description: Language Key, PK
+    description: Language Key
   - name: record_type_rrcty
     description: Record Type
   - name: version_rvers

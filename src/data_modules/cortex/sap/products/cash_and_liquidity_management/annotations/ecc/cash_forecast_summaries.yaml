@@ -18,23 +18,23 @@ description: This view is based on SAP ECC Financial Accounting (FI), Financial 
   of system default keys, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: not_used_segmt
-    description: Not Used, PK
+    description: Not Used
   - name: company_code_bukrs
-    description: Company Code, PK
+    description: Company Code
   - name: general_ledger_account_number_bnkko
-    description: General Ledger Account Number, PK
+    description: General Ledger Account Number
   - name: planning_level_ebene
-    description: Planning Level, PK
+    description: Planning Level
   - name: planned_currency_dispw
-    description: Planned Currency, PK
+    description: Planned Currency
   - name: planning_date_datum
-    description: Planning Date, PK
+    description: Planning Date
   - name: expiration_date_avdat
-    description: Expiration Date, PK
+    description: Expiration Date
   - name: business_area_gsber
-    description: Business Area, PK
+    description: Business Area
   - name: amount_wrshb
     description: Amount
   - name: local_currency_amount_dmshb

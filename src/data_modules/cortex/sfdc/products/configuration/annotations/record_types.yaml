@@ -1,0 +1,49 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales
+  domain and provides Record Types (`RecordType`) master data, including display names,
+  unique API developer names, associated standard and custom SObject types, business
+  process bindings, and active status flags. The data is captured at the granularity
+  of Record Type Identifier (`record_type_id`), ensuring a unique audit trail for
+  every record.
+fields:
+  - name: record_type_id
+    description: 'Unique 18-Character Salesforce Record Type Identifier'
+  - name: name
+    description: 'Display Name of the Record Type'
+  - name: developer_name
+    description: 'Unique API Name of the Record Type Within the SObject'
+  - name: namespace_prefix
+    description: 'Namespace Prefix Associated with the Managed Package of the Record Type'
+  - name: description
+    description: 'Description of the Record Type'
+  - name: business_process_id
+    description: 'Identifier of the Associated Sales, Support, Lead, or Solution Business Process'
+  - name: sobject_type
+    description: 'API Name of the Standard or Custom SObject Associated with the Record Type'
+  - name: is_active
+    description: 'Indicator: Record Type Is Active'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Record Type'
+  - name: created_date
+    description: 'Date and Time When the Record Type Was Created'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified the Record Type'
+  - name: last_modified_date
+    description: 'Date and Time When the Record Type Was Last Modified'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

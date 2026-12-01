@@ -19,7 +19,6 @@ description: This data product includes information about SAP sales documents fr
   statuses, and subsequent document flows. Serves as the bedrock for sales velocity
   forecasting, demand planning, and customer fulfillment analytics.
 category: source_aligned_product
-type: sales_documents
 dependencies:
   sapModule:
     supportedVersions:
@@ -38,3 +37,6 @@ dependencies:
       - vbup
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: sales
+  sap_module: sap_sd

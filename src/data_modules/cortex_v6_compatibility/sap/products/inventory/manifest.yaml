@@ -14,7 +14,6 @@
 
 displayName: Cortex V6 Compatibility Inventory
 description: Backward-compatible Inventory data product from Cortex V6.
-type: inventory
 category: consumption_product
 dependencies:
   sapMasterData:
@@ -27,6 +26,11 @@ dependencies:
       - ecc
       - s4
     tables:
+      ecc:
+        - mseg
+        - msfd
+      s4:
+        - matdoc
       common:
         - mbew
         - marc
@@ -39,16 +43,16 @@ dependencies:
         - tcurx
         - tcurr
         - t002
-        - mseg
         - mard
         - vbak
         - vbap
         - vbfa
-        - matdoc
         - mska
-        - msfd
         - mslb
         - msku
         - mkol
 
 builder: sap_product
+labels:
+  line_of_business: supply_chain
+  sap_module: sap_mm

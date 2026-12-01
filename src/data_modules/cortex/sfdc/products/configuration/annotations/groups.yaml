@@ -1,0 +1,48 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales domain and provides Groups (`Group`) master data, including public groups, queues, role and territory sharing groups, developer API names, notification email addresses, hierarchy rollup indicators, and ownership metadata. The data is captured at the granularity of Group Identifier (`group_id`), ensuring a unique audit trail for every record.
+fields:
+  - name: group_id
+    description: 'Unique 18-Character Salesforce Group Identifier'
+  - name: name
+    description: 'Display Name of the Group'
+  - name: developer_name
+    description: 'Unique API Developer Name of the Group'
+  - name: related_id
+    description: 'Identifier of the Related Role, Territory, or Organization'
+  - name: type
+    description: 'Classification Type of the Group'
+  - name: email
+    description: 'Notification Email Address Associated with the Group'
+  - name: owner_id
+    description: 'Identifier of the User or Organization Owning the Group'
+  - name: does_send_email_to_members
+    description: 'Indicator: Queue Emails Are Sent to Group Members'
+  - name: does_include_bosses
+    description: 'Indicator: Users Higher in the Role Hierarchy Inherit Group Access'
+  - name: created_date
+    description: 'Date and Time When the Group Was Created'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Group'
+  - name: last_modified_date
+    description: 'Date and Time When the Group Was Last Modified'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified the Group'
+  - name: description
+    description: 'Description of the Group'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

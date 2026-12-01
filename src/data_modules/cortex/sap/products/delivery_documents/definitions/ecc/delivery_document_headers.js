@@ -23,6 +23,7 @@ const currency = require("includes/currency.js");
 const date = require("includes/date.js");
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -35,7 +36,7 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 WITH date_dimension AS (
   ${date.getDateDimension()}
@@ -212,11 +213,11 @@ SELECT
   likp.handoverdate AS handover_date_handoverdate,
   likp.handovertime AS handover_time_handovertime,
   likp.bev1_luleinh AS loading_unit_of_measure_bev1_luleinh,
-  likp.bev1_rpfaess AS number_category_1_rpfaess,
-  likp.bev1_rpkist AS number_category_2_rpkist,
-  likp.bev1_rpcont AS number_category_3_rpcont,
-  likp.bev1_rpsonst AS number_category_4_rpsonst,
-  likp.bev1_rpflgnr AS loading_sequence_number_rpflgnr,
+  likp.bev1_rpfaess AS number_category_1_bev1_rpfaess,
+  likp.bev1_rpkist AS number_category_2_bev1_rpkist,
+  likp.bev1_rpcont AS number_category_3_bev1_rpcont,
+  likp.bev1_rpsonst AS number_category_4_bev1_rpsonst,
+  likp.bev1_rpflgnr AS loading_sequence_number_bev1_rpflgnr,
   likp.borgr_grp AS multi_level_goods_receipt_automotive_borgr_grp,
   dimensional_date_lfdat.cal_year AS year_of_delivery_date_lfdat,
   dimensional_date_lfdat.cal_month AS month_of_delivery_date_lfdat,

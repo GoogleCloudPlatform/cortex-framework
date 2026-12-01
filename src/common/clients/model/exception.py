@@ -12,6 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""Exceptions raised by the Google Cloud client wrappers."""
+
+
 class ClientError(Exception):
     """Base exception for all client errors."""
 

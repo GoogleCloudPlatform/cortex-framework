@@ -1,0 +1,248 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: Quick-start SAP BDC + Google WeatherNext 3 facility-to-facility weather risk view at the delivery item grain (delivery_document, delivery_document_item). Sourced directly from the materialized pure-SAP base table (inbound_delivery_insights), it geocodes the 4-step SAP physical dispatch origin and receiving SAP plant via the Public Domain World City Directory (world_city_directory), spatially joins Google WeatherNext 3 72-hour hourly ensemble forecasts within 25 km of both facilities, and projects P50/P90 arrival windows using SAP-native historical dispatch-to-receipt transit durations.
+fields:
+  - name: delivery_document
+    description: "SAP Inbound Delivery document number (LIKP-VBELN / LIPS-VBELN), part 1 of the composite primary key."
+  - name: delivery_document_item
+    description: "SAP Inbound Delivery item number (LIPS-POSNR), part 2 of the composite primary key."
+  - name: bill_of_lading_bolnr
+    description: "Bill of Lading identifier from the SAP delivery header (LIKP-BOLNR)."
+  - name: purchase_order
+    description: "Associated SAP Purchase Order document number (LIPS-VGBEL -> EKKO-EBELN)."
+  - name: purchase_order_item
+    description: "Associated SAP Purchase Order line item number (LIPS-VGPOS -> EKPO-EBELP)."
+  - name: purchase_order_date
+    description: "Purchase Order creation date (EKKO-BEDAT)."
+  - name: material
+    description: "Material or product number (LIPS-MATNR / EKPO-MATNR)."
+  - name: material_description
+    description: "Short text description of the ordered material (EKPO-TXZ01)."
+  - name: material_group
+    description: "SAP Material Group code (EKPO-MATKL)."
+  - name: material_type
+    description: "SAP Material Type code (EKPO-MTART, e.g., ROH, HALB, FERT)."
+  - name: product_group
+    description: "Master data Product Group from SAP Product Master (MARA-MATKL)."
+  - name: base_unit
+    description: "Base unit of measure (LIPS-MEINS / MARA-MEINS)."
+  - name: origin_location_type
+    description: "Indicates which step of the 4-tier SAP origin waterfall resolved the physical dispatch address: MANUAL_PO_ADDRESS_OVERRIDE (EKKO-ADRNR), GOODS_SUPPLIER_PARTNER_LLIEF (EKPO/EKKO-LLIEF), INTERNAL_SUPPLYING_PLANT_STO (EKPO/EKKO-RESWK or LFA1-WERKS), or ORDERING_SUPPLIER_MASTER (EKKO-LIFNR)."
+  - name: ordering_supplier
+    description: "Commercial ordering/invoicing vendor account number on the Purchase Order or Delivery (EKKO-LIFNR / LIKP-LIFNR)."
+  - name: supplying_supplier
+    description: "Goods Supplier / Delivering Partner number (EKPO-LLIEF / EKKO-LLIEF) when the physical shipping facility differs from the ordering vendor."
+  - name: supplying_plant
+    description: "Internal Supplying Plant code (EKPO-RESWK / EKKO-RESWK / LFA1-WERKS) for intra-company or inter-company Stock Transport Orders (STOs)."
+  - name: supplier
+    description: "Resolved primary origin partner or supplying plant identifier driving the physical dispatch origin."
+  - name: supplier_location_name
+    description: "Resolved name of the physical dispatch supplier or internal supplying plant."
+  - name: supplier_country
+    description: "Resolved ISO 2-letter country code of the physical dispatch origin (from Manual PO Address, Goods Supplier LLIEF, Supplying Plant RESWK, or Ordering Supplier LIFNR)."
+  - name: supplier_region
+    description: "Resolved state, province, or region code of the physical dispatch origin from SAP BDC Supplier / OrganizationAddress."
+  - name: supplier_city
+    description: "Resolved city name of the physical dispatch origin from SAP BDC Supplier / OrganizationAddress."
+  - name: supplier_postal_code
+    description: "Resolved postal or ZIP code of the physical dispatch origin from SAP BDC Supplier / OrganizationAddress."
+  - name: supplier_latitude
+    description: "WGS84 latitude of the physical dispatch origin city resolved via world_city_directory (Region+City -> Country+City -> Country Hub fallback)."
+  - name: supplier_longitude
+    description: "WGS84 longitude of the physical dispatch origin city resolved via world_city_directory (Region+City -> Country+City -> Country Hub fallback)."
+  - name: supplier_geom
+    description: "BigQuery GEOGRAPHY point (ST_GEOGPOINT) of the physical dispatch origin city."
+  - name: target_location
+    description: "Receiving SAP Plant code (LIPS-WERKS / EKPO-WERKS)."
+  - name: storage_location
+    description: "Receiving SAP Storage Location code (LIPS-LGORT / EKPO-LGORT)."
+  - name: plant_location_name
+    description: "Name of the receiving SAP Plant (T001W-NAME1)."
+  - name: plant_country
+    description: "ISO 2-letter country code of the receiving SAP Plant."
+  - name: plant_region
+    description: "State, province, or region code of the receiving SAP Plant from SAP BDC OrganizationAddress (ADRC-REGION)."
+  - name: plant_city
+    description: "Physical city name of the receiving SAP Plant from SAP BDC OrganizationAddress (ADRC-CITY1)."
+  - name: plant_postal_code
+    description: "Postal or ZIP code of the receiving SAP Plant from SAP BDC OrganizationAddress (ADRC-POST_CODE1)."
+  - name: plant_latitude
+    description: "WGS84 latitude of the receiving SAP Plant city resolved via world_city_directory."
+  - name: plant_longitude
+    description: "WGS84 longitude of the receiving SAP Plant city resolved via world_city_directory."
+  - name: plant_geom
+    description: "BigQuery GEOGRAPHY point (ST_GEOGPOINT) of the receiving SAP Plant city."
+  - name: shipping_point
+    description: "SAP Shipping / Receiving Point code on the delivery header (LIKP-VSTEL)."
+  - name: route_id
+    description: "SAP Route code on the delivery header (LIKP-ROUTE)."
+  - name: mode_of_transport
+    description: "Transport mode classified purely from SAP delivery transport type (LIKP-TRATY), Incoterms, and origin/destination country pair (Road, Rail, Air, Ocean, Intermodal)."
+  - name: incoterms_classification
+    description: "SAP Incoterms Part 1 code (LIKP-INCO1 / EKKO-INCO1)."
+  - name: facility_to_facility_corridor
+    description: "Formatted origin-to-destination facility corridor identifier (Supplier Country:City -> Plant Country:City)."
+  - name: country_trade_lane
+    description: "Country-to-country corridor code (supplier_country -> plant_country)."
+  - name: is_cross_border_shipment
+    description: "Boolean flag indicating whether the dispatch origin country differs from the receiving plant country."
+  - name: purchasing_organization
+    description: "SAP Purchasing Organization code (EKKO-EKORG)."
+  - name: company_code
+    description: "SAP Company Code (EKKO-BUKRS / EKPO-BUKRS)."
+  - name: company_code_name
+    description: "Name of the SAP Company Code (T001-BUTXT)."
+  - name: company_currency
+    description: "Local currency of the company code (T001-WAERS)."
+  - name: document_currency
+    description: "Purchase Order transaction currency (EKKO-WAERS)."
+  - name: delivery_quantity
+    description: "Delivered quantity for this specific inbound delivery item (LIPS-LFIMG)."
+  - name: po_total_ordered_quantity
+    description: "Total ordered quantity on the parent Purchase Order item (EKPO-MENGE)."
+  - name: po_cumulative_delivered_quantity
+    description: "Cumulative delivered / goods receipt quantity across all deliveries linked to the parent Purchase Order item."
+  - name: po_open_quantity
+    description: "Remaining open/undelivered quantity on the parent Purchase Order item."
+  - name: is_po_completely_delivered
+    description: "Boolean indicator showing whether the Purchase Order item is marked as completely delivered (ELIKZ = 'X', aligned with Cortex SAP VendorPerformance IsDelivered)."
+  - name: quantity_fill_rate_pct
+    description: "Percentage of the Purchase Order item quantity fulfilled by cumulative goods receipt / delivery quantities."
+  - name: total_po_item_net_amount
+    description: "Total net order value of the parent Purchase Order item (EKPO-NETWR)."
+  - name: delivery_proportional_net_amount
+    description: "Prorated monetary value of this specific delivery line item (reconciles split deliveries without duplicating PO value)."
+  - name: open_po_net_amount
+    description: "Open financial backlog amount across open schedule lines for the Purchase Order item."
+  - name: delivery_status
+    description: "Operational status of the delivery shipment derived from SAP delivery goods receipt (PODAT / WADAT_IST) and committed schedule line dates (DELIVERED, IN_TRANSIT, DELAYED)."
+  - name: sap_execution_milestone_status
+    description: "SAP-native execution stage: GOODS_RECEIPT_POSTED, DISPATCHED_IN_TRANSIT, or SCHEDULED_PRE_DISPATCH."
+  - name: planned_delivery_date
+    description: "Planned delivery date on the SAP Inbound Delivery header (LIKP-LFDAT)."
+  - name: committed_schedule_line_date
+    description: "Latest committed schedule line delivery date on the Purchase Order item (EKET-EINDT)."
+  - name: actual_delivery_date
+    description: "Actual goods receipt / proof of delivery date in SAP (LIKP-PODAT / LIKP-WADAT_IST)."
+  - name: shipment_dispatch_base_date
+    description: "Resolved dispatch anchor date in SAP (actual goods movement date, loading date, planned goods movement date, or committed delivery date minus SAP historical lead time)."
+  - name: delivery_schedule_variance_days
+    description: "Variance in days between actual delivery date and planned delivery date."
+  - name: planned_lead_time_days
+    description: "Planned lead time in days from order anchor date to committed schedule line delivery date."
+  - name: actual_lead_time_days
+    description: "Actual supplier cycle time in days from order anchor date to final goods receipt for completed PO items (aligned with Cortex SAP VendorPerformance VendorCycleTimeInDays)."
+  - name: lead_time_variance_days
+    description: "Variance in days between actual delivery date and committed schedule line delivery date (positive values indicate delay)."
+  - name: vendor_average_lead_time_days
+    description: "Average vendor cycle time in days across completed Purchase Order items per ordering supplier (aligned with Cortex SAP VendorLeadTimeOverview AverageLeadTimeInDays)."
+  - name: sap_historical_lead_time_days
+    description: "Empirical SAP historical dispatch-to-receipt transit duration in days resolved from received SAP deliveries (`actual_delivery_date IS NOT NULL`) on the `(supplier, target_location)` lane, falling back to the item's planned transit duration (`effective_committed_delivery_date - effective_dispatch_anchor_date`), supplier-wide received transit average, and overall dataset received transit average."
+  - name: sap_supplier_reliability_score
+    description: "Empirical SAP on-time delivery percentage (0.0 to 100.0) computed from historical SAP deliveries for the supplier-to-plant lane."
+  - name: sap_lead_time_volatility_index
+    description: "SAP lead-time volatility index (5.0 to 100.0) derived from the standard deviation of received SAP dispatch-to-receipt transit durations (`actual_delivery_date - effective_dispatch_anchor_date`) on the supplier-to-plant lane."
+  - name: is_on_time_delivery
+    description: "Boolean flag for completed PO items indicating whether the final delivery arrived on or before the committed schedule line delivery date (NULL when open, aligned with Cortex SAP VendorPerformance IsDeliveredOnTime)."
+  - name: is_in_full_delivery
+    description: "Boolean flag for completed PO items indicating whether cumulative delivered quantity met the ordered quantity or fell within contractual underdelivery and overdelivery tolerance limits (NULL when open, aligned with Cortex SAP VendorPerformance IsDeliveredInFull)."
+  - name: is_otif_delivery
+    description: "Boolean flag for completed PO items indicating whether the delivery achieved both On-Time and In-Full (OTIF) fulfillment (NULL when open, aligned with Cortex SAP VendorPerformance IsDeliveredOnTimeInFull)."
+  - name: vendor_on_time_delivery
+    description: "Categorical On-Time delivery classification ('NotDelayed', 'Delayed', or 'NotApplicable' when open, aligned with Cortex SAP VendorPerformance VendorOnTimeDelivery)."
+  - name: vendor_in_full_delivery
+    description: "Categorical In-Full delivery classification ('DeliveredInFull', 'NotDeliveredInFull', or 'NotApplicable' when open, aligned with Cortex SAP VendorPerformance VendorInFullDelivery)."
+  - name: vendor_on_time_in_full_delivery
+    description: "Categorical On-Time In-Full classification ('OTIF', 'NotOTIF', or 'NotApplicable' when open, aligned with Cortex SAP VendorPerformance VendorOnTimeInFullDelivery)."
+  - name: past_due_or_open_items
+    description: "Backlog status for open PO items ('PastDue' if CURRENT_DATE() > committed_schedule_line_date, 'Open' if not yet due, or 'NotApplicable' if completely delivered, aligned with Cortex SAP VendorPerformance PastDueOrOpenItems)."
+  - name: weather_forecast_init_time
+    description: "Initialization timestamp (UTC) of the latest Google WeatherNext 3 global ensemble forecast."
+  - name: forecast_horizon_hours
+    description: "Forecast lookahead window in hours evaluated by the model (72 hours)."
+  - name: forecast_latitude
+    description: "Latitude of the matched 0.25-degree Google WeatherNext 3 grid cell center at the receiving plant (fallback to plant latitude)."
+  - name: forecast_longitude
+    description: "Longitude of the matched 0.25-degree Google WeatherNext 3 grid cell center at the receiving plant (fallback to plant longitude)."
+  - name: supplier_max_wind_speed_mps
+    description: "Peak 1-hour ensemble mean 10m sustained wind speed (m/s) over 72 hours at the Supplier Dispatch Facility."
+  - name: supplier_p90_wind_speed_mps
+    description: "Peak 1-hour 90th-percentile (P90) 10m sustained wind speed (m/s) over 72 hours at the Supplier Dispatch Facility."
+  - name: supplier_min_temp_celsius
+    description: "Minimum ensemble mean 2m surface temperature (Celsius) over 72 hours at the Supplier Dispatch Facility."
+  - name: supplier_total_precip_mm
+    description: "72-hour cumulative ensemble mean precipitation (mm) at the Supplier Dispatch Facility."
+  - name: plant_max_wind_speed_mps
+    description: "Peak 1-hour ensemble mean 10m sustained wind speed (m/s) over 72 hours at the Receiving SAP Plant."
+  - name: plant_p90_wind_speed_mps
+    description: "Peak 1-hour 90th-percentile (P90) 10m sustained wind speed (m/s) over 72 hours at the Receiving SAP Plant."
+  - name: plant_min_temp_celsius
+    description: "Minimum ensemble mean 2m surface temperature (Celsius) over 72 hours at the Receiving SAP Plant."
+  - name: plant_total_precip_mm
+    description: "72-hour cumulative ensemble mean precipitation (mm) at the Receiving SAP Plant."
+  - name: avg_forecast_wind_speed_mps
+    description: "Highest 72-hour average 10m wind speed (m/s) across the Supplier Facility and Receiving Plant nodes."
+  - name: max_forecast_wind_speed_mps
+    description: "Highest 72-hour peak ensemble mean 10m wind speed (m/s) across the Supplier Facility and Receiving Plant nodes."
+  - name: p50_forecast_wind_speed_mps
+    description: "Highest 72-hour median (P50) 10m wind speed (m/s) across the Supplier Facility and Receiving Plant nodes."
+  - name: p90_forecast_wind_speed_mps
+    description: "Highest 72-hour 90th-percentile (P90) 10m wind speed (m/s) across the Supplier Facility and Receiving Plant nodes."
+  - name: avg_forecast_temperature_celsius
+    description: "72-hour average 2m temperature (Celsius) at the Receiving Plant (or Supplier Facility fallback)."
+  - name: min_forecast_temperature_celsius
+    description: "Lowest 72-hour ensemble mean 2m temperature (Celsius) across the Supplier Facility and Receiving Plant nodes."
+  - name: max_forecast_temperature_celsius
+    description: "Highest 72-hour ensemble mean 2m temperature (Celsius) across the Supplier Facility and Receiving Plant nodes."
+  - name: p10_forecast_temperature_celsius
+    description: "Lowest 72-hour 10th-percentile (P10 cold tail) 2m temperature (Celsius) across the Supplier Facility and Receiving Plant nodes."
+  - name: p90_forecast_temperature_celsius
+    description: "Highest 72-hour 90th-percentile (P90 warm tail) 2m temperature (Celsius) across the Supplier Facility and Receiving Plant nodes."
+  - name: total_forecast_precipitation_mm
+    description: "Highest 72-hour cumulative ensemble mean precipitation (mm) across the Supplier Facility and Receiving Plant nodes."
+  - name: p90_forecast_precipitation_mm
+    description: "Peak 1-hour 90th-percentile (P90) upper-tail precipitation rate (mm) over the 72-hour horizon across the Supplier Facility and Receiving Plant nodes."
+  - name: ensemble_wind_spread_sigma
+    description: "Mean interdecile ensemble spread (P90 - P10) for 10m wind speed (m/s) across the facility nodes."
+  - name: ensemble_temp_spread_sigma
+    description: "Mean interdecile ensemble spread (P90 - P10) for 2m temperature (Celsius) across the facility nodes."
+  - name: primary_weather_disruption_driver
+    description: "Primary physical weather condition classified across the Supplier Dispatch Facility and Receiving SAP Plant."
+  - name: supplier_weather_exposure_tier
+    description: "Weather exposure classification evaluated independently at the Supplier Dispatch Facility node."
+  - name: plant_weather_exposure_tier
+    description: "Weather exposure classification evaluated independently at the Receiving SAP Plant node."
+  - name: composite_weather_exposure_tier
+    description: "Overall facility-to-facility weather risk tier: POTENTIAL_ELEVATED_EXPOSURE, MODERATE_WEATHER_ADVISORY, or LOW_EXPOSURE."
+  - name: weather_forecast_confidence_level
+    description: "Ensemble forecast certainty derived from P90 - P10 spread: HIGH_CONFIDENCE, MODERATE_UNCERTAINTY, HIGH_VOLATILITY, or NO_FORECAST_DATA."
+  - name: dynamic_transit_days_p50
+    description: "Expected median dispatch-to-arrival transit duration in days derived from SAP historical supplier-to-plant lead time for open shipments, or realized dispatch-to-receipt transit duration (actual_delivery_date minus shipment_dispatch_base_date) for completed deliveries."
+  - name: dynamic_arrival_expected_p50
+    description: "Expected median (P50) arrival date anchored on shipment_dispatch_base_date plus dynamic_transit_days_p50 for open shipments, or actual_delivery_date for completed deliveries."
+  - name: dynamic_transit_days_p90
+    description: "Conservative 90th-percentile (P90) dispatch-to-arrival transit duration in days combining SAP historical lead time and the WeatherNext 3 P90 weather buffer for open shipments, or realized dispatch-to-receipt transit duration for completed deliveries."
+  - name: dynamic_arrival_conservative_p90
+    description: "Conservative 90th-percentile (P90) arrival date anchored on shipment_dispatch_base_date plus dynamic_transit_days_p90 for open shipments, or actual_delivery_date for completed deliveries."
+  - name: route_delay_variance_days_p50
+    description: "Projected schedule variance in days comparing dynamic_arrival_expected_p50 against committed_schedule_line_date."
+  - name: route_delay_variance_days_p90
+    description: "Projected conservative schedule variance in days comparing dynamic_arrival_conservative_p90 against committed_schedule_line_date."
+  - name: inbound_delivery_delay_tier
+    description: "Schedule variance severity tier based on route_delay_variance_days_p90: CRITICAL_VARIANCE, MODERATE_VARIANCE, MINOR_VARIANCE, or ON_TIME."
+  - name: open_delivery_spend_past_scheduled_date
+    description: "Open financial Value at Risk (delivery_proportional_net_amount in document_currency; group by document_currency when aggregating) for active, undelivered shipments projected to arrive past their committed delivery date (0.00 when already delivered or on time; NULL when cross-UoM value cannot be prorated)."
+  - name: suggested_review_action
+    description: "Recommended planner action flag combining SAP execution stage, facility weather exposure, and critical material types."

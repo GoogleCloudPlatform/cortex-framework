@@ -213,7 +213,7 @@ fields:
 - name: "xpcpt"
   description: "Business Purpose Completed Flag"
 - name: "dataaging"
-  description: "Dataaging"
+  description: "Data Filter Value for Data Aging"
 - name: "duns"
   description: "Duns"
 - name: "dunsp4"

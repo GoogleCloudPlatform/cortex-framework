@@ -18,15 +18,15 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: set_class_setclass
-    description: Set Class, PK
+    description: Set Class
   - name: subclass_subclass
-    description: Organizational Unit, PK
+    description: Organizational Unit
   - name: set_name_setname
-    description: Set Name, PK
+    description: Set Name
   - name: line_id_lineid
-    description: Set Line, PK
+    description: Set Line
   - name: sign_valsign
     description: Sign
   - name: option_valoption

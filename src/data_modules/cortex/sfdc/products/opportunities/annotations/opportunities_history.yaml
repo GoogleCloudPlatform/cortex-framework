@@ -1,0 +1,65 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales
+  domain and provides Opportunities History (`OpportunityHistory`) transactional audit
+  data, including sales pipeline stage transitions, opportunity amount and expected
+  revenue snapshots in both transaction and corporate currencies, target close dates,
+  win probability percentages, forecast categories, prior amount and prior close date
+  revisions, resolved parent opportunity names, and audit metadata. The data is captured
+  at the granularity of Opportunity History Identifier (`opportunity_history_id`),
+  ensuring a unique audit trail for every record.
+fields:
+  - name: opportunity_history_id
+    description: 'Unique 18-Character Salesforce Opportunity History Record Identifier'
+  - name: is_deleted
+    description: 'Indicator: Opportunity History Record Has Been Soft-Deleted'
+  - name: opportunity_id
+    description: 'Identifier of the Parent Opportunity Associated with the History Snapshot'
+  - name: opportunity_name
+    description: 'Display Name of the Parent Opportunity Associated with the History Snapshot'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Opportunity History Snapshot'
+  - name: created_date
+    description: 'Date and Time When the Opportunity History Snapshot Was Created'
+  - name: stage_name
+    description: 'Sales Pipeline Stage Name of the Opportunity at the Time of the Snapshot'
+  - name: amount
+    description: 'Estimated or Final Total Sale Amount of the Opportunity at the Snapshot in Transaction Currency'
+  - name: currency_iso_code
+    description: 'Three-Letter ISO 4217 Currency Code Associated with the Opportunity History Snapshot'
+  - name: amount_corporate_currency
+    description: 'Estimated or Final Total Sale Amount of the Opportunity at the Snapshot Converted to Corporate Currency'
+  - name: corporate_currency_code
+    description: 'Three-Letter ISO 4217 Corporate Currency Code Configured in Salesforce'
+  - name: expected_revenue
+    description: 'Calculated Expected Revenue of the Opportunity at the Snapshot in Transaction Currency'
+  - name: expected_revenue_corporate_currency
+    description: 'Calculated Expected Revenue of the Opportunity at the Snapshot Converted to Corporate Currency'
+  - name: close_date
+    description: 'Expected or Actual Close Date of the Opportunity at the Time of the Snapshot'
+  - name: probability
+    description: 'Win Probability Percentage of the Opportunity at the Time of the Snapshot'
+  - name: forecast_category
+    description: 'System Forecast Category Code of the Opportunity at the Time of the Snapshot'
+  - name: prev_amount
+    description: 'Previous Opportunity Sale Amount Prior to the Snapshot in Transaction Currency'
+  - name: prev_amount_corporate_currency
+    description: 'Previous Opportunity Sale Amount Prior to the Snapshot Converted to Corporate Currency'
+  - name: prev_close_date
+    description: 'Previous Opportunity Close Date Prior to the Snapshot'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

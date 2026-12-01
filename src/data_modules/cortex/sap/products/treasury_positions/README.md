@@ -20,7 +20,9 @@ This data product exposes the following BigQuery data assets:
 | `financial_transaction_headers` | This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Management (TRM) module in the Treasury domain and provides Treasury Financial Transaction Headers The data is captured at the granularity of Client (System), Company Code, and Financial Transaction, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `financial_transaction_flows` | This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Management (TRM) module in the Treasury domain and provides Treasury Financial Transaction Flows The data is captured at the granularity of Client (System), Company Code, Financial Transaction, Activity Rfhazu, Entered On Dcrdat, Entry Time Tcrtim, and Flow Rfhazb, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `financial_transaction_activities` | This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Management (TRM) module in the Treasury domain and provides Treasury Financial Transaction Activities The data is captured at the granularity of Client (System), Company Code, Financial Transaction, Activity Rfhazu, Entered On Dcrdat, and Entry Time Tcrtim, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `financial_transaction_npvs` | This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Management (TRM) module in the Treasury domain and provides Treasury Financial Transaction Net Present Values (NPV) The data is captured at the granularity of Client (System), Company Code, Financial Transaction, Contract Number Ranlvd, Price Npv Type Okuart, and Effective From Databs, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `financial_transaction_npvs` | This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Management (TRM) module in the Treasury domain and provides Treasury Financial Transaction Net Present Values (NPV) The data is captured at the granularity of Client (System), Company Code, Financial Transaction, Contract Number Ranlvd, Price Npv Type Okuart, and Effective From Databs, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 <!-- ERD_START -->
 ```mermaid
@@ -99,7 +101,9 @@ To build these assets, the following source tables must be available in the data
 
 *   Separate Dataform `.js` definitions are maintained under `ecc/` and `s4/` subdirectories for `financial_transaction_headers` and `financial_transaction_flows` to handle schema differences (e.g. `bupla` in S/4HANA version of `VTBFHA`).
 
----
+### E. Field Conversions & Calculations
+
+*   **Decimal Shifts (Currency):** Uses `currency.amountWithDecimalShift` joined to `tcurx` across payment (`wzbetr`), local (`t001.waers`), position (`wbbetr`), quotation (`webetr`, `wprice`), calculation basis (`wbasis`), haircut (`idcfm_usha_curr`), transaction limit (`vtbfha.wgschft`), and NPV (`wbarwert`) currencies across `financial_transaction_flows`, `financial_transaction_activities`, and `financial_transaction_npvs`.
 
 ## 5. Change Log
 

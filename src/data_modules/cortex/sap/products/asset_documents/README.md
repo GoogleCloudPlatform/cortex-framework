@@ -17,30 +17,15 @@ This data product exposes the following BigQuery data assets:
 
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
-| `asset_transaction_types` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides Asset Transaction Types details the business transaction types used in asset accounting, including capitalization flags, retirement rules, and group mappings. The data is captured at the granularity of system default keys, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+| `asset_transaction_types` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides Asset Transaction Types details the business transaction types used in asset accounting, including capitalization flags, retirement rules, and group mappings. The data is captured at the granularity of Client (System), Language Key, and Transaction Type, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `asset_document_headers` | This view is based on SAP ECC Financial Accounting (FI) module in the Finance domain and provides Asset Document Headers (ECC) - Captures asset posting document header-level transaction metadata from SAP ANEK (such as company code, asset number, fiscal year, posting date, and entry time), enriched with calendar date dimensions to support asset transaction analysis. The data is captured at the granularity of system default keys, ensuring a unique audit trail for every record. | `SAP ECC` |
 | `asset_document_items` | This view is based on SAP ECC Financial Accounting (FI) module in the Finance domain and provides Asset Document Line Items (ECC) - Captures asset posting document line item-level transaction metadata from SAP ANEP (such as depreciation area, transaction type, posted amount, ordinary depreciation, and interest), enriched with calendar date dimensions to support asset valuation and depreciation analysis. The data is captured at the granularity of system default keys, ensuring a unique audit trail for every record. | `SAP ECC` |
 | `asset_documents` | This view is based on SAP S/4HANA Financial Accounting (FI) module in the Finance domain and provides Asset Documents (S/4HANA) - Captures asset posting ledger transactions from the SAP S/4HANA Universal Journal (ACDOCA) joined with BKPF (such as asset number, depreciation area, transaction type, posted amounts in local and transaction currencies, and document metadata), filtered by asset account type ('A') and enriched with calendar date dimensions. The data is captured at the granularity of system default keys, ensuring a unique audit trail for every record. | `SAP S/4HANA` |
 | `asset_accounting_statistical_line_items` | This view is based on SAP S/4HANA Financial Accounting (FI) module in the Finance domain and provides Asset Accounting Statistical Line Items (S/4HANA) - Captures statistical line items for asset postings from the SAP S/4HANA FAAT_DOC_IT table, including asset number, depreciation area, transaction type, posted amounts in company code and global currencies, and document metadata, enriched with calendar date dimensions. The data is captured at the granularity of system default keys, ensuring a unique audit trail for every record. | `SAP S/4HANA` |
 | `planned_depreciations_and_revaluations` | This view is based on SAP S/4HANA Financial Accounting (FI) module in the Finance domain and provides Planned Depreciations and Revaluations (S/4HANA) - Captures planned depreciation values and revaluations from the SAP S/4HANA FAAT_PLAN_VALUES table, including asset number, depreciation area, posting period, and planned amounts in company code and global currencies. The data is captured at the granularity of system default keys, ensuring a unique audit trail for every record. | `SAP S/4HANA` |
 | `asset_annual_cumulative_balances` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides Asset Annual Cumulative Balances - Tracks cumulative asset values (APC, ordinary, special, and unplanned depreciation) along with expired useful life attributes by fiscal year and depreciation area. The data is captured at the granularity of system default keys, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-## 3. Data Foundation & Source Tables
 
-To build these assets, the following source tables must be available in the data foundation layer:
-
-| Source Table | Name / Description | System Source | Used by Asset(s) |
-| :--- | :--- | :--- | :--- |
-| `tabw` | Asset Transaction Types | `Common` | `asset_transaction_types` |
-| `tabwh` | Asset Transaction Type Group Texts | `Common` | `asset_transaction_types` |
-| `tabwt` | Asset Transaction Type Texts | `Common` | `asset_transaction_types` |
-| `anek` | Asset Posting Document Header | `ECC` | `asset_document_headers` |
-| `anep` | Asset Line Items | `ECC` | `asset_document_items` |
-| `anlc` | Asset Value Record: Year | `ECC` | `asset_annual_cumulative_balances` |
-| `bkpf` | Accounting Document Header | `S/4HANA` | `asset_documents` |
-| `acdoca` | Universal Journal | `S/4HANA` | `asset_documents`, `asset_annual_cumulative_balances` |
-| `faat_ydda` | Asset Values: Year-Dependent Data | `S/4HANA` | `asset_annual_cumulative_balances` |
-| `faat_doc_it` | Asset Accounting: Statistical Line Items | `S/4HANA` | `asset_accounting_statistical_line_items` |
-| `faat_plan_values` | Asset Values: Planned Values and Revaluations | `S/4HANA` | `planned_depreciations_and_revaluations` |
+### Entity Relationship Diagram (ERD)
 
 <!-- ERD_START -->
 ```mermaid
@@ -173,6 +158,29 @@ erDiagram
         string depreciation_area_afabe PK
         string fiscal_year_gjahr PK
     }
+    "tabw (Source)" {
+        string mandt PK
+        string bwasl PK
+    }
+    "tabwt (Source)" {
+        string mandt PK
+        string spras PK
+        string bwasl PK
+    }
+    "tabwh (Source)" {
+        string mandt PK
+        string spras PK
+        string bwagrp PK
+    }
+    "asset_transaction_types (ECC/S4)" {
+        string client_mandt PK
+        string language_key_spras PK
+        string transaction_type_bwasl PK
+    }
+
+    "tabw (Source)" ||--|{ "asset_transaction_types (ECC/S4)" : "projects to"
+    "tabwt (Source)" ||--o| "asset_transaction_types (ECC/S4)" : "enriches with text"
+    "tabwh (Source)" ||--o{ "asset_transaction_types (ECC/S4)" : "enriches group text"
 
     "anek (Source)" ||--|| "asset_document_headers (ECC)" : "projects to"
     "anep (Source)" ||--|| "asset_document_items (ECC)" : "projects to"
@@ -183,9 +191,26 @@ erDiagram
     "acdoca (Source)" ||--o{ "asset_annual_cumulative_balances (ECC/S4)" : "aggregates to"
     "faat_doc_it (Source)" ||--|| "asset_accounting_statistical_line_items (S/4HANA)" : "projects to"
     "faat_plan_values (Source)" ||--|| "planned_depreciations_and_revaluations (S/4HANA)" : "projects to"
-}
 ```
 <!-- ERD_END -->
+
+## 3. Data Foundation & Source Tables
+
+To build these assets, the following source tables must be available in the data foundation layer:
+
+| Source Table | Name / Description | System Source | Used by Asset(s) |
+| :--- | :--- | :--- | :--- |
+| `tabw` | Asset Transaction Types | `Common` | `asset_transaction_types` |
+| `tabwh` | Asset Transaction Type Group Texts | `Common` | `asset_transaction_types` |
+| `tabwt` | Asset Transaction Type Texts | `Common` | `asset_transaction_types` |
+| `anek` | Asset Posting Document Header | `ECC` | `asset_document_headers` |
+| `anep` | Asset Line Items | `ECC` | `asset_document_items` |
+| `anlc` | Asset Value Record: Year | `ECC` | `asset_annual_cumulative_balances` |
+| `bkpf` | Accounting Document Header | `S/4HANA` | `asset_documents` |
+| `acdoca` | Universal Journal | `S/4HANA` | `asset_documents`, `asset_annual_cumulative_balances` |
+| `faat_ydda` | Asset Values: Year-Dependent Data | `S/4HANA` | `asset_annual_cumulative_balances` |
+| `faat_doc_it` | Asset Accounting: Statistical Line Items | `S/4HANA` | `asset_accounting_statistical_line_items` |
+| `faat_plan_values` | Asset Values: Planned Values and Revaluations | `S/4HANA` | `planned_depreciations_and_revaluations` |
 
 ## 4. Transformations & Design Decisions
 
@@ -254,4 +279,5 @@ This section details the critical engineering and design decisions behind the tr
 
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
-| 02.07.2026 | Feature | Initial creation of the `asset_documents` data product, including `asset_transaction_types`, `asset_document_headers` (ECC), `asset_document_items` (ECC), `asset_documents` (S/4HANA), `asset_accounting_statistical_line_items` (S/4HANA), `planned_depreciations_and_revaluations` (S/4HANA), and `asset_annual_cumulative_balances` (ECC/S4). |
+| 02.07.2026 | Release 7.0 | Initial creation of the `asset_documents` data product, including `asset_transaction_types`, `asset_document_headers` (ECC), `asset_document_items` (ECC), `asset_documents` (S/4HANA), `asset_accounting_statistical_line_items` (S/4HANA), `planned_depreciations_and_revaluations` (S/4HANA), and `asset_annual_cumulative_balances` (ECC/S4). |
+| 27.11.2026 | Release 7.1 | - Added `TCURX` currency decimal-shift support to S/4HANA `asset_annual_cumulative_balances`.<br>- Guarded nullable `language_key_spras` in `asset_transaction_types` with `COALESCE(..., '')` and incremental sentinel cleanup.<br>- **IMPORTANT:** Existing 7.0.x deployments require a one-time targeted `--full-refresh` on S/4HANA `asset_annual_cumulative_balances` when non-2-decimal currencies are posted (recommended otherwise, and on `asset_transaction_types` to purge legacy `NULL`-key rows). |

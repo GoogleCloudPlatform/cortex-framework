@@ -18,10 +18,17 @@ description: This data product includes information about sales performance
   (SAP BDC) catalog sharing. It combines data from multiple SAP BDC data
   products to provide a comprehensive view of sales performance.
 category: consumption_product
-type: sales_performance
 dependencies:
   sapBdcCustomer:
     modulePath: sap_bdc.customer
+    tables:
+      - customer
   sapBdcSalesOrder:
     modulePath: sap_bdc.salesorder
-builder: sap_bdc_product
+    tables:
+      - salesorder
+      - salesorderitem
+builder: flat_product
+labels:
+  line_of_business: sales
+  sap_module: sap_sd

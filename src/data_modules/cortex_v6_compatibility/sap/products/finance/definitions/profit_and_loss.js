@@ -2,13 +2,15 @@
 // ___TABLE_CONFIG___
 
 const moduleConfig = config.product[moduleContext.moduleId];
+const clientHelper = require("includes/cortex_v6_compatibility_client.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const targetCurrencies = moduleConfig.moduleSettings?.targetCurrencies || ['USD'];
 const rateType = moduleConfig.moduleSettings?.rateType || 'M';
 const languages = moduleConfig.moduleSettings?.languages || ['E'];
 
-const mandt = moduleConfig.sources.sapModule.mandt || '100';
+const mandt = clientHelper.getSapClient(moduleConfig);
 
 const materializationType = tableConfig.materializationType || "table";
 const publishConfig = publish_config.getPublishConfig(
@@ -18,7 +20,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("profit_and_loss", { ...publishConfig, name: "ProfitAndLoss" }).query(
+publisher.publish("profit_and_loss", publishConfig).query(
   (ctx) => `
 #-- Copyright 20223
 #-- Licensed under the Apache License, Version 2.0 (the "License");
@@ -83,39 +85,6 @@ WITH
       FiscalDateDimension.FiscalPeriod,
       Currency.FromCurrency_FCURR,
       Currency.ToCurrency_TCURR
-  ),
-
-  ParentId AS (
-    SELECT
-      fsv_parent.Client,
-      fsv_parent.CompanyCode,
-      fsv_parent.Parent,
-      fsv_child.FinancialStatementItem
-    FROM
-      (
-        SELECT DISTINCT
-          Client,
-          CompanyCode,
-          Parent
-        FROM ${ctx.ref('FinancialStatement')}
-        -- PLAccountIndicator in ('P','N') represents GLAccount for Profit & Loss
-        WHERE PLAccountIndicator IN ('P', 'N')
-      ) AS fsv_parent
-    INNER JOIN -- noqa: disable=L042
-      (
-        SELECT DISTINCT
-          Client,
-          CompanyCode,
-          Node,
-          FinancialStatementItem
-        FROM ${ctx.ref('FinancialStatement')}
-        -- PLAccountIndicator in ('P','N') represents GLAccount for Profit & Loss
-        WHERE PLAccountIndicator IN ('P', 'N')
-      ) AS fsv_child -- noqa: enable=all
-      ON
-        fsv_parent.Client = fsv_child.Client
-        AND fsv_parent.Parent = fsv_child.Node
-        AND fsv_parent.CompanyCode = fsv_child.CompanyCode
   )
 
 SELECT
@@ -131,43 +100,41 @@ SELECT
   FSV.CostCenter,
   FSV.Node AS GLNode,
   LanguageKey.LanguageKey_SPRAS,
-  FSV.Parent AS GLParent,
-  FSV.FinancialStatementItem AS GLFinancialItem,
+  MAX(FSV.Parent) AS GLParent,
+  MAX(FSV.FinancialStatementItem) AS GLFinancialItem,
   --The following text columns are language dependent.
-  COALESCE(GLNodeText.HierarchyNodeDescription_NODETXT, GLText.GlAccountLongText_TXT50) AS GLNodeText,
-  GLParentText.HierarchyNodeDescription_NODETXT AS GLParentText,
-  FSV.Level AS GLLevel,
-  FSV.FiscalQuarter AS FiscalQuarter,
-  FSV.IsLeafNode AS GLIsLeafNode,
+  -- FSV root nodes have no FAGL_011QT text; the hierarchy name is printed instead.
+  MAX(COALESCE(
+    GLNodeText.HierarchyNodeDescription_NODETXT, IF(FSV.Level = 1, FSV.HierarchyName, NULL)
+  )) AS GLNodeText,
+  MAX(COALESCE(
+    GLParentText.HierarchyNodeDescription_NODETXT, IF(FSV.Level = 2, FSV.HierarchyName, NULL)
+  )) AS GLParentText,
+  MAX(FSV.Level) AS GLLevel,
+  MAX(FSV.FiscalQuarter) AS FiscalQuarter,
+  MAX(FSV.IsLeafNode) AS GLIsLeafNode,
   --The following text column is language independent.
-  FSV.CompanyText AS CompanyText,
-  FSV.AmountInLocalCurrency AS AmountInLocalCurrency,
-  SUM(FSV.AmountInLocalCurrency)
-    OVER ( -- noqa: disable=L003
+  MAX(FSV.CompanyText) AS CompanyText,
+  SUM(FSV.AmountInLocalCurrency) AS AmountInLocalCurrency,
+  -- Year-to-date balance from FinancialStatement (side-aware for contra items).
+  SUM(FSV.CumulativeAmountInLocalCurrency) AS CumulativeAmountInLocalCurrency,
+  MAX(FSV.CurrencyKey) AS CurrencyKey,
+  -- The following columns are having amount/prices in target currency.
+  MAX(CurrencyConversion.ExchangeRate) AS ExchangeRate,
+  MAX(CurrencyConversion.MaxExchangeRate) AS MaxExchangeRate,
+  AVG(CurrencyConversion.AvgExchangeRate) AS AvgExchangeRate,
+  SUM(FSV.AmountInLocalCurrency * CurrencyConversion.ExchangeRate) AS AmountInTargetCurrency,
+  SUM(SUM(FSV.AmountInLocalCurrency * CurrencyConversion.ExchangeRate))
+    OVER ( --noqa: disable=L003
       PARTITION BY
         FSV.Client, FSV.CompanyCode, FSV.BusinessArea,
         FSV.LedgerInGeneralLedgerAccounting, FSV.ProfitCenter, FSV.CostCenter,
-        FSV.Node, LanguageKey.LanguageKey_SPRAS, CurrencyConversion.ToCurrency_TCURR
-      ORDER BY
-        FSV.FiscalYear ASC, FSV.FiscalPeriod ASC
-      ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-    ) AS CumulativeAmountInLocalCurrency,
-  FSV.CurrencyKey AS CurrencyKey,
-  -- The following columns are having amount/prices in target currency.
-  CurrencyConversion.ExchangeRate AS ExchangeRate,
-  CurrencyConversion.MaxExchangeRate AS MaxExchangeRate,
-  CurrencyConversion.AvgExchangeRate AS AvgExchangeRate,
-  (FSV.AmountInLocalCurrency * CurrencyConversion.ExchangeRate) AS AmountInTargetCurrency,
-  SUM(FSV.AmountInLocalCurrency * CurrencyConversion.ExchangeRate)
-    OVER (
-      PARTITION BY
-        FSV.Client, FSV.CompanyCode, FSV.BusinessArea,
-        FSV.LedgerInGeneralLedgerAccounting, FSV.Node, FSV.ProfitCenter, FSV.CostCenter,
+        FSV.ChartOfAccounts, FSV.HierarchyName, FSV.Node, FSV.FiscalYear,
         LanguageKey.LanguageKey_SPRAS, CurrencyConversion.ToCurrency_TCURR
       ORDER BY
-        FSV.FiscalYear ASC, FSV.FiscalPeriod ASC
+        FSV.FiscalPeriod ASC
       ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-    ) AS CumulativeAmountInTargetCurrency,--noqa: enable=all
+    ) AS CumulativeAmountInTargetCurrency, --noqa: enable=all
   CurrencyConversion.ToCurrency_TCURR AS TargetCurrency_TCURR
 
 FROM
@@ -192,17 +159,13 @@ FROM
       IsLeafNode,
       CompanyText,
       AmountInLocalCurrency,
+      CumulativeAmountInLocalCurrency,
       CurrencyKey
     FROM ${ctx.ref('FinancialStatement')}
     -- PLAccountIndicator in ('P', 'N') represents GLAccount for Profit & Loss
     WHERE PLAccountIndicator IN ('P', 'N')
   ) AS FSV
 
-LEFT JOIN ParentId
-  ON
-    FSV.Client = ParentId.Client
-    AND FSV.Parent = ParentId.Parent
-    AND FSV.CompanyCode = ParentId.CompanyCode
 LEFT JOIN CurrencyConversion
   ON
     FSV.Client = CurrencyConversion.Client_MANDT
@@ -216,23 +179,30 @@ LEFT JOIN
   ON
     FSV.Client = GLNodeText.Client_MANDT
     AND FSV.HierarchyName = GLNodeText.HierarchyID_HRYID
-    AND FSV.HierarchyVersion = GLNodeText.HierarchyVersion_HRYVER
+    AND FSV.HierarchyVersion IS NOT DISTINCT FROM GLNodeText.HierarchyVersion_HRYVER
     AND FSV.Node = GLNodeText.HierarchyNode_HRYNODE
     AND GLNodeText.LanguageKey_SPRAS = LanguageKey.LanguageKey_SPRAS
-LEFT JOIN
-  ${ctx.ref(moduleConfig.sources.sapMasterData.datasetId, 'GLAccountsMD')} AS GLText
-  ON
-    FSV.Client = GLText.Client_MANDT
-    AND FSV.ChartOfAccounts = GLText.ChartOfAccounts_KTOPL
-    AND FSV.FinancialStatementItem = GLText.GlAccountNumber_SAKNR
-    AND GLText.Language_SPRAS = LanguageKey.LanguageKey_SPRAS
 LEFT JOIN
   ${ctx.ref('FSVTextsMD')} AS GLParentText
   ON
     FSV.Client = GLParentText.Client_MANDT
     AND FSV.HierarchyName = GLParentText.HierarchyID_HRYID
-    AND FSV.HierarchyVersion = GLParentText.HierarchyVersion_HRYVER
+    AND FSV.HierarchyVersion IS NOT DISTINCT FROM GLParentText.HierarchyVersion_HRYVER
     AND FSV.Parent = GLParentText.HierarchyNode_HRYNODE
     AND GLParentText.LanguageKey_SPRAS = LanguageKey.LanguageKey_SPRAS
+GROUP BY
+  FSV.Client,
+  FSV.CompanyCode,
+  FSV.FiscalYear,
+  FSV.FiscalPeriod,
+  FSV.ChartOfAccounts,
+  FSV.HierarchyName,
+  FSV.BusinessArea,
+  FSV.LedgerInGeneralLedgerAccounting,
+  FSV.ProfitCenter,
+  FSV.CostCenter,
+  FSV.Node,
+  LanguageKey.LanguageKey_SPRAS,
+  CurrencyConversion.ToCurrency_TCURR
 `
 );

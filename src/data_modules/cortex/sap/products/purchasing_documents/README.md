@@ -22,24 +22,11 @@ This data product exposes the following BigQuery data assets:
 | `purchasing_documents_history` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM) module in the Supply Chain domain and provides the historical transactions and updates for purchasing documents from EKBE. The data is captured at the granularity of Client (System), Purchasing Document, Item, Seq No Of Account Assgt, Trans Event Type, Material Doc Year, Material Document, and Material Doc Item, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `purchasing_document_vendor_confirmations` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM) module in the Supply Chain domain and provides Manages vendor confirmation details from EKES. The data is captured at the granularity of Client (System), Purchasing Document, Item, and Sequential Number, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `purchasing_document_account_assignments` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM) module in the Supply Chain domain and provides the account assignments for purchasing document items from EKKN. The data is captured at the granularity of Client (System), Purchasing Document, Item, and Sequence Number Of Account Assgt, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `purchasing_document_types` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM) module in the Supply Chain domain and provides the configuration of purchasing document types and their descriptions from T161 and T161T. The data is captured at the granularity of Client (System), Purchasing Document Category, Purchasing Document Type, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |## 3. Data Foundation & Source Tables
+| `purchasing_document_types` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM) module in the Supply Chain domain and provides the configuration of purchasing document types and their descriptions from T161 and T161T. The data is captured at the granularity of Client (System), Purchasing Document Category, Purchasing Document Type, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 
-To build these assets, the following source tables must be available in the data foundation layer:
-
-| Source Table | Name / Description | System Source | Used by Asset(s) |
-| :--- | :--- | :--- | :--- |
-| `ekko` | Purchasing Document Header | `Common` | `purchasing_document_headers`, `purchasing_document_items`, `purchasing_document_account_assignments` |
-| `ekpo` | Purchasing Document Item | `Common` | `purchasing_document_items` |
-| `eket` | Scheduling Agreement Schedule Lines | `Common` | `purchasing_document_schedule_lines` |
-| `ekbe` | History per Purchasing Document | `Common` | `purchasing_documents_history` |
-| `ekes` | Vendor Confirmations | `Common` | `purchasing_document_vendor_confirmations` |
-| `ekkn` | Account Assignment in Purchasing Document | `Common` | `purchasing_document_account_assignments` |
-| `t161` | Purchasing Document Types | `Common` | `purchasing_document_types` |
-| `t161t` | Texts for Purchasing Document Types | `Common` | `purchasing_document_types` |
-
-<!-- ERD_START -->
 ### Entity Relationship Diagram (ERD)
 
+<!-- ERD_START -->
 ```mermaid
 erDiagram
     purchasing_document_headers {
@@ -81,7 +68,7 @@ erDiagram
     }
     purchasing_document_types {
         string client_mandt PK
-        string purchasing_document_category_bstyp PK
+        string purch_document_category_bstyp PK
         string purchasing_document_type_bsart PK
         string language_key_spras PK
     }
@@ -93,6 +80,21 @@ erDiagram
     purchasing_document_items ||--o{ purchasing_document_account_assignments : "assigned to"
 ```
 <!-- ERD_END -->
+
+## 3. Data Foundation & Source Tables
+
+To build these assets, the following source tables must be available in the data foundation layer:
+
+| Source Table | Name / Description | System Source | Used by Asset(s) |
+| :--- | :--- | :--- | :--- |
+| `ekko` | Purchasing Document Header | `Common` | `purchasing_document_headers`, `purchasing_document_items`, `purchasing_document_account_assignments` |
+| `ekpo` | Purchasing Document Item | `Common` | `purchasing_document_items` |
+| `eket` | Scheduling Agreement Schedule Lines | `Common` | `purchasing_document_schedule_lines` |
+| `ekbe` | History per Purchasing Document | `Common` | `purchasing_documents_history` |
+| `ekes` | Vendor Confirmations | `Common` | `purchasing_document_vendor_confirmations` |
+| `ekkn` | Account Assignment in Purchasing Document | `Common` | `purchasing_document_account_assignments` |
+| `t161` | Purchasing Document Types | `Common` | `purchasing_document_types` |
+| `t161t` | Texts for Purchasing Document Types | `Common` | `purchasing_document_types` |
 
 ## 4. Transformations & Design Decisions
 
@@ -144,5 +146,5 @@ This section details the critical engineering and design decisions behind the tr
 
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
-| 24.06.2026 | Release | Release candidate validation completed. |
-| 03.07.2026 | Enhancement | Added `purchasing_documents_history`, `purchasing_document_vendor_confirmations`, `purchasing_document_account_assignments`, and `purchasing_document_types` assets. |
+| 03.07.2026 | Release 7.0 | Release candidate validation completed and expanded with `purchasing_documents_history`, `purchasing_document_vendor_confirmations`, `purchasing_document_account_assignments`, and `purchasing_document_types` assets. |
+| 27.11.2026 | Release 7.1 | - Added `TCURX` currency decimal-shift support to `purchasing_document_headers`.<br>- Removed non-core SAP Fashion (`fsh_*`) columns from `purchasing_document_types`, `purchasing_document_vendor_confirmations`, and `purchasing_documents_history`, and guarded nullable `language_key_spras` on `purchasing_document_types`.<br>- Renamed columns on `purchasing_document_headers` (6), `purchasing_document_items` (2), S/4HANA `purchasing_document_account_assignments` (3), and `purchasing_documents_history` (1 ECC / 2 S/4HANA).<br>- **IMPORTANT:** Existing 7.0.x deployments require a one-time targeted `--full-refresh` across these affected tables. |

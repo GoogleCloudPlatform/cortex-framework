@@ -15,19 +15,19 @@
 description: This view is based on SAP S/4HANA or SAP ECC Materials Management (MM) module in the Supply
   Chain domain and provides plant-specific material data from SAP MARC, tracking deletion flags, batch
   management indicators, plant-specific statuses, and safety stock levels. The data is captured at the
-  granularity of Client (System), Material Number, and Plant, ensuring a unique audit trail for every
-  record.
+  granularity of Client (System), Material Number, Plant, and Language Key, ensuring a unique audit trail
+  for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: material_number_matnr
-    description: Material Number, PK
+    description: Material Number
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: material_text_maktx
     description: Material Description
   - name: plant_werks
-    description: Plant, PK
+    description: Plant
   - name: plant_name_name1
     description: Plant Name
   - name: maintenance_status_pstat

@@ -1,0 +1,298 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Service Cloud module in the Service
+  domain and provides the consolidated Case Management consumption model, combining
+  curated support case records with case comments, case lifecycle history, and inbound
+  and outbound email messages alongside customer contact attributes, parent account
+  details, record type metadata, omnichannel engagement rollups, SLA response and
+  resolution velocity metrics, nested comment, history, and email arrays, and calendar
+  date dimensions. The data is captured at the granularity of Case Identifier (`case_id`),
+  enabling executive service operations analytics and support agent coaching.
+fields:
+  - name: case_id
+    description: 'Unique 18-Character Salesforce Case Record Identifier'
+  - name: is_deleted
+    description: 'Indicator: Case Record Is Marked as Deleted in Salesforce'
+  - name: case_number
+    description: 'Auto-Generated Sequential Ticket Number Assigned to the Case'
+  - name: parent_case_id
+    description: 'Identifier of the Parent Case Record in a Multi-Tier Support Hierarchy'
+  - name: entitlement_id
+    description: 'Identifier of the Service Entitlement Contract Linked to the Case'
+  - name: case_record_type_id
+    description: 'Identifier of the Salesforce Record Type Assigned to the Case'
+  - name: case_record_type_name
+    description: 'Display Name of the Salesforce Record Type Assigned to the Case'
+  - name: case_origin
+    description: 'Inbound Support Channel Through Which the Case Originated (Phone, Email, Web, Chat)'
+  - name: case_priority
+    description: 'Urgency Priority Level of the Case (High, Medium, Low, Critical)'
+  - name: case_status
+    description: 'Current Lifecycle Status of the Case (New, Working, Waiting on Customer, Escalated, Closed)'
+  - name: case_type
+    description: 'Issue Classification Category of the Case (Mechanical, Electrical, Electronic, Structural, Other)'
+  - name: case_reason
+    description: 'Root-Cause Reason Classification Recorded for the Case (Installation, Equipment Complexity, Breakdown)'
+  - name: case_language
+    description: 'Primary Language Code of the Case Submission'
+  - name: case_subject
+    description: 'Short Summary Subject Line Describing the Customer Support Issue'
+  - name: case_description
+    description: 'Full Text Description of the Customer Problem or Service Request'
+  - name: is_case_closed
+    description: 'Indicator: Case Has Reached a Closed Lifecycle State'
+  - name: is_case_escalated
+    description: 'Indicator: Case Is Escalated via the Native Escalation Flag, Configured Escalated Status Values, or Case History Escalation Events'
+  - name: is_high_priority_case
+    description: 'Indicator: Case Priority Matches the Configured High-Priority Classification Values'
+  - name: is_waiting_on_customer
+    description: 'Indicator: Case Is Open and Currently in a Configured Customer-Pending Status'
+  - name: currency_iso_code
+    description: 'Three-Letter ISO 4217 Currency Code Associated with the Case Record'
+  - name: case_owner_id
+    description: 'Identifier of the Support Agent User or Queue Group Assigned as Owner of the Case'
+  - name: case_owner_name
+    description: 'Full Display Name of the Support Agent User or Queue Group Assigned as Owner of the Case'
+  - name: case_owner_username
+    description: 'Login Username of the Support Agent Assigned as Owner of the Case'
+  - name: is_agent_assigned
+    description: 'Indicator: Case Is Assigned to an Individual Support Agent User Rather Than a Queue Group'
+  - name: contact_id
+    description: 'Identifier of the Customer Contact Associated with the Case'
+  - name: contact_name
+    description: 'Full Display Name of the Customer Contact Resolved Across Contact Master Data and Web-to-Case Supplied Name'
+  - name: contact_title
+    description: 'Business Job Title of the Customer Contact Associated with the Case'
+  - name: contact_department
+    description: 'Organizational Department of the Customer Contact Associated with the Case'
+  - name: contact_email
+    description: 'Primary Email Address of the Customer Contact Resolved Across Contact Master Data and Web-to-Case Supplied Email'
+  - name: contact_phone
+    description: 'Business Telephone Number of the Customer Contact Resolved Across Contact Master Data and Web-to-Case Supplied Phone'
+  - name: contact_mobile
+    description: 'Mobile Telephone Number of the Customer Contact Associated with the Case'
+  - name: supplied_company
+    description: 'Company Name Supplied by the Customer When Submitting a Web-to-Case or Email-to-Case Request'
+  - name: is_web_or_email_supplied_case
+    description: 'Indicator: Case Includes Self-Service Web-to-Case or Email-to-Case Supplied Contact Attributes'
+  - name: account_id
+    description: 'Identifier of the Parent Customer Account Associated with the Case'
+  - name: account_name
+    description: 'Name of the Parent Customer Account Associated with the Case'
+  - name: account_type
+    description: 'Classification Type of the Parent Customer Account (Customer, Partner, Prospect)'
+  - name: account_phone
+    description: 'Primary Telephone Number of the Parent Customer Account'
+  - name: account_owner_id
+    description: 'Identifier of the User Who Owns the Parent Customer Account'
+  - name: account_owner_name
+    description: 'Full Display Name of the User Who Owns the Parent Customer Account'
+  - name: account_owner_username
+    description: 'Login Username of the User Who Owns the Parent Customer Account'
+  - name: account_industry
+    description: 'Primary Industry Classification of the Parent Customer Account'
+  - name: account_billing_country
+    description: 'Billing Address Country of the Parent Customer Account'
+  - name: account_shipping_country
+    description: 'Shipping Address Country of the Parent Customer Account'
+  - name: account_created_datestamp
+    description: 'Date and Time When the Parent Customer Account Record Was Created'
+  - name: account_annual_revenue_corporate_currency
+    description: 'Estimated Annual Revenue of the Parent Customer Account Converted to Corporate Currency'
+  - name: corporate_currency_code
+    description: 'Three-Letter ISO 4217 Corporate Currency Code Configured in Salesforce'
+  - name: case_comment_count
+    description: 'Total Number of Active Case Comment Records Logged on the Case'
+  - name: published_comment_count
+    description: 'Number of Active Externally Visible Published Case Comments Logged on the Case'
+  - name: internal_comment_count
+    description: 'Number of Active Internal-Only Unpublished Case Comments Logged on the Case'
+  - name: first_comment_datestamp
+    description: 'Date and Time When the Earliest Active Case Comment Was Created on the Case'
+  - name: last_comment_datestamp
+    description: 'Date and Time When the Most Recent Active Case Comment Was Created on the Case'
+  - name: email_message_count
+    description: 'Total Number of Active Email Message Records Linked to the Case'
+  - name: inbound_email_count
+    description: 'Number of Active Inbound Customer Email Messages Received on the Case'
+  - name: outbound_email_count
+    description: 'Number of Active Outbound Support Agent Email Messages Sent on the Case'
+  - name: email_with_attachment_count
+    description: 'Number of Active Email Messages on the Case That Include File Attachments'
+  - name: bounced_email_count
+    description: 'Number of Active Outbound Email Messages on the Case That Bounced During Delivery'
+  - name: opened_email_count
+    description: 'Number of Active Tracked Email Messages on the Case That Were Opened by the Recipient'
+  - name: first_outbound_email_datestamp
+    description: 'Date and Time When the First Active Outbound Support Agent Email Message Was Sent on the Case'
+  - name: last_inbound_email_datestamp
+    description: 'Date and Time When the Most Recent Active Inbound Customer Email Message Was Received on the Case'
+  - name: last_outbound_email_datestamp
+    description: 'Date and Time When the Most Recent Active Outbound Support Agent Email Message Was Sent on the Case'
+  - name: total_customer_touchpoint_count
+    description: 'Total Count of Active External Support Agent Touchpoints on the Case Across Published Comments and Outbound Emails'
+  - name: is_awaiting_agent_reply
+    description: 'Indicator: Open Case Has a Latest Active Inbound Customer Email More Recent Than the Latest Active Outbound Agent Email'
+  - name: history_event_count
+    description: 'Total Number of Active Field Modification Events Recorded in Case History for the Case'
+  - name: status_change_count
+    description: 'Number of Active Status Field Transitions Recorded in Case History for the Case'
+  - name: owner_change_count
+    description: 'Number of Active Owner User or Queue Handoff Reassignments Recorded in Case History for the Case'
+  - name: priority_change_count
+    description: 'Number of Active Priority Field Changes Recorded in Case History for the Case'
+  - name: escalation_event_count
+    description: 'Number of Active Escalation Events Recorded in Case History for the Case'
+  - name: reopen_count
+    description: 'Number of Times the Case Transitioned from a Closed State Back to an Open or Reopened State in Active Case History Records'
+  - name: is_reopened_case
+    description: 'Indicator: Case Has Been Reopened at Least Once or Carries a Configured Reopened Status'
+  - name: is_reassigned_case
+    description: 'Indicator: Ownership of the Case Was Reassigned Across Queues or Agents at Least Once'
+  - name: case_created_datestamp
+    description: 'Date and Time When the Case Record Was Created in Salesforce'
+  - name: case_closed_datestamp
+    description: 'Date and Time When the Case Record Was Closed in Salesforce'
+  - name: case_last_modified_datestamp
+    description: 'Date and Time When the Case Record Was Last Modified in Salesforce'
+  - name: first_agent_response_datestamp
+    description: 'Date and Time of the Earliest Active External Support Agent Response on the Case Across Outbound Emails and Published Comments'
+  - name: last_interaction_datestamp
+    description: 'Date and Time of the Most Recent Active Interaction Across Case Creation, Comments, Email Messages, and History Events'
+  - name: first_response_hours
+    description: 'Elapsed Time in Hours from Case Creation to the First Active External Support Agent Response'
+  - name: case_age_days
+    description: 'Elapsed Age of the Case in Calendar Days from Creation Date to Closure Date or Current Date While Open'
+  - name: case_resolution_days
+    description: 'Elapsed Time in Calendar Days from Case Creation Date to Closure Date for Closed Cases'
+  - name: case_resolution_hours
+    description: 'Elapsed Time in Hours from Case Creation Timestamp to Closure Timestamp for Closed Cases'
+  - name: days_since_last_interaction
+    description: 'Number of Elapsed Calendar Days Since the Most Recent Active Comment, Email, or History Update for Open Cases'
+  - name: is_first_response_sla_breached
+    description: 'Indicator: Time to First External Agent Response Exceeded the Configured First-Response SLA Hours Threshold'
+  - name: is_resolution_sla_breached
+    description: 'Indicator: Case Resolution Time Exceeded the Configured Priority-Tiered Resolution SLA Threshold'
+  - name: is_stale_open_case
+    description: 'Indicator: Open Case Has Exceeded the Configured Stale Inactivity Days Threshold Without Interaction'
+  - name: is_first_contact_resolved
+    description: 'Indicator: Case Was Closed Without Escalation, Reopens, or Agent-to-Agent Handoffs in Exactly One External Agent Response Touchpoint'
+  - name: case_created_date
+    description: 'Calendar Date When the Case Record Was Created'
+  - name: case_created_week
+    description: 'Calendar Week of the Case Creation Date'
+  - name: case_created_month
+    description: 'Calendar Month of the Case Creation Date'
+  - name: case_created_quarter
+    description: 'Calendar Quarter of the Case Creation Date'
+  - name: case_created_year
+    description: 'Calendar Year of the Case Creation Date'
+  - name: case_closed_date
+    description: 'Calendar Date When the Case Record Was Closed'
+  - name: case_closed_week
+    description: 'Calendar Week of the Case Closure Date'
+  - name: case_closed_month
+    description: 'Calendar Month of the Case Closure Date'
+  - name: case_closed_quarter
+    description: 'Calendar Quarter of the Case Closure Date'
+  - name: case_closed_year
+    description: 'Calendar Year of the Case Closure Date'
+  - name: case_comments
+    description: 'Nested Chronological Array of Active Case Comment Records Including Publication Visibility, Body Text, Author, and Timestamps'
+    fields:
+      - name: case_comment_id
+        description: 'Unique 18-Character Salesforce Case Comment Record Identifier'
+      - name: case_id
+        description: 'Identifier of the Case Record Associated with the Case Comment'
+      - name: is_published
+        description: 'Indicator: Case Comment Is Visible to External Portal Users'
+      - name: comment_body
+        description: 'Plain-Text Body Content of the Case Comment'
+      - name: created_by_id
+        description: 'Identifier of the User Who Created the Case Comment Record'
+      - name: created_date
+        description: 'Date and Time When the Case Comment Record Was Created'
+      - name: last_modified_date
+        description: 'Date and Time When the Case Comment Record Was Last Modified'
+      - name: last_modified_by_id
+        description: 'Identifier of the User Who Last Modified the Case Comment Record'
+      - name: is_deleted
+        description: 'Indicator: Case Comment Record Is Soft-Deleted in Source System (False for Retained Active Array Elements)'
+  - name: case_history
+    description: 'Nested Chronological Array of Active Case History Audit Records Capturing Field-Level Transitions with Old and New Values'
+    fields:
+      - name: case_history_id
+        description: 'Unique 18-Character Salesforce Case History Record Identifier'
+      - name: case_id
+        description: 'Identifier of the Case Record Associated with the History Event'
+      - name: field
+        description: 'Name of the Case Field Modified or Lifecycle Event Recorded'
+      - name: data_type
+        description: 'Data Type of the Case Field That Was Modified'
+      - name: old_value
+        description: 'Value of the Case Field Prior to the Modification'
+      - name: new_value
+        description: 'Value of the Case Field After the Modification'
+      - name: created_by_id
+        description: 'Identifier of the User Who Performed the Case Modification'
+      - name: created_date
+        description: 'Date and Time When the Case Field Change Occurred'
+      - name: is_deleted
+        description: 'Indicator: Case History Record Is Soft-Deleted in Source System (False for Retained Active Array Elements)'
+  - name: email_messages
+    description: 'Nested Chronological Array of Active Customer and Support Agent Email Message Records Linked to the Case'
+    fields:
+      - name: email_message_id
+        description: 'Unique 18-Character Salesforce Email Message Record Identifier'
+      - name: case_id
+        description: 'Identifier of the Case Record Associated with the Email Message'
+      - name: activity_id
+        description: 'Identifier of the Task Activity Record Associated with the Email Message'
+      - name: subject
+        description: 'Subject Line of the Email Message'
+      - name: from_name
+        description: 'Display Name of the Email Sender'
+      - name: from_address
+        description: 'Email Address of the Email Sender'
+      - name: to_address
+        description: 'Semicolon-Delimited Recipient Email Addresses on the Message'
+      - name: incoming
+        description: 'Indicator: Email Message Was Inbound Rather Than Outbound'
+      - name: has_attachment
+        description: 'Indicator: Email Message Includes One or More File Attachments'
+      - name: status
+        description: 'Delivery and Read Status Code of the Email Message'
+      - name: message_date
+        description: 'Date and Time When the Email Message Was Sent or Received'
+      - name: is_externally_visible
+        description: 'Indicator: Email Message Is Visible to External Portal Users'
+      - name: is_opened
+        description: 'Indicator: Recipient Has Opened the Email Message'
+      - name: first_opened_date
+        description: 'Date and Time When the Email Message Was First Opened by the Recipient'
+      - name: last_opened_date
+        description: 'Date and Time When the Email Message Was Most Recently Opened by the Recipient'
+      - name: is_bounced
+        description: 'Indicator: Delivery of the Email Message Bounced'
+      - name: created_date
+        description: 'Date and Time When the Email Message Record Was Created'
+      - name: last_modified_date
+        description: 'Date and Time When the Email Message Record Was Last Modified'
+      - name: is_deleted
+        description: 'Indicator: Email Message Record Is Soft-Deleted in Source System (False for Retained Active Array Elements)'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

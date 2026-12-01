@@ -22,7 +22,7 @@ ecc:
       value: sap_mm
     - key: data_class
       value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
       monthly]
   material_plants:
     materializationType: incremental
@@ -33,18 +33,7 @@ ecc:
       value: sap_mm
     - key: data_class
       value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
-      monthly]
-  materials_by_storage_location:
-    materializationType: incremental
-    bigQueryLabels:
-    - key: line_of_business
-      value: supply_chain
-    - key: sap_module
-      value: sap_mm
-    - key: data_class
-      value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
       monthly]
   material_groups:
     materializationType: incremental
@@ -55,7 +44,7 @@ ecc:
       value: sap_mm
     - key: data_class
       value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
       monthly]
   material_types:
     materializationType: incremental
@@ -66,7 +55,7 @@ ecc:
       value: sap_mm
     - key: data_class
       value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
       monthly]
   material_to_bom_link:
     materializationType: incremental
@@ -77,7 +66,7 @@ ecc:
       value: sap_mm
     - key: data_class
       value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
       monthly]
 s4:
   materials:
@@ -89,7 +78,7 @@ s4:
       value: sap_mm
     - key: data_class
       value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
       monthly]
   material_plants:
     materializationType: incremental
@@ -100,18 +89,7 @@ s4:
       value: sap_mm
     - key: data_class
       value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
-      monthly]
-  materials_by_storage_location:
-    materializationType: incremental
-    bigQueryLabels:
-    - key: line_of_business
-      value: supply_chain
-    - key: sap_module
-      value: sap_mm
-    - key: data_class
-      value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
       monthly]
   material_groups:
     materializationType: incremental
@@ -122,7 +100,7 @@ s4:
       value: sap_mm
     - key: data_class
       value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
       monthly]
   material_types:
     materializationType: incremental
@@ -133,7 +111,7 @@ s4:
       value: sap_mm
     - key: data_class
       value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
       monthly]
   material_to_bom_link:
     materializationType: incremental
@@ -144,7 +122,7 @@ s4:
       value: sap_mm
     - key: data_class
       value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
       monthly]
 
 

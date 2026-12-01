@@ -18,9 +18,9 @@ description: This view is based on SAP S/4HANA or SAP ECC Production Planning (P
   trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: order_number_aufnr
-    description: Order Number, PK
+    description: Order Number
   - name: basic_finish_date_gltrp
     description: Basic Finish Date
   - name: basic_start_date_gstrp
@@ -347,8 +347,6 @@ fields:
     description: Best Before Date / Sled
   - name: handling_type_oihantyp
     description: Handling Type
-  - name: master_production_order_fsh_mprod_ord
-    description: Master Production Order
   - name: bundle_flag_flg_bundle
     description: Bundle Flag
   - name: adjustment_factor_for_settlement_rules_mill_ratio

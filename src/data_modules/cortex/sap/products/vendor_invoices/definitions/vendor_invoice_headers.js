@@ -23,6 +23,7 @@ const currency = require("includes/currency.js");
 const date = require("includes/date.js");
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -36,7 +37,7 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
   WITH date_dimension AS (
     ${date.getDateDimension()}
@@ -48,6 +49,7 @@ publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).que
     rbkp.mandt AS client_mandt,
     rbkp.gjahr AS fiscal_year_gjahr,
     rbkp.belnr AS invoice_document_number_belnr,
+    rbkp.bukrs AS company_code_bukrs,
     rbkp.blart AS document_type_blart,
     rbkp.bldat AS document_date_bldat,
     rbkp.budat AS posting_date_budat,
@@ -75,7 +77,7 @@ publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).que
     rbkp.xrech AS invoice_indicator_xrech,
     rbkp.bktxt AS document_header_text_bktxt,
     rbkp.saprl AS sap_release_saprl,
-    rbkp.logsys AS logical_system_logsy,
+    rbkp.logsys AS logical_system_logsys,
     rbkp.xmwst AS calculate_tax_indicator_xmwst,
     rbkp.stblg AS reversed_by_document_stblg,
     rbkp.stjah AS reversal_fiscal_year_stjah,

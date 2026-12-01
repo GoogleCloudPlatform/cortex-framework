@@ -41,7 +41,7 @@ fields:
 - name: "valdt"
   description: "Fixed Value Date"
 - name: "dataaging"
-  description: "Dataaging"
+  description: "Data Filter Value for Data Aging"
 - name: "ext_guid"
   description: "External Calendar Guid"
 - name: "operation_flag"

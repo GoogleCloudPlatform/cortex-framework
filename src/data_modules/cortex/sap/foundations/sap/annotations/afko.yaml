@@ -342,8 +342,6 @@ fields:
   description: "Bbd/Sled"
 - name: "oihantyp"
   description: "Handling Type"
-- name: "fsh_mprod_ord"
-  description: "Master Production Order"
 - name: "flg_bundle"
   description: "Bundle Flag"
 - name: "mill_ratio"

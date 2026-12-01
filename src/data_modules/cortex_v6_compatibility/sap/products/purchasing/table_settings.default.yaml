@@ -13,48 +13,65 @@
 # limitations under the License.
 
 ecc:
-  PurchaseDocuments:
-    materializationType: table
-  POSchedule:
-    materializationType: table
-  POOrderHistory:
-    materializationType: table
-  POVendorConfirmation:
-    materializationType: table
-  POFulfillment:
-    materializationType: table
-  VendorPerformance:
-    materializationType: table
-  currency_decimal:
-    materializationType: table
-  PurchaseDocuments_Flow:
+  purchase_documents:
+    tableName: PurchaseDocuments
     materializationType: view
-  VendorLeadTimeOverview:
+  po_schedule:
+    tableName: POSchedule
     materializationType: view
-  VendorPerformanceOverview:
+  po_order_history:
+    tableName: POOrderHistory
+    materializationType: view
+  po_vendor_confirmation:
+    tableName: POVendorConfirmation
+    materializationType: view
+  po_fulfillment:
+    tableName: POFulfillment
+    materializationType: table
+  vendor_performance:
+    tableName: VendorPerformance
+    materializationType: table
+  purchase_documents_flow:
+    tableName: PurchaseDocuments_Flow
+    materializationType: table
+  vendor_lead_time_overview:
+    tableName: VendorLeadTimeOverview
+    materializationType: table
+  vendor_performance_overview:
+    tableName: VendorPerformanceOverview
+    materializationType: table
+  purchase_documents_history:
+    tableName: PurchaseDocumentsHistory
     materializationType: view
 
 s4:
-  PurchaseDocuments:
-    materializationType: table
-  POSchedule:
-    materializationType: table
-  POOrderHistory:
-    materializationType: table
-  POVendorConfirmation:
-    materializationType: table
-  POFulfillment:
-    materializationType: table
-  VendorPerformance:
-    materializationType: table
-  currency_decimal:
-    materializationType: table
-  PurchaseDocuments_Flow:
+  purchase_documents:
+    tableName: PurchaseDocuments
     materializationType: view
-  VendorLeadTimeOverview:
+  po_schedule:
+    tableName: POSchedule
     materializationType: view
-  VendorPerformanceOverview:
+  po_order_history:
+    tableName: POOrderHistory
     materializationType: view
-
-
-
+  po_vendor_confirmation:
+    tableName: POVendorConfirmation
+    materializationType: view
+  po_fulfillment:
+    tableName: POFulfillment
+    materializationType: table
+  vendor_performance:
+    tableName: VendorPerformance
+    materializationType: table
+  purchase_documents_flow:
+    tableName: PurchaseDocuments_Flow
+    materializationType: table
+  vendor_lead_time_overview:
+    tableName: VendorLeadTimeOverview
+    materializationType: table
+  vendor_performance_overview:
+    tableName: VendorPerformanceOverview
+    materializationType: table
+  purchase_documents_history:
+    tableName: PurchaseDocumentsHistory
+    materializationType: view

@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const master_data = require("includes/master_data.js");
 
 const materializationType = tableConfig.materializationType || "table";
@@ -29,6 +30,6 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("purchasing_organizations_md", { ...publishConfig, name: "PurchasingOrganizationsMD" }).query(
+publisher.publish("purchasing_organizations_md", publishConfig).query(
   (ctx) => master_data.getPurchasingOrganizationsMD(ctx, moduleConfig.sources.sapModule.datasetId)
 );

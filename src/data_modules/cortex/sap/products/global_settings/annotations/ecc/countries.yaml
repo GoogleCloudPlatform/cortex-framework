@@ -22,11 +22,11 @@ fields:
   - name: client_mandt
     description: Client (Mandant)
   - name: country_key_land1
-    description: Country Key, PK
+    description: Country Key
   - name: country_name_landx
     description: Country Name
   - name: language_spras
-    description: Language, PK
+    description: Language
   - name: nationality_natio
     description: Nationality
   - name: country_name_max50_landx50

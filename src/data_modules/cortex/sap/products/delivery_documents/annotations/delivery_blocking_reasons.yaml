@@ -19,11 +19,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: default_delivery_block_lifsp
-    description: Default Delivery Block, PK
+    description: Default Delivery Block
   - name: delivery_blocking_reason_vtext
     description: Delivery Blocking Reason
   - name: recordstamp

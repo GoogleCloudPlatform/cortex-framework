@@ -1,0 +1,46 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: Price book header defining a catalog of products and list prices.
+fields:
+- name: Id
+  description: Unique 18-character Salesforce record identifier.
+- name: IsDeleted
+  description: Indicates whether the record has been soft-deleted (true) or not (false).
+- name: Name
+  description: Name of the record.
+- name: CurrencyIsoCode
+  description: Three-letter ISO currency code associated with this record.
+- name: CreatedDate
+  description: Date and time when this record was created.
+- name: CreatedById
+  description: ID of the user who created this record.
+- name: LastModifiedDate
+  description: Date and time when this record was last modified.
+- name: LastModifiedById
+  description: ID of the user who last modified this record.
+- name: SystemModstamp
+  description: System timestamp indicating when the record was committed to the database.
+- name: LastViewedDate
+  description: Timestamp when this record was last viewed by the current user.
+- name: LastReferencedDate
+  description: Timestamp when this record was last referenced by the current user.
+- name: IsActive
+  description: Indicates whether the product is active for sales and quoting.
+- name: IsArchived
+  description: Indicates whether the record is archived.
+- name: Description
+  description: Description of the record.
+- name: IsStandard
+  description: Indicates whether this is the organization standard price book.

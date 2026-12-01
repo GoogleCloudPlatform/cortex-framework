@@ -1,0 +1,45 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales
+  domain and provides Currency Types (`CurrencyType`) master data, including ISO 4217
+  currency codes, conversion rates against the corporate currency, decimal precision
+  settings, and active and corporate status flags. The data is captured at the granularity
+  of Currency Type Identifier (`currency_type_id`), ensuring a unique audit trail
+  for every record.
+fields:
+  - name: currency_type_id
+    description: 'Unique 18-Character Salesforce Currency Type Record Identifier'
+  - name: iso_code
+    description: 'Three-Letter ISO 4217 Currency Code'
+  - name: conversion_rate
+    description: 'Conversion Rate of the Currency Type Against the Corporate Currency'
+  - name: decimal_places
+    description: 'Number of Decimal Places Used When Displaying the Currency Type'
+  - name: is_active
+    description: 'Indicator: Currency Type Is Active'
+  - name: is_corporate
+    description: 'Indicator: Currency Type Is the Corporate Currency'
+  - name: created_date
+    description: 'Date and Time When the Currency Type Record Was Created'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Currency Type Record'
+  - name: last_modified_date
+    description: 'Date and Time When the Currency Type Record Was Last Modified'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified the Currency Type Record'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

@@ -20,7 +20,6 @@ description: This data product includes information about SAP accounting documen
   high-fidelity financial reporting, auditing, and general ledger line item analytics
   for enterprise finance teams.
 category: source_aligned_product
-type: accounting_documents
 dependencies:
   sapModule:
     supportedVersions:
@@ -35,3 +34,6 @@ dependencies:
       - t005
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module: sap_fi

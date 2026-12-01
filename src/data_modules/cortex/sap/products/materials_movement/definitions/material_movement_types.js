@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -38,16 +39,16 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
     (ctx) => `
 SELECT
   t156.mandt as client_mandt,
-  t156t.spras as language_key_spras,
+  COALESCE(t156t.spras, '') as language_key_spras,
   t156.bwart as movement_type_bwart,
-  t156t.sobkz as special_stock_sobkz,
-  t156t.kzbew as movement_indicator_kzbew,
-  t156t.kzzug as receipt_indicator_kzzug,
-  t156t.kzvbr as consumption_related_movement_type_kzvbr,
+  COALESCE(t156t.sobkz, '') as special_stock_sobkz,
+  COALESCE(t156t.kzbew, '') as movement_indicator_kzbew,
+  COALESCE(t156t.kzzug, '') as receipt_indicator_kzzug,
+  COALESCE(t156t.kzvbr, '') as consumption_related_movement_type_kzvbr,
   t156t.btext as movement_type_text_btext,
   t156.bustr as posting_string_ref_bustr,
   t156.chneu as create_new_batch_chneu,
@@ -92,4 +93,20 @@ ${sql_helper.buildDynamicWhere([
   incremental.getFilter(ctx, ["t156", "t156t"])
 ])}
 `
+).postOps((ctx) =>
+  materializationType === "incremental" && ctx.incremental()
+    ? [
+        sql_helper.buildSentinelCleanupPostOp(
+          ctx.self(),
+          ["client_mandt", "movement_type_bwart"],
+          [
+            "language_key_spras",
+            "special_stock_sobkz",
+            "movement_indicator_kzbew",
+            "receipt_indicator_kzzug",
+            "consumption_related_movement_type_kzvbr",
+          ]
+        ),
+      ]
+    : []
 );

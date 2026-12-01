@@ -15,7 +15,32 @@ This data product exposes the following BigQuery data assets:
 
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
-| `ledger_master` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides Ledger Master details containing ledger characteristics and language-specific names The data is captured at the granularity of system default keys, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |## 3. Data Foundation & Source Tables
+| `ledger_master` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides Ledger Master details containing ledger characteristics and language-specific names. The data is captured at the granularity of Client (System), Ledger, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
+
+```mermaid
+erDiagram
+    t881 {
+        string mandt PK "Client (Mandant)"
+        string rldnr PK "Ledger"
+    }
+    t881t {
+        string mandt PK "Client (Mandant)"
+        string langu PK "Language Key"
+        string rldnr PK "Ledger"
+    }
+    ledger_master {
+        string client_mandt PK "Client (Mandant)"
+        string ledger_rldnr PK "Ledger"
+        string language_key_langu PK "Language Key"
+    }
+    t881 ||--o| t881t : "one-to-many (by language)"
+    t881 ||--o{ ledger_master : "projects to"
+    t881t ||--|| ledger_master : "enriches with text"
+```
+
+## 3. Data Foundation & Source Tables
 
 To build these assets, the following source tables must be available in the data foundation layer:
 
@@ -50,8 +75,14 @@ This section details the critical engineering and design decisions behind the tr
 *   **`ledger_master`**:
     *   *Comparison:* No schema differences identified. The same fields are used for both ECC and S/4HANA.
 
+### E. Field Conversions & Calculations
+
+*   **Audit Watermark:** Master data attributes from `t881` and `t881t` require no currency decimal conversion; `source_last_updated_at` computes `GREATEST(IFNULL(t881.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')), IFNULL(t881t.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')))`.
+
 ## 5. Change Log
 
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 30.06.2026 | Feature | Initial creation of the `ledger_master` data product. |
+| 11.09.2026 | Bugfix | Relocate ERD diagram from standalone file into Section 2 of README.md. |
+| 17.11.2026 | Bug Fix | Guarded nullable `LEFT JOIN` unique key `language_key_langu` with `COALESCE(t881t.langu, '')` and added incremental empty-sentinel cleanup; existing incremental deployments should run a one-time `--full-refresh` to purge legacy NULL-key rows. |

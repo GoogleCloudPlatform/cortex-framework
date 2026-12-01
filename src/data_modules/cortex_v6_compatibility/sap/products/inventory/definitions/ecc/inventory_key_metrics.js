@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const currencyHelper = require("includes/cortex_v6_compatibility_currency.js");
 const master_data = require("includes/master_data.js");
 
@@ -31,7 +32,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("inventory_key_metrics", { ...publishConfig, name: "InventoryKeyMetrics" }).query(
+publisher.publish("inventory_key_metrics", publishConfig).query(
   (ctx) => `
 WITH
   currency_decimal AS (
@@ -92,7 +93,7 @@ WITH
         AND StockMonthlySnapshots.Plant_WERKS = MaterialLedger.ValuationArea_BWKEY
         AND StockMonthlySnapshots.FiscalYear = MaterialLedger.FiscalYear
         AND StockMonthlySnapshots.FiscalPeriod = MaterialLedger.PostingPeriod
-        AND MaterialLedger.ValuationType_BWTAR = ''
+        AND COALESCE(MaterialLedger.ValuationType_BWTAR, '') = ''
   ),
   CurrentStock AS (
     SELECT

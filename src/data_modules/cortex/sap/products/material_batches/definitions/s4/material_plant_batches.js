@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -36,14 +37,14 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 SELECT
   mcha.mandt AS client_mandt,
   mcha.matnr AS material_number_matnr,
   mcha.werks AS plant_werks,
   mcha.charg AS batch_number_charg,
-  makt.spras AS language_key_spras,
+  COALESCE(makt.spras, '') AS language_key_spras,
   makt.maktx AS material_description_maktx,
   t001w.name1 AS plant_name_name1,
   mcha.lvorm AS deletion_flag_for_all_data_in_a_batch_lvorm,
@@ -107,4 +108,14 @@ ${sql_helper.buildDynamicWhere([
   incremental.getFilter(ctx, ["mcha", "makt", "t001w"])
 ])}
 `
+).postOps((ctx) =>
+  materializationType === "incremental" && ctx.incremental()
+    ? [
+        sql_helper.buildSentinelCleanupPostOp(
+          ctx.self(),
+          ["client_mandt", "material_number_matnr", "plant_werks", "batch_number_charg"],
+          ["language_key_spras"]
+        ),
+      ]
+    : []
 );

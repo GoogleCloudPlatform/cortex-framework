@@ -1,0 +1,100 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: Email messages sent or received in relation to Salesforce records such as cases or contacts.
+fields:
+- name: Id
+  description: Unique 18-character Salesforce record identifier.
+- name: ParentId
+  description: ID of the parent case or record associated with the email.
+- name: ActivityId
+  description: ID of the task associated with the email message.
+- name: CreatedById
+  description: ID of the user who created this record.
+- name: CreatedDate
+  description: Date and time when this record was created.
+- name: LastModifiedDate
+  description: Date and time when this record was last modified.
+- name: LastModifiedById
+  description: ID of the user who last modified this record.
+- name: SystemModstamp
+  description: System timestamp indicating when the record was committed to the database.
+- name: TextBody
+  description: Plain-text body content of the email message.
+- name: HtmlBody
+  description: HTML-formatted body content of the email message.
+- name: Headers
+  description: Raw internet headers of the email message.
+- name: Subject
+  description: Subject line of the email message.
+- name: Name
+  description: Name of the record.
+- name: FromName
+  description: Display name of the sender.
+- name: FromAddress
+  description: Email address of the sender.
+- name: ValidatedFromAddress
+  description: Validated email address the message was sent from.
+- name: ToAddress
+  description: Email address of the recipient(s).
+- name: CcAddress
+  description: Email addresses CCed on the message.
+- name: BccAddress
+  description: Email addresses BCCed on the message.
+- name: Incoming
+  description: Indicates whether the email was incoming (true) or outgoing (false).
+- name: HasAttachment
+  description: Indicates whether the email message includes attachments.
+- name: Status
+  description: Status of the email message.
+- name: MessageDate
+  description: Date and time the email was sent or received.
+- name: IsDeleted
+  description: Indicates whether the record has been soft-deleted (true) or not (false).
+- name: ReplyToEmailMessageId
+  description: ID of the associated reply to email message.
+- name: IsExternallyVisible
+  description: Indicates whether the record is externally visible.
+- name: MessageIdentifier
+  description: Message identifier.
+- name: ThreadIdentifier
+  description: Thread identifier.
+- name: ClientThreadIdentifier
+  description: Client thread identifier.
+- name: FromId
+  description: ID of the associated from.
+- name: IsClientManaged
+  description: Indicates whether the record is client managed.
+- name: AttachmentIds
+  description: Attachment ids.
+- name: RelatedToId
+  description: ID of the associated related to.
+- name: IsTracked
+  description: Indicates whether email open and click tracking is enabled.
+- name: IsOpened
+  description: Indicates whether the email recipient opened the message.
+- name: FirstOpenedDate
+  description: Timestamp when the email was first opened.
+- name: LastOpenedDate
+  description: Timestamp when the email was last opened.
+- name: IsBounced
+  description: Indicates whether delivery of the email bounced.
+- name: EmailTemplateId
+  description: ID of the associated email template.
+- name: EmailRoutingAddressId
+  description: ID of the associated email routing address.
+- name: AutomationType
+  description: Automation type.
+- name: Source
+  description: Source.

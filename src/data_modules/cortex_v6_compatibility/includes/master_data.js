@@ -74,7 +74,12 @@ function getMaterialGroupsMD(ctx, datasetId) {
 }
 
 function getVendorsMD(ctx, datasetId) {
+  // ADRC key is CLIENT, ADDRNUMBER, DATE_FROM, NATION: keep one address version per vendor
+  // (preferring the current, non-international version) so joins on LIFNR stay 1:1.
+  // Vendors are never dropped, so NAME1 (from LFA1) stays available.
   return `
+    SELECT * EXCEPT (AddressVersionRank)
+    FROM (
     SELECT
       LFA1.MANDT AS Client_MANDT,
       LFA1.LIFNR AS AccountNumberOfVendorOrCreditor_LIFNR,
@@ -85,13 +90,22 @@ function getVendorsMD(ctx, datasetId) {
       LFA1.ORT01 AS VendorCity,
       LFA1.SPRAS AS Language_LANGU,
       ADRC.DATE_TO AS ValidToDate_DATE_TO,
-      ADRC.NATION AS VersionIdForInternationalAddresses_NATION
+      ADRC.NATION AS VersionIdForInternationalAddresses_NATION,
+      ROW_NUMBER() OVER (
+        PARTITION BY LFA1.MANDT, LFA1.LIFNR
+        ORDER BY
+          IF(COALESCE(TRIM(ADRC.NATION), '') = '', 0, 1),
+          IF(COALESCE(ADRC.DATE_TO, DATE '9999-12-31') = DATE '9999-12-31', 0, 1),
+          ADRC.DATE_TO DESC
+      ) AS AddressVersionRank
     FROM
       ${ctx.ref(datasetId, 'lfa1')} AS LFA1
     LEFT JOIN
       ${ctx.ref(datasetId, 'adrc')} AS ADRC
       ON LFA1.MANDT = ADRC.CLIENT
         AND LFA1.ADRNR = ADRC.ADDRNUMBER
+    )
+    WHERE AddressVersionRank = 1
   `;
 }
 
@@ -104,7 +118,8 @@ function getCompaniesMD(ctx, datasetId) {
       LAND1 AS CompanyCountry,
       ORT01 AS CompanyCity,
       PERIV AS FiscalyearVariant_PERIV,
-      PERIV AS CompanyFiscalyearVariant
+      PERIV AS CompanyFiscalyearVariant,
+      WAERS AS CompanyCurrency_WAERS
     FROM
       ${ctx.ref(datasetId, 't001')}
   `;
@@ -171,6 +186,13 @@ function getVendorConfig(ctx, datasetId) {
       HIGH AS HighField_HIGH
     FROM
       ${ctx.ref(datasetId, 'tvarvc')}
+    -- TVARVC PK is (MANDT, NAME, TYPE, NUMB); TYPE/NUMB are not projected,
+    -- so deduplicate to avoid join fan-out in consumers (e.g. AccountsPayable).
+    GROUP BY
+      Client_MANDT,
+      NameOfVariantVariable_NAME,
+      LowField_LOW,
+      HighField_HIGH
   `;
 }
 

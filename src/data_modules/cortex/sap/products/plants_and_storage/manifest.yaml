@@ -19,7 +19,6 @@ description: This data product includes information about SAP plants and storage
   locations, and storage bins. It underpins granular warehouse layout analysis, stock
   placement logic, and logistical capacity planning.
 category: source_aligned_product
-type: plants_and_storage
 dependencies:
   sapModule:
     supportedVersions:
@@ -31,3 +30,6 @@ dependencies:
       - t001l
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: supply_chain
+  sap_module: sap_mm

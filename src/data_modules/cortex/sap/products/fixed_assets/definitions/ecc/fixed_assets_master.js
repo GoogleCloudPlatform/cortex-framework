@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -30,14 +31,14 @@ const publishConfig = publish_config.getPublishConfig(
   ["client_mandt", "company_code_bukrs", "asset_number_anln1", "asset_subnumber_anln2", "language_key_spras"]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 SELECT
   anla.mandt AS client_mandt,
   anla.bukrs AS company_code_bukrs,
   anla.anln1 AS asset_number_anln1,
   anla.anln2 AS asset_subnumber_anln2,
-  ankt.spras AS language_key_spras,
+  COALESCE(ankt.spras, '') AS language_key_spras,
   anlh.luntn AS last_sno_assigned_luntn,
   anlh.lanep AS last_line_item_no__lanep,
   anlh.anupd AS change_type_of_asset_main_number_anupd,
@@ -201,4 +202,14 @@ ${sql_helper.buildDynamicWhere([
   incremental.getFilter(ctx, ["anla", "anlh", "ankt", "t095t", "t098t"])
 ])}
 `
+).postOps((ctx) =>
+  materializationType === "incremental" && ctx.incremental()
+    ? [
+        sql_helper.buildSentinelCleanupPostOp(
+          ctx.self(),
+          ["client_mandt", "company_code_bukrs", "asset_number_anln1", "asset_subnumber_anln2"],
+          ["language_key_spras"]
+        ),
+      ]
+    : []
 );

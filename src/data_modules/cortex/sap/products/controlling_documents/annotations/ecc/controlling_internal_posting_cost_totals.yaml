@@ -15,33 +15,33 @@
 description: 'Controlling Object: Cost Totals for Internal Postings'
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: ledger_lednr
-    description: Ledger, PK
+    description: Ledger
   - name: object_number_objnr
-    description: Object Number, PK
+    description: Object Number
   - name: fiscal_year_gjahr
-    description: Fiscal Year, PK
+    description: Fiscal Year
   - name: value_type_wrttp
-    description: Value Type, PK
+    description: Value Type
   - name: version_versn
-    description: Version, PK
+    description: Version
   - name: cost_element_kstar
-    description: Cost Element, PK
+    description: Cost Element
   - name: controlling_subkey_hrkft
-    description: Controlling Subkey, PK
+    description: Controlling Subkey
   - name: business_transaction_vrgng
-    description: Business Transaction, PK
+    description: Business Transaction
   - name: partner_object_parob
-    description: Partner Object, PK
+    description: Partner Object
   - name: source_object_uspob
-    description: Source Object, PK
+    description: Source Object
   - name: debit_credit_indicator_beknz
-    description: Debit/Credit Indicator, PK
+    description: Debit/Credit Indicator
   - name: transaction_currency_twaer
-    description: Transaction Currency, PK
+    description: Transaction Currency
   - name: period_block_perbl
-    description: Period Block, PK
+    description: Period Block
   - name: unit_of_measure_meinh
     description: Unit of Measure
   - name: value_transaction_currency_wtg001

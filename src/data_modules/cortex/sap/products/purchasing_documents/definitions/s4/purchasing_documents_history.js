@@ -22,6 +22,7 @@ const materializationType = tableConfig.materializationType || "incremental";
 const currency = require("includes/currency.js");
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -40,7 +41,7 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 WITH currency_decimal AS (
   ${currency.currencyDecimalShift(ctx.ref(moduleConfig.sources.sapModule.datasetId, "tcurx"))}
@@ -124,18 +125,14 @@ SELECT
   ekbe.vbelp_st AS item_vbelp_st,
   ekbe.sgt_scat AS stock_segment_sgt_scat,
   ekbe.sesuom AS ses_unit_of_measure_sesuom,
-  ekbe.logsy AS logical_system_logsy,
+  ekbe.logsy AS logical_system_logsys,
   ekbe.et_upd AS slqupd_et_upd,
   ekbe.cwm_bamng AS quantity_in_parallel_uom_cwm_bamng,
   ekbe.cwm_wesbs AS gr_blocked_stock_in_base_parallel_uom_cwm_wesbs,
   ekbe.cwm_ty2tq AS puom_type_cwm_ty2tq,
   ekbe.cwm_wesbb AS gr_blkd_stk_in_basis_or_parallel_uom_cwm_wesbb,
   ekbe.j_sc_die_comp_f AS die_complete_flag_j_sc_die_comp_f,
-  ekbe.fsh_season_year AS season_year_fsh_season_year,
-  ekbe.fsh_season AS season_fsh_season,
-  ekbe.fsh_collection AS collection_fsh_collection,
-  ekbe.fsh_theme AS theme_fsh_theme,
-  ekbe.qty_diff AS quantity_quantity_diff,
+  ekbe.qty_diff AS quantity_qty_diff,
   ekbe.wrf_charstc1 AS characteristic_value_1_wrf_charstc1,
   ekbe.wrf_charstc2 AS characteristic_value_2_wrf_charstc2,
   ekbe.wrf_charstc3 AS characteristic_value_3_wrf_charstc3,

@@ -19,15 +19,18 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
+
+const materializationType = tableConfig.materializationType || "view";
 
 const publishConfig = publish_config.getPublishConfig(
-  "view",
+  materializationType,
   tableConfig,
   moduleConfig,
   []
 );
 
-publish("currency_conversion", { ...publishConfig, name: "CurrencyConversion" }).query(
+publisher.publish("currency_conversion", publishConfig).query(
   (ctx) => `
 SELECT
   mandt AS Client_MANDT,

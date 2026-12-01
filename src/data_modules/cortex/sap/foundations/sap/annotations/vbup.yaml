@@ -98,8 +98,6 @@ fields:
   description: "Delivery Item Not Complete"
 - name: "ltsps"
   description: "Stockable Type Switched Into Stand.Prod"
-- name: "fsh_ar_stat_itm"
-  description: "Arun Status Item Level"
 - name: "mill_vs_vssta"
   description: "Status"
 - name: "operation_flag"

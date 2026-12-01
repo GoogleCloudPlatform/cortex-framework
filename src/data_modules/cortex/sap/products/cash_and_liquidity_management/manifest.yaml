@@ -21,7 +21,6 @@ description: This data product includes information about SAP cash and liquidity
   records to support cash flow analysis, treasury positioning, and short-to-medium
   term liquidity forecasting.
 category: source_aligned_product
-type: cash_and_liquidity_management
 dependencies:
   sapModule:
     supportedVersions:
@@ -37,3 +36,8 @@ dependencies:
       - tcurx
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module:
+  - sap_fi
+  - sap_fscm

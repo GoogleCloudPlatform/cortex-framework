@@ -16,8 +16,6 @@ displayName: "SAP Purchasing Organizations"
 description: "SAP Purchasing Organizations Data Product"
 type: "purchasing_organizations"
 documentation: "https://example.com/docs/purchasing_organizations"
-ownerEmails:
-  - "cortex-support@google.com"
 dependencies:
   sap_addresses:
     modulePath: "sap"

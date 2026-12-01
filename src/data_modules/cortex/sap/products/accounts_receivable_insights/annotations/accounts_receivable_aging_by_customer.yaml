@@ -1,0 +1,133 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: 'This table is based on the SAP Financial Accounting (FI) module in the Finance domain and
+  provides a key-date customer aging snapshot of the SAP Accounts Receivable Insights data product: total,
+  overdue, and doubtful receivables, pre-pivoted overdue aging buckets, settlement timeliness, and the
+  billing, collections, and DSO metrics of the current and previous fiscal period. The data is captured
+  at the granularity of Client, Company Code, Payer, Sold-To Party, and Target Currency.'
+fields:
+- name: client_mandt
+  description: Client
+- name: company_code_bukrs
+  description: Company Code
+- name: company_name_butxt
+  description: Name of Company Code or Company
+- name: company_country_land1
+  description: Company Code Country/Region Key
+- name: customer_payer_kunnr
+  description: Customer Number (Payer Account of the FI Line Item)
+- name: customer_payer_name_name1
+  description: Payer Name
+- name: customer_payer_country_land1
+  description: Payer Country/Region Key
+- name: sold_to_party_kunag
+  description: 'Sold-To Party: From the SD Billing Document, Else the Referenced Invoice, Else the Single-Sold-To
+    Clearing Document, Else the Payer'
+- name: sold_to_party_name_name1
+  description: Sold-To Party Name
+- name: sold_to_party_country_land1
+  description: Sold-To Party Country/Region Key
+- name: target_currency
+  description: Target Currency of the Converted Amounts
+- name: reference_date
+  description: Key Date of the Aging Snapshot (Reference Date)
+- name: current_fiscal_year_period
+  description: Fiscal Year and Period of the Reference Date (YYYYPPP)
+- name: previous_fiscal_year_period
+  description: Fiscal Year and Period Before the Reference Date Period (YYYYPPP)
+- name: open_invoice_count
+  description: Number of Open Debit Items
+- name: total_receivables_amount
+  description: Total Open Receivables Amount in Target Currency
+- name: open_not_yet_due_amount
+  description: Open and Not Yet Due Amount in Target Currency
+- name: overdue_invoice_count
+  description: Number of Overdue Debit Items
+- name: overdue_receivables_amount
+  description: Overdue Receivables Amount in Target Currency
+- name: doubtful_days_threshold
+  description: Days in Arrears Above Which an Open Item Is Doubtful
+- name: doubtful_invoice_count
+  description: Number of Doubtful Debit Items
+- name: doubtful_receivables_amount
+  description: Doubtful Receivables Amount in Target Currency
+- name: reclassified_doubtful_amount
+  description: Open Doubtful Receivables Reclassified With Special G/L Indicator D in Target Currency
+- name: bad_debt_provision_amount
+  description: Individual Value Adjustment (Special G/L Indicator E) Amount in Target Currency
+- name: max_days_in_arrear
+  description: Maximum Days in Arrears of the Open Items
+- name: aging_bucket_1_label
+  description: Label of Overdue Aging Bucket 1
+- name: aging_bucket_1_amount
+  description: Overdue Amount in Aging Bucket 1 in Target Currency
+- name: aging_bucket_2_label
+  description: Label of Overdue Aging Bucket 2
+- name: aging_bucket_2_amount
+  description: Overdue Amount in Aging Bucket 2 in Target Currency
+- name: aging_bucket_3_label
+  description: Label of Overdue Aging Bucket 3
+- name: aging_bucket_3_amount
+  description: Overdue Amount in Aging Bucket 3 in Target Currency
+- name: aging_bucket_4_label
+  description: Label of Overdue Aging Bucket 4
+- name: aging_bucket_4_amount
+  description: Overdue Amount in Aging Bucket 4 in Target Currency
+- name: cleared_on_or_before_due_date_invoice_count
+  description: Number of Sales Invoices Finally Settled on or Before the Net Due Date
+- name: cleared_on_or_before_due_date_amount
+  description: Sales Invoice Amount Finally Settled on or Before the Net Due Date in Target Currency
+- name: cleared_after_due_date_invoice_count
+  description: Number of Sales Invoices Finally Settled After the Net Due Date
+- name: cleared_after_due_date_amount
+  description: Sales Invoice Amount Finally Settled After the Net Due Date in Target Currency
+- name: current_period_sales_billing_amount
+  description: Current Fiscal Period Net Sales Billing Amount in Target Currency
+- name: current_period_cash_collection_amount
+  description: Current Fiscal Period Incoming Cash Collection Amount in Target Currency
+- name: current_period_cleared_invoice_count
+  description: Current Fiscal Period Number of Cleared Sales Invoices
+- name: current_period_total_collection_days
+  description: Current Fiscal Period Sum of Collection Days
+- name: current_period_cleared_invoice_amount
+  description: Current Fiscal Period Cleared Sales Invoice Amount in Target Currency
+- name: current_period_amount_weighted_collection_days
+  description: Current Fiscal Period Sum of Cleared Invoice Amount Times Collection Days
+- name: current_period_avg_collection_dso_days
+  description: Current Fiscal Period Average Collection Days
+- name: current_period_weighted_collection_dso_days
+  description: Current Fiscal Period Amount-Weighted Average Collection Days
+- name: current_period_balance_to_sales_dso_days
+  description: Current Fiscal Period Balance-to-Sales Days Sales Outstanding
+- name: previous_period_sales_billing_amount
+  description: Previous Fiscal Period Net Sales Billing Amount in Target Currency
+- name: previous_period_cash_collection_amount
+  description: Previous Fiscal Period Incoming Cash Collection Amount in Target Currency
+- name: previous_period_cleared_invoice_count
+  description: Previous Fiscal Period Number of Cleared Sales Invoices
+- name: previous_period_total_collection_days
+  description: Previous Fiscal Period Sum of Collection Days
+- name: previous_period_cleared_invoice_amount
+  description: Previous Fiscal Period Cleared Sales Invoice Amount in Target Currency
+- name: previous_period_amount_weighted_collection_days
+  description: Previous Fiscal Period Sum of Cleared Invoice Amount Times Collection Days
+- name: previous_period_avg_collection_dso_days
+  description: Previous Fiscal Period Average Collection Days
+- name: previous_period_weighted_collection_dso_days
+  description: Previous Fiscal Period Amount-Weighted Average Collection Days
+- name: previous_period_balance_to_sales_dso_days
+  description: Previous Fiscal Period Balance-to-Sales Days Sales Outstanding
+- name: bq_loaded_at
+  description: BigQuery Loaded At

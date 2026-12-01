@@ -18,9 +18,11 @@ test_data_product_models.py
 This module contains unit tests to validate the naming conventions and structure
 of data product models within the Cortex Framework V7. It ensures that fields
 defined in Dataform JavaScript definitions and their corresponding YAML annotations
-adhere to strict SAP-oriented naming conventions (e.g., PascalCase_UPPERCASE)
+adhere to strict Cortex 7 snake_case naming conventions (e.g., `client_mandt`)
 and that there is consistency between the explicit fields generated in JS
-and the documentation provided in YAML.
+and the documentation provided in YAML. It also validates shipped data product
+README.md documentation for canonical 5-section structure, Section 2 erDiagram
+placement, and clean Markdown table-to-heading separation.
 """
 
 import pathlib
@@ -28,6 +30,16 @@ import re
 
 import pytest
 import yaml
+
+from common.utils.file_utils import SafeLoader
+
+CANONICAL_README_SECTIONS = [
+    "## 1. Overview & Business Value",
+    "## 2. Data Assets Catalog",
+    "## 3. Data Foundation & Source Tables",
+    "## 4. Transformations & Design Decisions",
+    "## 5. Change Log",
+]
 
 
 def extract_explicit_aliases_from_js(js_content: str) -> set[str]:
@@ -79,15 +91,129 @@ def validate_naming_convention(field_name: str) -> bool:
     return bool(re.match(r"^[a-z0-9_]+$", field_name))
 
 
+def _strip_fenced_code_blocks(text: str) -> str:
+    """Removes Markdown fenced code blocks (``` or ~~~) while preserving line structure."""
+    return re.sub(
+        r"^(`{3,}|~{3,})[^\n]*\n.*?\n\1[ \t]*$",
+        "",
+        text,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+
+
+def validate_readme_structure(product_label: str, readme_path: pathlib.Path) -> list[str]:
+    """
+    Validates that a shipped data product README.md exists and conforms to the
+    canonical 5-section layout (with Section 3 Markdown table, Section 4 A.-E.
+    subsections, a Mermaid erDiagram block in Section 2, and no concatenated
+    Markdown table-to-heading lines), ignoring headings/pipes inside fenced code blocks.
+    """
+    if not readme_path.exists():
+        return [f"[{product_label}] Missing README.md documentation file."]
+
+    errors: list[str] = []
+    text = readme_path.read_text(encoding="utf-8")
+    unfenced_text = _strip_fenced_code_blocks(text)
+
+    concat_lines = re.findall(r"\|[ \t]*#{1,6}\s+.*", unfenced_text)
+    if concat_lines:
+        errors.append(
+            f"[{product_label}/README.md] Concatenated table-to-heading lines: {concat_lines}"
+        )
+
+    headings = re.findall(r"^##\s+.*$", unfenced_text, flags=re.MULTILINE)
+    if headings != CANONICAL_README_SECTIONS:
+        errors.append(
+            f"[{product_label}/README.md] Non-canonical section headings: "
+            f"got {headings}, expected {CANONICAL_README_SECTIONS}"
+        )
+
+    sec3_unfenced = re.search(
+        r"^## 3\.\s+Data Foundation & Source Tables\b.*?"
+        r"(?=^## 4\.\s+Transformations & Design Decisions\b|\Z)",
+        unfenced_text,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    if sec3_unfenced and not re.search(r"^\|.+\|", sec3_unfenced.group(0), flags=re.MULTILINE):
+        errors.append(
+            f"[{product_label}/README.md] Section 3 (## 3. Data Foundation & Source Tables) "
+            "must include a Markdown source table."
+        )
+
+    sec4_unfenced = re.search(
+        r"^## 4\.\s+Transformations & Design Decisions\b.*?(?=^## 5\.\s+Change Log\b|\Z)",
+        unfenced_text,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    if sec4_unfenced:
+        sec4_subheadings = re.findall(
+            r"^###\s+([A-Z]\.)", sec4_unfenced.group(0), flags=re.MULTILINE
+        )
+        expected_prefixes = ["A.", "B.", "C.", "D.", "E."]
+        if sec4_subheadings != expected_prefixes:
+            errors.append(
+                f"[{product_label}/README.md] Section 4 subheadings must use canonical "
+                f"{expected_prefixes} prefixes; got {sec4_subheadings}"
+            )
+
+    sec2_match = re.search(
+        r"^## 2\.\s+Data Assets Catalog\b.*?(?=^## 3\.\s+Data Foundation & Source Tables\b|\Z)",
+        text,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    sec3_match = re.search(
+        r"^## 3\.\s+Data Foundation & Source Tables\b.*?"
+        r"(?=^## 4\.\s+Transformations & Design Decisions\b|\Z)",
+        text,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+
+    if not sec2_match or not re.search(r"```mermaid\s+erDiagram\b", sec2_match.group(0)):
+        errors.append(
+            f"[{product_label}/README.md] Missing ```mermaid erDiagram``` block in "
+            "Section 2 (## 2. Data Assets Catalog)."
+        )
+    if sec2_match and "### Entity Relationship Diagram (ERD)" not in sec2_match.group(0):
+        errors.append(
+            f"[{product_label}/README.md] Missing '### Entity Relationship Diagram (ERD)' "
+            "subheading in Section 2."
+        )
+    if sec3_match and "erDiagram" in sec3_match.group(0):
+        errors.append(
+            f"[{product_label}/README.md] Legacy erDiagram block found in Section 3 "
+            "(## 3. Data Foundation & Source Tables); must be in Section 2."
+        )
+
+    for m in re.finditer(r"```mermaid(.*?)```", text, flags=re.DOTALL):
+        cleaned = re.sub(r"[|}][o|][-.]{2}[o|][|{]", "", m.group(1))
+        if cleaned.count("{") != cleaned.count("}"):
+            errors.append(
+                f"[{product_label}/README.md] Unbalanced braces in Mermaid erDiagram block."
+            )
+
+    return errors
+
+
 def test_data_product_models(repo_root: pathlib.Path):
     """
-    Validates data product annotations and definitions for naming convention
-    compliance and ensures consistency between fields explicitly declared in JS
-    and those documented in YAML annotations.
+    Validates data product annotations, definitions, and README.md files for naming
+    convention compliance, JS-to-YAML field consistency, and canonical 5-section
+    Section 2 erDiagram documentation structure across cortex and cortex_samples.
     """
-    src_dir = repo_root / "src" / "data_modules" / "cortex" / "sap" / "products"
+    data_modules_dir = repo_root / "src" / "data_modules"
+    active_namespaces = ("cortex", "cortex_samples")
+    products_dirs = (
+        sorted(
+            d
+            for ns in active_namespaces
+            for d in (data_modules_dir / ns).glob("*/products")
+            if d.is_dir()
+        )
+        if data_modules_dir.exists()
+        else []
+    )
 
-    if not src_dir.exists():
+    if not products_dirs:
         pytest.skip("No products directory found.")
 
     errors = []
@@ -96,15 +222,27 @@ def test_data_product_models(repo_root: pathlib.Path):
     # so we do not strictly enforce their presence in the YAML annotations.
     exempt_missing_yaml_fields = {"recordstamp", "source_last_updated_at", "bq_loaded_at"}
 
-    # Iterate through each data product directory.
-    for product_dir in src_dir.iterdir():
+    # Iterate through each data product directory across all namespaces and source systems.
+    for product_dir in (d for src_dir in products_dirs for d in sorted(src_dir.iterdir())):
         if not product_dir.is_dir():
             continue
 
         annotations_dir = product_dir / "annotations"
         definitions_dir = product_dir / "definitions"
 
-        # Skip directories that lack both annotations and definitions.
+        # Skip directories that lack manifest.yaml, annotations, and definitions.
+        if (
+            not (product_dir / "manifest.yaml").exists()
+            and not annotations_dir.exists()
+            and not definitions_dir.exists()
+        ):
+            continue
+
+        namespace_name = product_dir.parent.parent.parent.name
+        source_name = product_dir.parent.parent.name
+        product_label = f"{namespace_name}/{source_name}/{product_dir.name}"
+        errors.extend(validate_readme_structure(product_label, product_dir / "README.md"))
+
         if not annotations_dir.exists() and not definitions_dir.exists():
             continue
 
@@ -152,8 +290,8 @@ def test_data_product_models(repo_root: pathlib.Path):
 
             yaml_fields = set()
             try:
-                with open(yaml_path) as f:
-                    data = yaml.safe_load(f)
+                with open(yaml_path, encoding="utf-8") as f:
+                    data = yaml.load(f, Loader=SafeLoader)
                     if data and data.get("fields"):
                         for field in data["fields"]:
                             field_name = field["name"]
@@ -174,7 +312,7 @@ def test_data_product_models(repo_root: pathlib.Path):
 
             for js_path in mapped_js_files:
                 try:
-                    js_content = js_path.read_text()
+                    js_content = js_path.read_text(encoding="utf-8")
                     js_explicit_aliases = extract_explicit_aliases_from_js(js_content)
                     all_js_explicit_aliases.update(js_explicit_aliases)
 
@@ -226,3 +364,55 @@ def test_data_product_models(repo_root: pathlib.Path):
     if errors:
         error_msg = "\n".join(["Data Product Model violations found:"] + errors)
         pytest.fail(error_msg)
+
+
+def test_validate_readme_structure_ignores_fenced_code_blocks(tmp_path: pathlib.Path):
+    """Verifies fenced code block comments/pipes do not trigger false-positive heading errors."""
+    readme = tmp_path / "README.md"
+    readme.write_text(
+        "\n".join(
+            [
+                "# Sample Data Product",
+                "",
+                "## 1. Overview & Business Value",
+                "* Purpose",
+                "",
+                "## 2. Data Assets Catalog",
+                "| Data Asset | Description | Source Systems |",
+                "| :--- | :--- | :--- |",
+                "| `sample` | Sample view | `SAP S/4HANA` |",
+                "",
+                "### Entity Relationship Diagram (ERD)",
+                "```mermaid",
+                "erDiagram",
+                "    sample {",
+                "        string id PK",
+                "    }",
+                "```",
+                "",
+                "## 3. Data Foundation & Source Tables",
+                "| Source Table | Name / Description | System Source | Used by Asset(s) |",
+                "| :--- | :--- | :--- | :--- |",
+                "| `sample_src` | Sample Source | `Common` | `sample` |",
+                "",
+                "## 4. Transformations & Design Decisions",
+                "### A. Granularity & Primary Keys",
+                "### B. Joins & Relationship Logic",
+                "```sql",
+                "## SQL comment inside fenced block that looks like an H2 heading",
+                "|# pipe hash inside code fence",
+                "SELECT 1;",
+                "```",
+                "### C. Incremental Load Strategy",
+                "### D. ERP Source System Differences (ECC vs. S/4HANA)",
+                "### E. Field Conversions & Calculations",
+                "",
+                "## 5. Change Log",
+                "| Date | Type of change | Change details |",
+                "| :--- | :--- | :--- |",
+                "| 09.10.2026 | Release | Initial creation. |",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    assert validate_readme_structure("cortex/sap/sample", readme) == []

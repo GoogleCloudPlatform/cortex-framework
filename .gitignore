@@ -58,10 +58,14 @@ Thumbs.db
 # Python
 dist/
 .venv
-__pycache__
-.pytest_cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
 
-# local configs
+# Local configs and cache
+.cortex/cache/
+.cortex/.tmp_dist/
 .cortex/*.local.yaml
 config/*.local.yaml
 
@@ -70,3 +74,6 @@ output_build/
 
 # Node cache
 .npm_cache/
+
+# AI Agent local state
+.gemini/

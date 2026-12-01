@@ -22,14 +22,27 @@ ecc:
       value: sap_mm
     - key: data_class
       value: masterdata
-    dataformTags: [sap, finance, sap_mm, sap_fi, source_aligned_product, 
+    dataformTags: [sap, supply_chain, finance, sap_mm, sap_fi, source_aligned_product,
         masterdata, daily]
     clusterDetails:
       columns: [country_key_land1, vendor_account_group_ktokk]
     partitionDetails:
       column: date_on_which_the_record_was_created_erdat
-      partitionType: DATE
+      partitionType: time
+      dataType: DATE
       timeGrain: MONTH
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+          blocking: false
+        - ruleType: non_null
+          columns: [client_mandt, account_number_of_vendor_or_creditor_lifnr]
+          blocking: false
+      customRules:
+        - name: valid_vendor_country
+          sqlExpression: "SELECT * FROM ${self()} WHERE COALESCE(TRIM(country_key_land1), '') = ''"
+          blocking: false
 s4:
   vendors:
     materializationType: incremental
@@ -40,12 +53,25 @@ s4:
       value: sap_mm
     - key: data_class
       value: masterdata
-    dataformTags: [sap, finance, sap_mm, sap_fi, source_aligned_product, 
+    dataformTags: [sap, supply_chain, finance, sap_mm, sap_fi, source_aligned_product,
         masterdata, daily]
     clusterDetails:
       columns: [country_key_land1, vendor_account_group_ktokk]
     partitionDetails:
       column: date_on_which_the_record_was_created_erdat
-      partitionType: DATE
+      partitionType: time
+      dataType: DATE
       timeGrain: MONTH
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+          blocking: false
+        - ruleType: non_null
+          columns: [client_mandt, account_number_of_vendor_or_creditor_lifnr]
+          blocking: false
+      customRules:
+        - name: valid_vendor_country
+          sqlExpression: "SELECT * FROM ${self()} WHERE COALESCE(TRIM(country_key_land1), '') = ''"
+          blocking: false
 

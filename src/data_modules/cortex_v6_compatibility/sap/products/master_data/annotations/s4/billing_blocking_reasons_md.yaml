@@ -15,10 +15,10 @@
 description: "This view contains the details of billing blocks to the business analyst at the granularity of Client(Mandant), billing block and Language key."
 fields:
   - name: "Client_MANDT"
-    description: "Client (Mandant), PK"
+    description: "Client (Mandant)"
   - name: "LanguageKey_SPRAS"
-    description: "Language Key, PK"
+    description: "Language Key"
   - name: "Block_FAKSP"
-    description: "Billing Block, PK"
+    description: "Billing Block"
   - name: "BillingBlockReason_VTEXT"
     description: "Billing Block Description"

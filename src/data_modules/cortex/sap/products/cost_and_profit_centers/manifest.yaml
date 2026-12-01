@@ -19,7 +19,6 @@ description: This data product includes information about SAP cost and profit ce
   hierarchies and texts. This enables organizational spend mapping, profitability
   analysis, and responsibility accounting.
 category: source_aligned_product
-type: cost_and_profit_centers
 dependencies:
   sapModule:
     supportedVersions:
@@ -33,3 +32,6 @@ dependencies:
       - cskt
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module: sap_co

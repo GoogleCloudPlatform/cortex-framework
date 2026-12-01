@@ -19,22 +19,142 @@ data:
   bigQueryLocation: US # Type: string. Purpose: Geographic location for BigQuery datasets (e.g., US, EU, us-central1).
 
   # ============================================================================
+  # SUBSECTION: data assertions
+  # `assertionsEnabled` is the global kill-switch for all data quality assertions across
+  # foundations and products. Set to `false` to disable all Dataform assertion actions,
+  # downstream blocking dependencies, and in-transaction CDC assertion checks in a single
+  # place without modifying `table_settings.yaml`.
+  #
+  # `defaultAssertionDataset` is the single BigQuery dataset that every data quality
+  # assertion view is written to. When `assertionsEnabled` is `true`, it is checked and
+  # created during deployment in each project that hosts a target dataset (skipped when
+  # `assertionsEnabled: false`), and is the only place the assertion dataset is
+  # configured — there is no per-module or per-table override.
+  #
+  # When multiple Cortex deployments share a GCP project (for example dev/test or multiple
+  # business units using default `moduleId` values), set a unique `defaultAssertionDataset`
+  # per deployment so their assertion views do not overwrite each other.
+  #
+  # Changing this after a deployment does not move or drop the assertion views already
+  # created under the previous name; those must be cleaned up by hand.
+  # ============================================================================
+  assertionsEnabled: true # Type: bool. Purpose: Global switch to enable or disable all data quality assertions.
+  defaultAssertionDataset: "dataform_assertions" # Type: string. Purpose: Dataset holding all assertion views.
+
+  # ============================================================================
+  # SUBSECTION: data assertion severities
+  # Vocabulary used by data quality assertion rules. Each rule's severity becomes a
+  # Dataform tag of the form `severity_<value>`, so values must contain only letters,
+  # digits, underscores and hyphens. Select them at run time with, for example,
+  # `dataform run --tags severity_P0`.
+  #
+  # Both keys are required together. `defaultAssertionSeverity` applies to rules that
+  # omit `severity`, and must be one of `assertionSeverities`. If both are omitted,
+  # severities are disabled entirely: no severity tag is emitted, and any rule that
+  # declares a `severity` will fail the build.
+  #
+  # Severity is a label only. It does not determine whether an assertion halts the
+  # pipeline; that is controlled independently by `blocking` on each rule.
+  # ============================================================================
+  assertionSeverities: ["P0", "P1", "P2"] # Type: list[string]. Purpose: Allowed severity values for assertion rules.
+  defaultAssertionSeverity: "P1" # Type: string. Purpose: Severity applied to rules that do not declare one.
+
+  # ============================================================================
+  # SUBSECTION: data.security (Optional — 3-Tier Row- and Column-Level Security)
+  # Declaratively attaches Google Cloud Data Catalog Policy Tags (Column-Level
+  # Security / Dynamic Data Masking) and BigQuery Row Access Policies (Row-Level
+  # Security) across Foundations and Data Products:
+  #   - Tier 1 (Workspace Switch & Aliases): `enabled`, `autoGrantDataformServiceAccount`,
+  #     `pipelineServiceAccount`, and `policyTags` alias-to-URI map. Setting
+  #     `enabled: false` acts as a global sandbox bypass (zero security DDL/tags
+  #     emitted and zero Data Catalog preflight checks).
+  #   - Tier 2 (Domain Rules): `domainRules` scoped by `modulePaths` globs and/or
+  #     `moduleIds` (AND-ed when both are set). Column rules match via `matchExact`
+  #     and/or `matchSuffix`; mandatory row filters apply conditionally when all
+  #     `applyIfColumnsExist` columns exist on a materialized table.
+  #   - Tier 3 (Table Overrides): Configured per table in `tableSettings` or
+  #     `inlineTableSettings` (`target.security` on foundations; `<table>.security`
+  #     on materialized `table`/`incremental` products; never on `view` models).
+  #   - Execution Order: On Day-0 initial deployments and Day-2 column additions,
+  #     execute your Dataform workflow first to materialize tables/columns, then run
+  #     `uv run cortex-apply-security --config <config.yaml>` (`--dry-run`,
+  #     `--enable-apis`) to attach column `policyTags` via `tables.patch` and
+  #     reconcile Row Access Policies (withhold end-user dataset read grants until
+  #     initial tagging completes).
+  #   - Day-2 Teardown: Set `enabled: false` on a rule/policy (or `policyTag: null`
+  #     on a column, or `security: { enabled: false }` on a table) to drop the
+  #     previously deployed Row Access Policy without opening a Row Access Policy
+  #     fail-open window and clear the column Policy Tag via the next Dataform run
+  #     and `cortex-apply-security` (`tables.patch`).
+  # ============================================================================
+  # security: # BEGIN_SECURITY_TIER1_TIER2_EXAMPLE
+  #   enabled: true # Type: bool. Purpose: Master switch for Row- and Column-Level Security. Defaults to true when `security` is present.
+  #   autoGrantDataformServiceAccount: true # Type: bool. Purpose: Automatically adds `cortex_pipeline_sa_bypass` (`FILTER USING (TRUE)`) on RLS-governed tables so Dataform pipeline service accounts read 100% of upstream rows. Defaults to true. (When `false`, keep removed or renamed policies with `enabled: false` so Cortex can drop them while preserving external policies.)
+  #   pipelineServiceAccount: "dataform-runner@YOUR_REPO_PROJECT_ID.iam.gserviceaccount.com" # Optional. Type: string (service account email, with or without `serviceAccount:` prefix). Purpose: Fallback Dataform execution SA when `deployment.targets[].targetSettings.serviceAccount` is omitted (e.g., default Dataform Service Agent `service-PROJECT_NUMBER@gcp-sa-dataform.iam.gserviceaccount.com`).
+  #   policyTags: # Optional. Type: map[string, string]. Purpose: Reusable logical aliases mapped to Data Catalog Policy Tag URIs (`projects/<project>/locations/<location>/taxonomies/<taxonomy>/policyTags/<tag>`).
+  #     pii_strict: "projects/YOUR_GOVERNANCE_PROJECT_ID/locations/us/taxonomies/1234567890/policyTags/1111111111"
+  #     finance_confidential: "projects/YOUR_GOVERNANCE_PROJECT_ID/locations/us/taxonomies/1234567890/policyTags/2222222222"
+  #   domainRules: # Optional. Type: list. Purpose: Tier 2 domain-wide CLS and RLS rules.
+  #     - name: sap_finance_governance # Type: string. Purpose: Unique domain rule identifier.
+  #       enabled: true # Optional. Type: bool. Purpose: Set to `false` on Day-2 to clear/drop tags and filters managed by this rule. Defaults to true.
+  #       modulePaths: ["cortex.sap.*"] # Optional (at least one of `modulePaths` or `moduleIds` required; AND-ed when both set).
+  #       # moduleIds: ["erp", "sap_universal_journal"] # Optional. Type: list[string]. Purpose: Restrict rule to specific module instances (e.g., multi-instance SAP deployments).
+  #       columnTags: # Optional. Type: list. Purpose: Column Policy Tag rules matched case-insensitively against physical/annotated columns.
+  #         - policyTag: pii_strict # Type: string. Purpose: Key in `data.security.policyTags` or full Policy Tag URI.
+  #           matchExact: ["pernr", "personnel_number_pernr", "smtp_addr", "email_address_smtp_addr"] # Optional. Type: list[string].
+  #           allowTableOverride: true # Optional. Type: bool. Purpose: When `false` (default), Tier 3 cannot replace or clear (`policyTag: null`) this tag or opt out the table.
+  #         - policyTag: finance_confidential
+  #           matchExact: ["hsl"]
+  #           matchSuffix: ["_hsl"] # Optional. Type: list[string]. Purpose: Suffix match (e.g., `amount_in_company_code_currency_hsl`).
+  #           allowTableOverride: false
+  #       mandatoryRowFilters: # Optional. Type: list. Purpose: Domain-wide Row Access Policies AND-conjoined into matching materialized tables (when multiple Tier 2 filters match without Tier 3 `rowAccessPolicies`, their `defaultGrantees` are intersected).
+  #         - name: sap_client_100_lock # Type: string. Purpose: Valid BigQuery Row Access Policy identifier (`^[A-Za-z_][A-Za-z0-9_]*$`).
+  #           enabled: true # Optional. Type: bool. Set to `false` on Day-2 to drop this policy.
+  #           applyIfColumnsExist: ["client_rclnt"] # Type: list[string] (non-empty). Purpose: Rule applies only to materialized tables containing all listed columns.
+  #           defaultGrantees: # Required (non-empty) whenever `enabled: true`. Supported principals: `group:`, `user:`, `serviceAccount:`, `domain:`, `principal://`, `principalSet://`, or `allAuthenticatedUsers`.
+  #             - "group:sap-finance-analysts@example.com"
+  #           filterPredicate: "client_rclnt = '100'" # Type: string. GoogleSQL boolean expression; supports `${ref("binding_or_dataset_id", "lookup_table")}` subqueries targeting materialized tables.
+  #           allowTableOverride: false # Optional. Type: bool. When `false` (default), Tier 3 `inheritDomainFilter: false` cannot bypass this filter. # END_SECURITY_TIER1_TIER2_EXAMPLE
+
+  # ============================================================================
   # SUBSECTION: data.namespaces
-  # Namespaces define logical groupings and mapping paths for data foundation and
-  # product modules. They ensure clean separation of concerns and prevent naming
-  # collisions across different content packages or source specific data models.
-  # Multiple namespace entries can be registered to support modular architectures.
+  # Explicit strict allowlist of active data namespaces in this workspace.
+  # Only namespaces listed under `data.namespaces` are indexed for blueprints
+  # and shared builders (`namespaces: []` is a valid strict-empty allowlist,
+  # whereas omitting the `namespaces` key entirely enables auto-discovery).
+  # A `namespaces:` key left with no entries (all commented out) is rejected.
+  #
+  # - Omit `path` for installed `cortex.namespaces` packages (such as built-in
+  #   `cortex`, `cortex_samples`, `cortex_v6_compatibility`, or third-party
+  #   extension wheels).
+  # - Set `path` (relative to the `config/` directory) for local custom
+  #   namespaces or local fork overrides.
   # ============================================================================
   namespaces:
-    - name: cortex # Type: string. Purpose: Namespace name 
-      path: ../src/data_modules/cortex # Type: string. Purpose: Relative directory path from `config` folder to the parent folder of where namespace modules are located.
-    - name: cortex_samples # Type: string. Purpose: Namespace name 
-      path: ../src/data_modules/cortex_samples # Type: string. Purpose: Relative directory path from `config` folder to the parent folder of where namespace modules are located.
+    - name: cortex
+    - name: cortex_samples
     - name: cortex_v6_compatibility
-      path: ../src/data_modules/cortex_v6_compatibility
-    # Additional namespace entry example:
-    # - name: custom_domain # Type: string. Purpose: Unique logical name identifying the namespace.
-    #   path: ../src/data_modules/custom_domain/modules # Type: string. Purpose: Relative directory path from `config` folder where namespace modules are located.
+    # Installed third-party `cortex.namespaces` extension wheel (no `path`):
+    # - name: partner_erp
+    #
+    # Local custom namespace directory (relative to `config/`):
+    # - name: custom_domain
+    #   path: ../src/data_modules/custom_domain
+    #
+    # Patch individual shipped `cortex` modules without copying the whole
+    # namespace (for example on a wheel install). Entries for the same namespace
+    # are searched in the order listed, so REPLACE the `- name: cortex` entry
+    # above with the two entries below:
+    # - A module found in the override directory replaces the shipped module
+    #   of the same `modulePath` as a whole (files are not merged).
+    # - The second, path-less entry keeps every other shipped `cortex` module
+    #   and builder available. Without it, `cortex` resolves ONLY to the
+    #   override directory and all other shipped modules become unavailable.
+    # - An override `path` that does not exist is a configuration error.
+    # For new or extended data products, prefer a custom namespace instead.
+    # - name: cortex
+    #   path: ../src/data_modules/cortex_override
+    # - name: cortex
 
   # ============================================================================
   # ============================================================================
@@ -50,6 +170,12 @@ data:
     - id: sap_foundation
       projectId: YOUR_TARGET_PROJECT_ID
       datasetId: cortex7_sap_data_foundation
+    - id: sfdc_raw
+      projectId: YOUR_SOURCE_PROJECT_ID
+      datasetId: cortex_sfdc_raw
+    - id: sfdc_foundation
+      projectId: YOUR_TARGET_PROJECT_ID
+      datasetId: cortex7_sfdc_data_foundation
     - id: product_target
       projectId: YOUR_TARGET_PROJECT_ID
       datasetId: cortex7_data_products
@@ -63,13 +189,13 @@ data:
   # ============================================================================
   # SUBSECTION: data.modules
   # The modules section orchestrates the data transformation lifecycle. It is
-  # divided into 'foundation' modules, which clean, conform, and enrich raw source
-  # data, and 'product' modules, which build targeted, high-value analytical data
+  # divided into 'foundations' modules, which clean, conform, and enrich raw source
+  # data, and 'products' modules, which build targeted, high-value analytical data
   # assets and business intelligence ready data products.
   # ============================================================================
   modules:
     # ==========================================================================
-    # SUBSECTION: data.modules.foundation
+    # SUBSECTION: data.modules.foundations
     # Foundational data modules handle the ingestion, cleansing, deduplication,
     # and initial modeling of raw data from external sources into a conformed
     # source specific data layer. These modules provide the core base models upon
@@ -83,11 +209,45 @@ data:
         dataTargetId: sap_foundation # Type: string. Purpose: Reference to the target dataset ID defined in data.datasets.
         moduleSettings: # Type: map. Purpose: Module-specific configuration properties and parameters.
           sapVersion: s4 # Type: string. Purpose: Specific SAP version being ingested (e.g., ecc, s4).
-          mandt: "100" # Type: string. Purpose: SAP client number (mandt) used in table extraction.
+          mandt: "100" # Type: string. Purpose: Required SAP client identifier (MANDT) exposed to downstream modules (used by cortex_v6_compatibility views and cortex-demo). Native cortex.sap.* foundation and product tables are multi-client and do not filter rows by mandt; use data.security rowAccessPolicies or replication filters for single-client isolation.
         # Optional fields for foundation modules:
         # enabled: true # Type: boolean. Purpose: Whether this module instance is enabled during build execution. Defaults to true.
-        # external: false # Type: boolean. Purpose: Whether the foundation is managed externally (prevents target dataset creation). Defaults to false.
-        # tableSettings: "custom_table_settings.yaml" # Type: string. Purpose: Path to custom table settings configuration relative to this config file. If omitted, defaults to src/data_modules/cortex/data_foundation/sap/table_settings.default.yaml. To customize, copy the default file to this config directory and reference it here.
+        # external: false # Type: boolean. Purpose: Controls whether foundation CDC is Cortex-managed or external. Defaults to false.
+        #   - external: false (Internal / Cortex-Managed CDC):
+        #       dataSourceId points to the raw ingestion dataset (e.g., raw SAP replication or Salesforce BigQuery DTS incremental append).
+        #       Cortex Dataform generates CDC merge models (e.g., sap_cdc.js, sfdc_cdc.js) writing deduplicated, current-state tables into dataTargetId.
+        #       Downstream products reference dataTargetId.
+        #   - external: true (External CDC):
+        #       Foundation is managed externally (skips target dataset creation and CDC model generation).
+        #       Downstream products are rewired to reference dataSourceId directly.
+        # tableSettings: "custom_table_settings.yaml" # Type: string. Purpose: Path to custom table settings configuration relative to this config file (mutually exclusive with inlineTableSettings). If omitted, uses src/data_modules/cortex/sap/foundations/sap/table_settings.default.yaml. For foundations, a custom tableSettings file replaces table_settings.default.yaml completely rather than merging — re-diff custom copies against updated defaults on Cortex upgrades.
+        # inlineTableSettings: # Type: map. Purpose: Inline table settings embedded directly in the configuration file. Mutually exclusive with tableSettings.
+        #   common: # BEGIN_SECURITY_FOUNDATION_TIER3_EXAMPLE
+        #     - source:
+        #         tableName: tcurc
+        #   s4:
+        #     - source:
+        #         tableName: acdoca
+        #         isCdc: true
+        #       target:
+        #         tableName: acdoca
+        #         # Tier 3 Foundation security MUST be nested under `target.security` (never at the item root):
+        #         security:
+        #           columnTags:
+        #             pernr:
+        #               policyTag: pii_strict # Alias from `data.security.policyTags` or full Policy Tag URI (`null` clears an overridable Tier 2 tag).
+        #           rowAccessPolicies:
+        #             - name: acdoca_company_code_rls
+        #               enabled: true # Set to `false` on Day-2 to drop this policy cleanly.
+        #               inheritDomainFilter: true # Tight `AND`: conjoins matching Tier 2 `mandatoryRowFilters` with `filterPredicate`.
+        #               grantees:
+        #                 - "group:sap-gl-emea@example.com"
+        #               filterPredicate: "rbukrs IN ('1000', '2000')" # END_SECURITY_FOUNDATION_TIER3_EXAMPLE
+
+      - moduleId: sfdc
+        modulePath: cortex.sfdc.foundations.sfdc
+        dataSourceId: sfdc_raw
+        dataTargetId: sfdc_foundation
 
       # Additional foundation module entry example:
       # - moduleId: ecc_erp # Type: string. Purpose: Unique identifier for the foundation module instance.
@@ -96,27 +256,78 @@ data:
       #   dataTargetId: sap_ecc_foundation # Type: string. Purpose: Reference to the target dataset ID defined in data.datasets.
       #   moduleSettings: # Type: map. Purpose: Module-specific configuration properties and parameters.
       #     sapVersion: ecc # Type: string. Purpose: Specific SAP version being ingested (e.g., ecc, s4).
-      #     mandt: "100" # Type: string. Purpose: SAP client number (mandt) used in table extraction.
+      #     mandt: "100" # Type: string. Purpose: Required SAP client identifier (MANDT) exposed to downstream modules (used by cortex_v6_compatibility views and cortex-demo; native cortex.sap.* tables do not filter rows by mandt).
 
     # ==========================================================================
     # SUBSECTION: data.modules.catalogs
-    # External lakehouse catalogs allow Cortex Framework to ingest external
-    # tables from BigLake Delta Sharing catalogs and shares without physical manifests.
+    # External lakehouse and data-sharing catalogs allow Cortex Framework to ingest
+    # external tables without physical manifests.
+    # Supported types:
+    #   1. lakehouse_delta_share: BigLake Delta Sharing catalogs
+    #   2. analytics_hub: Google Cloud Analytics Hub linked datasets
     # ==========================================================================
-    #catalogs:
-    #  - id: sap_bdc_test_catalog # Type: string. Purpose: Config internal alias ID for referencing the catalog.
-    #    type: lakehouse_delta_share # Type: string. Purpose: Type of the catalog (lakehouse_delta_share).
-    #    bindsNamespaces: [sap_bdc] # Type: list of strings. Purpose: Logical namespace prefixes (e.g. [sap_bdc]) provided by this catalog.
-    #    enabled: true # Type: boolean. Purpose: Whether this catalog is enabled during build execution. Defaults to true.
-    #    connectionSettings:
-    #      catalogId: sap_bdc_catalog # Type: string. Purpose: Physical BigLake catalog ID on GCP.
-    #      projectId: sap_bdc_delta_share # Type: string. Purpose: GCP Project ID hosting the catalog.
-    #      location: europe-west3 # Type: string. Purpose: GCP location for the catalog.
-    #      shares:
-    #        - shareId: sap_bdc_prod_2299 # Type: string. Purpose: Unique identifier for the catalog share.
+    catalogs:
+      # Example 1: BigLake Delta Sharing Catalog
+      - id: sap_bdc_catalog # Type: string. Purpose: Config internal alias ID for referencing the catalog.
+        type: lakehouse_delta_share # Type: string. Purpose: Type of the catalog (lakehouse_delta_share).
+        bindsNamespaces: [sap_bdc] # Type: list of strings. Purpose: Logical namespace prefixes (e.g. [sap_bdc]) provided by this catalog.
+        enabled: false # Type: boolean. Purpose: Whether this catalog is enabled during build execution. Defaults to true.
+        connectionSettings:
+          catalogId: sap_bdc_catalog # Type: string. Purpose: Physical BigLake catalog ID on GCP.
+          projectId: YOUR_BDC_CATALOG_PROJECT_ID # Type: string. Purpose: GCP Project ID hosting the catalog.
+          location: europe-west3 # Type: string. Purpose: GCP location for the catalog.
+          shares:
+            - shareId: purchaseorder # Type: string. Purpose: Unique identifier for the catalog share.
+            - shareId: supplier
+            - shareId: plant
+            - shareId: address
+            - shareId: product
+            - shareId: company
+            - shareId: delivery_header
+            - shareId: delivery_item
+
+      # Example 2: Google Cloud Analytics Hub Linked Dataset (D&B Shipping Insights)
+      - id: ah_dnb_catalog # Type: string. Purpose: Config internal alias ID for referencing the catalog.
+        type: analytics_hub # Type: string. Purpose: Type of the catalog (analytics_hub).
+        bindsNamespaces: [cortex.external.dnb] # Type: list of strings. Purpose: Logical namespace prefixes provided by this catalog.
+        enabled: false # Type: boolean. Purpose: Whether this catalog is enabled during build execution. Defaults to true.
+        connectionSettings:
+          projectId: YOUR_LINKED_DATASET_PROJECT_ID # Type: string. Purpose: GCP Project ID where the linked dataset resides.
+          datasetId: YOUR_LINKED_DATASET_ID # Type: string. Purpose: BigQuery linked dataset ID subscribed from Analytics Hub.
+          location: US # Optional. Type: string. Purpose: BigQuery dataset location (e.g., US, EU, us-central1).
+          listingId: projects/DATA_PROVIDER_PROJECT/locations/US/dataExchanges/EXCHANGE_ID/listings/LISTING_ID # Optional. Type: string. Purpose: Source Analytics Hub listing reference.
+        inlineTableSettings: # Mandatory for Analytics Hub (CatalogTableSettings). Whitelist of tables to discover and declare as sources via 'tables' (common list) and/or 'variants' (variant-specific lists, e.g., s4: [...]).
+          tables:
+            - shipping_insights
+            - company_profile
+            - contact_authority
+          # variants:
+          #   s4:
+          #     - acdoca
+
+      # Example 3: Google Cloud Analytics Hub Linked Dataset (Google WeatherNext)
+      - id: ah_weathernext_catalog # Type: string. Purpose: Config internal alias ID for referencing the catalog.
+        type: analytics_hub # Type: string. Purpose: Type of the catalog (analytics_hub).
+        bindsNamespaces: [cortex.external.weathernext] # Type: list of strings. Purpose: Logical namespace prefixes provided by this catalog.
+        enabled: false # Type: boolean. Purpose: Whether this catalog is enabled during build execution. Defaults to true.
+        connectionSettings:
+          projectId: YOUR_LINKED_DATASET_PROJECT_ID # Type: string. Purpose: GCP Project ID where the linked dataset resides.
+          datasetId: YOUR_WEATHERNEXT_DATASET_ID # Type: string. Purpose: BigQuery linked dataset ID subscribed from Analytics Hub.
+          location: US # Optional. Type: string. Purpose: BigQuery dataset location (e.g., US, EU, us-central1).
+        inlineTableSettings:
+          tables:
+            - weathernext_3_0_0
+
+        # Downstream product modules can bind dependencies to Analytics Hub catalogs:
+        # Option A (1-part concrete catalog ID):
+        #   dependencyBindings:
+        #     dnbAuth: ah_dnb_catalog
+        # Option B (2-part catalog ID with table name):
+        #   dependencyBindings:
+        #     dnbAuth: ah_dnb_catalog.company_profile
 
     # ==========================================================================
-    # SUBSECTION: data.modules.product
+    # SUBSECTION: data.modules.products
     # Data product modules transform foundational data models into specialized,
     # business-ready analytical data assets and reporting marts. Each product module
     # establishes explicit dependencies on foundation or data product modules and deploys to a
@@ -132,17 +343,43 @@ data:
         # Optional fields for product modules (shown once for illustrative purposes):
         # enabled: true # Type: boolean. Purpose: Whether this data product is enabled. Defaults to true.
         # syncToKc: true # Type: boolean. Purpose: Whether this data product is synced to the Knowledge Catalog. Defaults to true.
-        # tableSettings: "custom_table_settings.yaml" # Type: string. Purpose: Path to custom table settings configuration relative to this config file. If omitted, defaults to src/data_modules/cortex/data_product/addresses/table_settings.default.yaml. To customize, copy the default file to this config directory and reference it here.
+        # tableSettings: "custom_table_settings.yaml" # Type: string. Purpose: Path to a sparse custom table settings override file relative to this config file (mutually exclusive with inlineTableSettings). Merged field-by-field onto src/data_modules/cortex/sap/products/accounting_documents/table_settings.default.yaml — include only the tables and fields you want to override rather than copying the full default file, so upstream defaults update cleanly on Cortex upgrades.
       - moduleId: sap_accounts_payable
         modulePath: cortex.sap.products.accounts_payable
         dataTargetId: product_target
         dependencyBindings:
           sapModule: erp
+      - moduleId: sap_accounts_payable_insights
+        modulePath: cortex.sap.products.accounts_payable_insights
+        dataTargetId: product_target
+        dependencyBindings:
+          sapAccountingDocuments: sap_accounting_documents
+          sapAccountsPayable: sap_accounts_payable
+          sapCurrencyConversion: sap_currency_conversion
+          sapFiscalYearVariants: sap_fiscal_year_variants
+          sapGlobalSettings: sap_global_settings
+          sapPurchasingDocuments: sap_purchasing_documents
+          sapVendorInvoices: sap_vendor_invoices
+          sapVendors: sap_vendors
       - moduleId: sap_accounts_receivable
         modulePath: cortex.sap.products.accounts_receivable
         dataTargetId: product_target
         dependencyBindings:
           sapModule: erp
+      - moduleId: sap_accounts_receivable_insights
+        modulePath: cortex.sap.products.accounts_receivable_insights
+        dataTargetId: product_target
+        dependencyBindings:
+          sapAccountingDocuments: sap_accounting_documents
+          # Include sapAccountsReceivableEcc only if sap version is ecc:
+          # sapAccountsReceivableEcc: sap_accounts_receivable
+          # Include sapAccountsReceivableS4 only if sap version is s4:
+          sapAccountsReceivableS4: sap_accounts_receivable
+          sapBillingDocuments: sap_billing_documents
+          sapCurrencyConversion: sap_currency_conversion
+          sapCustomers: sap_customers
+          sapFiscalYearVariants: sap_fiscal_year_variants
+          sapGlobalSettings: sap_global_settings
       - moduleId: sap_addresses
         modulePath: cortex.sap.products.addresses
         dataTargetId: product_target
@@ -228,6 +465,20 @@ data:
         dataTargetId: product_target
         dependencyBindings:
           sapModule: erp
+      - moduleId: sap_financial_statements
+        modulePath: cortex.sap.products.financial_statements
+        dataTargetId: product_target
+        dependencyBindings:
+          # Include sapAccountingDocuments and sapGeneralLedgerItems only if sap version is ecc:
+          # sapAccountingDocuments: sap_accounting_documents
+          # sapGeneralLedgerItems: sap_general_ledger_items
+          sapCurrencyConversion: sap_currency_conversion
+          sapFinancialStatementStructureVersions: sap_financial_statement_structure_versions
+          sapFiscalYearVariants: sap_fiscal_year_variants
+          sapGeneralLedgerAccounts: sap_general_ledger_accounts
+          sapGlobalSettings: sap_global_settings
+          # Include sapUniversalJournal only if sap version is s4:
+          sapUniversalJournal: sap_universal_journal
       - moduleId: sap_fiscal_year_variants
         modulePath: cortex.sap.products.fiscal_year_variants
         dataTargetId: product_target
@@ -375,6 +626,100 @@ data:
         dataTargetId: product_target
         dependencyBindings:
           sapModule: erp
+      # --- Salesforce Data Products ---
+      - moduleId: sfdc_accounts
+        modulePath: cortex.sfdc.products.accounts
+        dataTargetId: product_target
+        dependencyBindings:
+          sfdcModule: sfdc
+      - moduleId: sfdc_activities
+        modulePath: cortex.sfdc.products.activities
+        dataTargetId: product_target
+        dependencyBindings:
+          sfdcModule: sfdc
+      - moduleId: sfdc_assets
+        modulePath: cortex.sfdc.products.assets
+        dataTargetId: product_target
+        dependencyBindings:
+          sfdcModule: sfdc
+      - moduleId: sfdc_campaigns
+        modulePath: cortex.sfdc.products.campaigns
+        dataTargetId: product_target
+        dependencyBindings:
+          sfdcModule: sfdc
+      - moduleId: sfdc_case_management
+        modulePath: cortex.sfdc.products.case_management
+        dataTargetId: product_target
+        dependencyBindings:
+          sfdcAccounts: sfdc_accounts
+          sfdcCases: sfdc_cases
+          sfdcConfiguration: sfdc_configuration
+          sfdcContacts: sfdc_contacts
+      - moduleId: sfdc_cases
+        modulePath: cortex.sfdc.products.cases
+        dataTargetId: product_target
+        dependencyBindings:
+          sfdcModule: sfdc
+      - moduleId: sfdc_configuration
+        modulePath: cortex.sfdc.products.configuration
+        dataTargetId: product_target
+        dependencyBindings:
+          sfdcModule: sfdc
+      - moduleId: sfdc_contacts
+        modulePath: cortex.sfdc.products.contacts
+        dataTargetId: product_target
+        dependencyBindings:
+          sfdcModule: sfdc
+      - moduleId: sfdc_currency_and_conversion
+        modulePath: cortex.sfdc.products.currency_and_conversion
+        dataTargetId: product_target
+        dependencyBindings:
+          sfdcModule: sfdc
+      - moduleId: sfdc_leads
+        modulePath: cortex.sfdc.products.leads
+        dataTargetId: product_target
+        dependencyBindings:
+          sfdcModule: sfdc
+      - moduleId: sfdc_leads_capture_conversions
+        modulePath: cortex.sfdc.products.leads_capture_conversions
+        dataTargetId: product_target
+        dependencyBindings:
+          sfdcAccounts: sfdc_accounts
+          sfdcActivities: sfdc_activities
+          sfdcConfiguration: sfdc_configuration
+          sfdcContacts: sfdc_contacts
+          sfdcCurrencyAndConversion: sfdc_currency_and_conversion
+          sfdcLeads: sfdc_leads
+          sfdcOpportunities: sfdc_opportunities
+      - moduleId: sfdc_opportunities
+        modulePath: cortex.sfdc.products.opportunities
+        dataTargetId: product_target
+        dependencyBindings:
+          sfdcModule: sfdc
+      - moduleId: sfdc_opportunity_pipeline
+        modulePath: cortex.sfdc.products.opportunity_pipeline
+        dataTargetId: product_target
+        dependencyBindings:
+          sfdcAccounts: sfdc_accounts
+          sfdcConfiguration: sfdc_configuration
+          sfdcCurrencyAndConversion: sfdc_currency_and_conversion
+          sfdcOpportunities: sfdc_opportunities
+          sfdcProductsAndPricing: sfdc_products_and_pricing
+      - moduleId: sfdc_products_and_pricing
+        modulePath: cortex.sfdc.products.products_and_pricing
+        dataTargetId: product_target
+        dependencyBindings:
+          sfdcModule: sfdc
+      - moduleId: sfdc_sales_activities
+        modulePath: cortex.sfdc.products.sales_activities
+        dataTargetId: product_target
+        dependencyBindings:
+          sfdcAccounts: sfdc_accounts
+          sfdcActivities: sfdc_activities
+          sfdcContacts: sfdc_contacts
+          sfdcCurrencyAndConversion: sfdc_currency_and_conversion
+          sfdcLeads: sfdc_leads
+          sfdcOpportunities: sfdc_opportunities
       # --- Cortex Samples ---
       # Samples of consumption products composed with multiple source-aligned data products
       # Note: Uncomment or enable the `enabled: true` flag if you want to deploy the solution samples
@@ -396,7 +741,29 @@ data:
           sapPurchasingDocuments: sap_purchasing_documents
           sapPurchasingOrganizationalStructure: sap_purchasing_organizational_structure
           sapVendors: sap_vendors
-        dataTargetId: samples_target           
+        dataTargetId: samples_target
+      - moduleId: supplier_plant_weather_risk_insights
+        enabled: false
+        modulePath: cortex_samples.sap_bdc.products.supplier_plant_weather_risk_insights
+        dependencyBindings:
+          sapBdcPurchaseOrder: sap_bdc_catalog.purchaseorder
+          sapBdcSupplier: sap_bdc_catalog.supplier
+          sapBdcPlant: sap_bdc_catalog.plant
+          sapBdcAddress: sap_bdc_catalog.address
+          sapBdcProduct: sap_bdc_catalog.product
+          sapBdcCompany: sap_bdc_catalog.company
+          sapBdcDeliveryHeader: sap_bdc_catalog.delivery_header
+          sapBdcDeliveryItem: sap_bdc_catalog.delivery_item
+          weatherNext: ah_weathernext_catalog.weathernext_3_0_0
+        dataTargetId: samples_target
+      - moduleId: supplier_inbound_delivery_weather_risk_insights
+        enabled: false
+        modulePath: cortex_samples.sap_bdc.products.supplier_inbound_delivery_weather_risk_insights
+        dependencyBindings:
+          supplierPlantWeatherRiskInsights: supplier_plant_weather_risk_insights
+          dnbShipping: ah_dnb_catalog.shipping_insights
+          weatherNext: ah_weathernext_catalog.weathernext_3_0_0
+        dataTargetId: samples_target
       # --- Cortex 6 Compatibility Products ---
       # Each module type has optional moduleSettings to parameterize the queries.
       # Enable the module by setting enabled: true when porting from Cortex v6 to Cortex v7.
@@ -419,6 +786,10 @@ data:
           paymentDocTypes: ['KZ', 'ZP']
           # Transaction key (KTOSL) for cash discounts. (Default: 'SKE')
           cashDiscountTransactionKey: 'SKE'
+          # RBKP.RBSTAT values treated as parked supplier invoices. (Default: ['A', 'B'])
+          parkedInvoiceStatuses: ['A', 'B']
+          # FI Document Types (BLART) counted as supplier invoices / credit memos. (Default: ['RE', 'RN', 'KR', 'KG', 'RA'])
+          invoiceDocTypes: ['RE', 'RN', 'KR', 'KG', 'RA']
       - moduleId: sap_cortex_v6_compatibility_finance
         modulePath: cortex_v6_compatibility.sap.products.finance
         enabled: false
@@ -430,12 +801,13 @@ data:
         moduleSettings:
           # Target currencies for financial statements. (Default: ['USD'])
           targetCurrencies: ['USD']
+          # Optional single target currency override for AccountingDocumentsReceivable (defaults to first of targetCurrencies, else 'USD').
+          # receivablesTargetCurrency: 'USD'
           # Exchange rate type. (Default: 'M')
           rateType: 'M'
-          # Financial Statement Version (FSV) Hierarchy Name (hiername). (Default: 'FPA1')
-          fsvHierarchyName: 'FPA1'
-          # Chart of Accounts used in FSV mapping (chartofaccounts). (Default: 'YCOA')
-          fsvChartOfAccounts: 'YCOA'
+          # Optional language keys override for text descriptions (e.g. 'E' for English, 'S' for Spanish).
+          # Defaults when omitted: ['E'] for balance_sheet/profit_and_loss, ['E', 'S'] for flattened hierarchies.
+          # languages: ['E']
           # Controlling Area subclass used for Profit Center hierarchy mapping. (Default: 'A000')
           profitCenterHierarchySubclass: 'A000'
           # Controlling Area subclass used for Cost Center hierarchy mapping. (Default: 'A000')
@@ -454,6 +826,8 @@ data:
           targetCurrencies: ['USD']
           # Exchange rate type. (Default: 'M')
           rateType: 'M'
+          # Supported language keys for text descriptions. (Default: ['E'])
+          languages: ['E']
       - moduleId: sap_cortex_v6_compatibility_master_data
         modulePath: cortex_v6_compatibility.sap.products.master_data
         enabled: false
@@ -461,13 +835,6 @@ data:
         dependencyBindings:
           sapModule: erp
         dataTargetId: cortex_v6_compatibility_target
-        moduleSettings:
-          # Target currencies for currency conversion MD views. (Default: ['USD'])
-          targetCurrencies: ['USD']
-          # Exchange rate type. (Default: 'M')
-          rateType: 'M'
-          # Supported language keys for text description joins (e.g. 'E' for English, 'S' for Spanish). (Default: ['E'])
-          languages: ['E', 'S']
       - moduleId: sap_cortex_v6_compatibility_purchasing
         modulePath: cortex_v6_compatibility.sap.products.purchasing
         enabled: false
@@ -481,6 +848,8 @@ data:
           targetCurrencies: ['USD']
           # Exchange rate type. (Default: 'M')
           rateType: 'M'
+          # Supported language keys for vendor performance text descriptions. (Default: ['E', 'S'])
+          languages: ['E', 'S']
       - moduleId: sap_cortex_v6_compatibility_sales
         modulePath: cortex_v6_compatibility.sap.products.sales
         enabled: false
@@ -490,19 +859,37 @@ data:
           sapMasterData: sap_cortex_v6_compatibility_master_data
         dataTargetId: cortex_v6_compatibility_target
         moduleSettings:
-          # Target currencies for sales KPIs. (Default: ['USD'])
-          targetCurrencies: ['USD']
-          # Exchange rate type. (Default: 'M')
-          rateType: 'M'
+          # Supported language keys for sales text descriptions. (Default: ['E'])
+          languages: ['E']
 
-# Deployment configuration.
-
-      # Additional data product module entry example:
-      # - moduleId: custom_sales_analytics # Type: string. Purpose: Unique identifier for the data product instance.
-      #   modulePath: cortex.sap.products.custom_sales # Type: string. Purpose: Type identifier of the data product (namespaced).
+      # Additional data product module entry example (including Tier 3 `security` overrides in `inlineTableSettings` or custom `tableSettings`):
+      # - moduleId: sap_universal_journal_custom # Type: string. Purpose: Unique identifier for the data product instance.
+      #   modulePath: cortex.sap.products.universal_journal # Type: string. Purpose: Type identifier of the data product (namespaced).
       #   dataTargetId: product_target # Type: string. Purpose: Reference to the target dataset ID defined in data.datasets.
       #   dependencyBindings: # Type: map. Purpose: Mapping of required module dependencies.
       #     sapModule: erp # Type: string. Purpose: Module moduleId (foundation or data product) satisfying this dependency.
+      #   inlineTableSettings: # Or create a sparse override YAML next to this config containing only overridden tables/fields and reference via `tableSettings: "universal_journal_table_settings.yaml"` (product settings merge per table/field onto `table_settings.default.yaml`; do not copy the full default file).
+      #     s4: # BEGIN_SECURITY_PRODUCT_TIER3_EXAMPLE
+      #       universal_journal_entry_line_items:
+      #         materializationType: incremental # Note: Direct RLS/CLS applies to `table` and `incremental` models (`view` models reject explicit `security`). Governed `incremental` models compile as zero-fail-open Dataform `operations`; when triggering a CLI full reload, pass `--full-refresh --vars=cortex_full_refresh=true` (or `--vars=cortex_full_refresh=<table>`).
+      #         security:
+      #           enabled: true # Set to `false` on Day-2 (when `allowTableOverride: true` permits) to drop all Row Access Policies and clear column Policy Tags on this table.
+      #           columnTags:
+      #             personnel_number_pernr:
+      #               policyTag: null # Explicitly opts out an overridable Tier 2 tag (`allowTableOverride: true`) and clears any existing tag on BigQuery.
+      #           rowAccessPolicies:
+      #             - name: emea_company_code_scope
+      #               enabled: true # Set to `false` on Day-2 to drop this policy without opening a fail-open window on sibling policies.
+      #               inheritDomainFilter: true # Tight `AND` with matching Tier 2 `mandatoryRowFilters` (`false` replaces overridable Tier 2 filters while keeping `allowTableOverride: false` filters).
+      #               grantees:
+      #                 - "group:emea-controllers@example.com"
+      #               # `${ref("<bindingKey_or_datasetId>", "<table>")}` resolves to Dataform `ctx.ref(...)` (target must be a materialized table, never a view):
+      #               filterPredicate: >-
+      #                 company_code_rbukrs IN (
+      #                   SELECT company_code
+      #                   FROM ${ref("sec_entitlements", "user_company_entitlements")}
+      #                   WHERE user_email = SESSION_USER()
+      #                 ) # END_SECURITY_PRODUCT_TIER3_EXAMPLE
 
 # ==============================================================================
 # SECTION: deployment
@@ -520,4 +907,90 @@ deployment:
         repositoryName: cortex-repository # Type: string. Purpose: Name of the Dataform repository.
         workspaceName: dev # Type: string. Purpose: Name of the Dataform workspace used for compilation.
         # Optional fields for deployment targets:
-        # serviceAccount: "example@example.com" # Type: string. Purpose: Default service account email for Dataform repository execution.
+        # serviceAccount: "example@example.com" # Type: string (service account email, with or without `serviceAccount:` prefix). Purpose: Default service account email for Dataform repository execution.
+        # ignoredPaths: # Type: list of strings. Purpose: Paths (directories or files) to ignore during deployment reconciliation. Defaults to ["definitions/custom"]. Set to [] to ignore nothing.
+        #   - definitions/custom
+
+    # Additional deployment target example: Protocol-agnostic Git deployer
+    # - type: git # Type: string. Purpose: Specify a Git target.
+    #   enabled: false # Type: boolean. Purpose: Whether this deployment target is enabled.
+    #   targetSettings:
+    #     repositoryUrl: "git@github.com:my-org/cortex-data-pipelines.git" # Type: string. Target repository URL (SSH, HTTPS, or local).
+    #     branch: "main" # Type: string. Target branch (defaults to "main").
+    #     targetDir: "dataform/sap" # Type: string. Relative target subdirectory (defaults to "" -> repo root).
+    #     commitMessage: "Deploy Cortex Framework artifacts {timestamp}" # Type: string. Commit message (supports {timestamp} UTC placeholder; defaults to "Deploy Cortex Framework artifacts {timestamp}").
+    #     authorEmail: "cortex-ci@my-org.com" # Type: string (optional when `git config user.email` or both GIT_AUTHOR_EMAIL and GIT_COMMITTER_EMAIL are set; otherwise required at deploy time, with no default fallback). Commit author and committer email.
+    #     authorName: "Cortex Deployer" # Type: string (optional). Commit author and committer display name (defaults to GIT_AUTHOR_NAME/GIT_COMMITTER_NAME or `git config user.name`, falling back to "Cortex Deployer").
+    #     push: true # Type: boolean. Push to remote (false for dry-run staging).
+    #     ignorePatterns: # Type: list of files/directories as glob patterns. Protected from modification during reconciliation (defaults to []).
+    #       - ".git*"
+    #       - "README.md"
+    #     auth:
+    #       # Specify either credentialsEnvVar OR credentialsPath (mutually exclusive)
+    #       credentialsEnvVar: "DEPLOY_CREDENTIALS" # Type: string. Env var holding SSH key or HTTPS token.
+    #       # credentialsPath: "~/.ssh/id_deploy" # Type: string. Path to SSH key or HTTPS token file.
+    #       strictHostKeyChecking: true # Type: boolean. Whether to enforce SSH host key verification.
+    #       allowSystemAuth: true # Type: boolean. Fallback to host SSH agent or credential helper.
+
+# ==============================================================================
+# SECTION: conversationalAnalytics (Optional)
+# Configures BigQuery Conversational Analytics Data Agents
+# grounded on Cortex Data Products. Agents are provisioned and synchronized in
+# `buildEnvironment.buildProjectId` (in `conversationalAnalytics.location` or
+# `data.bigQueryLocation`) via the `cortex-create-ca-agents` CLI after target BigQuery
+# tables/views are deployed. Each agent can be configured either via an external
+# YAML file (`agentSettings`) or inline (`inlineAgentSettings`).
+# ==============================================================================
+# conversationalAnalytics:
+#   enabled: true # Type: boolean. Purpose: Master switch to enable or disable Conversational Analytics agent provisioning. Defaults to true.
+#   location: global # Optional. Type: string. Purpose: GCP location for Conversational Analytics Data Agents (e.g., `global`, `us`, `eu`, `us-east4`, `europe-west2`). Use `global` to surface agents in BigQuery Agents Hub UI; defaults to `data.bigQueryLocation` when omitted.
+#   agents:
+#     # Pre-built Cortex Agent Templates (`agentSettings` external YAML files)
+#     # Enabled by default when uncommented (all required SAP Finance products are enabled above).
+#     - agentId: cortex-sap-financial-analysis-agent # Type: string. Purpose: Unique GCP DataAgent resource ID (1-63 chars: lowercase letters, digits, hyphens; must start with a letter and not end with a hyphen).
+#       enabled: true # Type: boolean. Purpose: Whether this agent is enabled during `cortex-create-ca-agents` sync. Defaults to true.
+#       displayName: "Financial Analysis Agent" # Optional when `displayName` is defined inside `agentSettings`. Type: string. Purpose: Human-readable display name (1-256 chars).
+#       contextVersion: published # Type: string. Purpose: Target context version to populate on the DataAgent (`published` or `staging`). Defaults to `published`.
+#       agentSettings: "../src/agents/cortex/sap/financial_analysis/agent_settings.yaml" # Type: string. Purpose: Path to an external agent settings YAML file (relative to `config/` or repo root, or resolved from the installed `cortex` package). Mutually exclusive with `inlineAgentSettings`.
+#
+#     # Requires enabling `sap_sales_performance` (`cortex_samples`) plus the SAP & Salesforce products in `data.modules.products`.
+#     - agentId: cortex-sales-revenue-forecast-assistant
+#       enabled: false # Set to `true` after enabling `sap_sales_performance` (`cortex_samples`) above.
+#       displayName: "Sales Performance & Revenue Forecast Assistant"
+#       contextVersion: published
+#       agentSettings: "../src/agents/cortex/sap_sfdc/sales_performance_revenue_forecast/agent_settings.yaml"
+#
+#     # Requires enabling `supplier_plant_weather_risk_insights` and `supplier_inbound_delivery_weather_risk_insights` (`cortex_samples`) and their BDC / WeatherNext / D&B catalogs.
+#     - agentId: cortex-sap-inbound-logistics-risk-analyst
+#       enabled: false # Set to `true` after enabling the `sap_bdc_catalog`, `ah_weathernext_catalog`, and `ah_dnb_catalog` catalogs and weather-risk sample products above.
+#       displayName: "SAP Inbound Logistics Risk Agent"
+#       contextVersion: published
+#       agentSettings: "../src/agents/cortex/sap_bdc/inbound_logistics_risk/agent_settings.yaml"
+#
+#     # Note: Custom agents can also be configured inline directly in config.yaml
+#     # using `inlineAgentSettings` instead of an external `agentSettings` YAML file.
+
+# ==============================================================================
+# SECTION: gemini (Optional)
+# Scopes Gemini Application and A2A agent registration (distinct from
+# `conversationalAnalytics`, which manages BigQuery Data Agents). Registers
+# Conversational Analytics Data Agents into a Gemini Application (and optionally
+# creates the App on demand with `--create-app`) via `cortex-register-gemini-agents`.
+# ==============================================================================
+# gemini:
+#   enabled: true
+#   app:
+#     appId: cortex-gemini-assistant
+#     displayName: "Cortex Gemini Assistant" # Required when creating the App (`--create-app`); optional when only registering agents.
+#     # location: global # Optional: defaults to `data.bigQueryLocation` (lowercased).
+#     companyName: "Example Corp"
+#   agents:
+#     - agentId: cortex-sap-financial-analysis-agent
+#       enabled: true
+#       # displayName: "Financial Analysis Agent" # Optional: defaults to the Conversational Analytics agent `displayName`.
+#     - agentId: cortex-sales-revenue-forecast-assistant
+#       enabled: false # Enable after setting `enabled: true` on `cortex-sales-revenue-forecast-assistant` above.
+#       # displayName: "Sales Performance & Revenue Forecast Assistant"
+#     - agentId: cortex-sap-inbound-logistics-risk-analyst
+#       enabled: false # Enable after setting `enabled: true` on `cortex-sap-inbound-logistics-risk-analyst` above.
+#       # displayName: "SAP Inbound Logistics Risk Agent"

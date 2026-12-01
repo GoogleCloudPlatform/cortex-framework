@@ -18,9 +18,9 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   of Client (System) and Purchasing Organization, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: purchasing_organization_ekorg
-    description: Purchasing Organization, PK
+    description: Purchasing Organization
   - name: purchasing_organization_text_ekotx
     description: Description of Purchasing Organization
   - name: company_code_bukrs

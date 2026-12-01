@@ -13,16 +13,16 @@
 # limitations under the License.
 
 description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance
-  domain and provides Ledger Master details containing ledger characteristics and language-specific names
-  The data is captured at the granularity of system default keys, ensuring a unique audit trail for every
-  record.
+  domain and provides Ledger Master details containing ledger characteristics and language-specific names.
+  The data is captured at the granularity of Client (System), Ledger, and Language Key, ensuring a unique
+  audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: ledger_rldnr
-    description: Ledger, PK
+    description: Ledger
   - name: language_key_langu
-    description: Language Key, PK
+    description: Language Key
   - name: ledger_name_name
     description: Ledger Name
   - name: ledger_currency_gcurr

@@ -22,7 +22,7 @@ ecc:
       value: sap_mm
     - key: data_class
       value: transactional
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, 
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product,
         transactional, daily]
   material_movement_types:
     materializationType: incremental
@@ -33,7 +33,7 @@ ecc:
       value: sap_mm
     - key: data_class
       value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
       monthly]
 s4:
   material_documents:
@@ -45,7 +45,7 @@ s4:
       value: sap_mm
     - key: data_class
       value: transactional
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, 
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product,
         transactional, daily]
   material_movement_types:
     materializationType: incremental
@@ -56,5 +56,5 @@ s4:
       value: sap_mm
     - key: data_class
       value: masterdata
-    dataformTags: [sap, supply_chain, source_aligned_product, sap_mm, masterdata,
+    dataformTags: [sap, supply_chain, sap_mm, source_aligned_product, masterdata,
       monthly]

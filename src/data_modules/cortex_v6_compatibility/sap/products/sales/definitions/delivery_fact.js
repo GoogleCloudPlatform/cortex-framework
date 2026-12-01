@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const materializationType = tableConfig.materializationType || "table";
 const publishConfig = publish_config.getPublishConfig(
@@ -28,7 +29,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("delivery_fact", { ...publishConfig, name: "DeliveryFact" }).query(
+publisher.publish("delivery_fact", publishConfig).query(
   (ctx) => `
 (SELECT
   LIPS.*,
@@ -52,7 +53,7 @@ publish("delivery_fact", { ...publishConfig, name: "DeliveryFact" }).query(
   MaterialsMD.MaterialGroup_MATKL AS MaterialGroup,
   
   -- Plant Dimensions
-  PlantsMD.Name_NAME1 AS PlantName,
+  COALESCE(NULLIF(TRIM(PlantsMD.Name_NAME1), ''), PlantsMD.Name2_NAME2) AS PlantName,
   PlantsMD.City_ORT01 AS PlantCity,
   PlantsMD.CountryKey_LAND1 AS PlantCountry
   

@@ -1,0 +1,186 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: 'Pre-aggregated Salesforce sales activities, rep performance ranking, and pipeline hygiene overview across Opportunities and Leads by creation date, country, industry, and owner, providing win and conversion rates, activity efficiency, touch cadence, multi-channel activity mix, meeting and call time investment, SLA adherence, buying-committee coverage, corporate-currency revenue at risk, and lead conversion outreach KPIs.'
+fields:
+  - name: overview_id
+    description: 'Deterministic Surrogate Primary Key Representing the Unique Combination of All 9 Cohort Dimensions'
+  - name: source_list
+    description: 'Entity Domain of the Aggregated Row (Opportunity or Lead)'
+  - name: country
+    description: 'Billing Country of the Account on the Opportunity or Country of the Lead'
+  - name: industry
+    description: 'Primary Industry of the Account on the Opportunity or Industry of the Lead'
+  - name: owner_name
+    description: 'Full Display Name of the Opportunity Owner or Lead Owner'
+  - name: opportunity_owner_id
+    description: 'Identifier of the User Who Owns the Opportunity'
+  - name: lead_owner_id
+    description: 'Identifier of the User or Queue Who Owns the Lead'
+  - name: created_date
+    description: 'First Calendar Day of the Creation Month of the Opportunity or Lead'
+  - name: created_month
+    description: 'Calendar Month Number (1 to 12) of the Opportunity or Lead Creation Date'
+  - name: created_quarter
+    description: 'Calendar Quarter Number (1 to 4) of the Opportunity or Lead Creation Date'
+  - name: created_year
+    description: 'Four-Digit Calendar Year of the Opportunity or Lead Creation Date'
+  - name: num_of_opportunities
+    description: 'Total Count of Opportunities in the Grouping Bucket'
+  - name: num_of_opportunities_with_activities
+    description: 'Count of Opportunities with at Least One Completed Sales Activity'
+  - name: num_of_opportunities_without_activities
+    description: 'Count of Opportunities with Zero Completed Sales Activities'
+  - name: num_of_open_opportunities_without_activities
+    description: 'Count of Open Opportunities with Zero Completed Sales Activities'
+  - name: num_of_opportunity_activities
+    description: 'Total Count of Completed Sales Activities Linked to Opportunities'
+  - name: num_of_activities_on_open_opportunities
+    description: 'Count of Completed Sales Activities Linked to Open Opportunities'
+  - name: num_of_open_opportunities
+    description: 'Count of Open Opportunities in the Cohort'
+  - name: num_of_activities_on_won_opportunities
+    description: 'Count of Completed Sales Activities Linked to Closed-Won Opportunities'
+  - name: num_of_won_opportunities
+    description: 'Count of Closed-Won Opportunities in the Cohort'
+  - name: num_of_activities_on_lost_opportunities
+    description: 'Count of Completed Sales Activities Linked to Closed-Lost Opportunities'
+  - name: num_of_lost_opportunities
+    description: 'Count of Closed-Lost Opportunities in the Cohort'
+  - name: opportunity_win_rate_percentage
+    description: 'Win Rate Percentage Across Closed Opportunities Owned by the Sales Representative'
+  - name: opportunity_activity_coverage_percentage
+    description: 'Percentage of Opportunities in the Cohort That Have at Least One Completed Sales Activity'
+  - name: avg_activities_per_opportunity
+    description: 'Average Number of Completed Sales Activities per Opportunity'
+  - name: avg_activities_per_won_opportunity
+    description: 'Average Number of Completed Sales Activities per Closed-Won Opportunity'
+  - name: won_revenue_per_completed_activity
+    description: 'Closed-Won Corporate-Currency Revenue Generated per Completed Sales Activity'
+  - name: num_of_neglected_opportunities
+    description: 'Count of Open Opportunities Exceeding the Configured Inactivity Threshold'
+  - name: num_of_overdue_opportunities
+    description: 'Count of Open Opportunities Whose Target Close Date Is in the Past'
+  - name: num_of_opportunities_with_overdue_tasks
+    description: 'Count of Opportunities Carrying at Least One Overdue Open Task'
+  - name: num_of_single_threaded_open_opportunities
+    description: 'Count of Open Opportunities Engaged with at Most the Configured Single-Threaded Contact Threshold'
+  - name: num_of_open_opportunities_missing_decision_maker
+    description: 'Count of Open Opportunities Lacking a Configured Decision Maker Contact Role'
+  - name: total_opportunity_contact_role_count
+    description: 'Total Count of Active Buying-Committee Contact Roles Across All Opportunities in the Cohort'
+  - name: avg_contact_roles_per_opportunity
+    description: 'Average Number of Buying-Committee Contact Roles Linked per Opportunity'
+  - name: num_of_buying_committee_activities
+    description: 'Count of Completed Sales Activities That Directly Engaged a Buying-Committee Member'
+  - name: num_of_owner_performed_opportunity_activities
+    description: 'Count of Completed Sales Activities Performed Directly by the Opportunity Owner'
+  - name: num_of_open_opportunity_activities
+    description: 'Total Count of Open or In-Progress Activities Linked to Opportunities'
+  - name: num_of_overdue_opportunity_activities
+    description: 'Total Count of Overdue Open Activities Linked to Opportunities'
+  - name: num_of_high_priority_opportunity_activities
+    description: 'Total Count of High-Priority Tasks Linked to Opportunities'
+  - name: num_of_opportunity_events
+    description: 'Total Count of Completed Calendar Meetings Linked to Opportunities'
+  - name: num_of_opportunity_tasks
+    description: 'Total Count of Completed Tasks Linked to Opportunities'
+  - name: num_of_opportunity_calls
+    description: 'Total Count of Completed Phone and CTI Call Activities Linked to Opportunities'
+  - name: num_of_opportunity_emails
+    description: 'Total Count of Completed Email Activities Linked to Opportunities'
+  - name: total_opportunity_event_duration_minutes
+    description: 'Total Duration in Minutes of Completed Calendar Meetings Linked to Opportunities'
+  - name: total_opportunity_call_duration_seconds
+    description: 'Total Duration in Seconds of Completed Phone and CTI Calls Linked to Opportunities'
+  - name: total_opportunity_task_days_to_complete
+    description: 'Total Number of Calendar Days Elapsed to Complete Tasks Across Opportunities in the Cohort'
+  - name: avg_opportunity_task_days_to_complete
+    description: 'Average Number of Calendar Days Required to Complete Tasks on Opportunities'
+  - name: total_opportunities_value
+    description: 'Total Corporate-Currency Sale Value of All Opportunities in the Bucket'
+  - name: total_open_opportunities_value
+    description: 'Total Corporate-Currency Sale Value of Open Opportunities in the Bucket'
+  - name: total_won_opportunities_value
+    description: 'Total Corporate-Currency Sale Value of Closed-Won Opportunities in the Bucket'
+  - name: total_lost_opportunities_value
+    description: 'Total Corporate-Currency Sale Value of Closed-Lost Opportunities in the Bucket'
+  - name: total_neglected_open_opportunities_value
+    description: 'Corporate-Currency Sale Value of Open Opportunities Exceeding the Configured Inactivity Threshold'
+  - name: total_overdue_open_opportunities_value
+    description: 'Corporate-Currency Sale Value of Open Opportunities Past Their Target Close Date'
+  - name: total_unworked_open_opportunities_value
+    description: 'Corporate-Currency Sale Value of Open Opportunities with Zero Completed Sales Activities'
+  - name: total_single_threaded_open_opportunities_value
+    description: 'Corporate-Currency Sale Value of Open Opportunities Engaged with at Most the Configured Single-Threaded Contact Threshold'
+  - name: total_open_opportunities_missing_decision_maker_value
+    description: 'Corporate-Currency Sale Value of Open Opportunities Lacking a Decision Maker Role'
+  - name: num_of_lead_activities
+    description: 'Total Count of Completed Sales Activities Linked to Leads'
+  - name: num_of_leads
+    description: 'Total Count of Leads in the Grouping Bucket'
+  - name: num_of_leads_with_activities
+    description: 'Count of Leads with at Least One Completed Sales Activity'
+  - name: num_of_unworked_leads
+    description: 'Count of Leads with Zero Completed Sales Activities'
+  - name: num_of_hot_leads
+    description: 'Count of Leads Matching the Configured Hot Lead Ratings'
+  - name: num_of_unworked_hot_leads
+    description: 'Count of Unconverted Leads Matching the Configured Hot Lead Ratings with Zero Completed Sales Activities'
+  - name: num_of_converted_leads
+    description: 'Count of Converted Leads in the Cohort'
+  - name: num_of_activities_for_converted_leads
+    description: 'Count of Completed Sales Activities Logged Against Converted Leads'
+  - name: num_of_unqualified_leads
+    description: 'Count of Leads Matching the Configured Unqualified Lead Statuses in the Cohort'
+  - name: num_of_activities_for_unqualified_leads
+    description: 'Count of Completed Sales Activities Logged Against Leads Matching the Configured Unqualified Lead Statuses'
+  - name: lead_conversion_rate_percentage
+    description: 'Percentage of Leads in the Cohort That Converted Into an Account, Contact, or Opportunity'
+  - name: lead_activity_coverage_percentage
+    description: 'Percentage of Leads in the Cohort That Have at Least One Completed Outreach Activity'
+  - name: avg_activities_per_lead
+    description: 'Average Number of Completed Outreach Activities per Lead'
+  - name: avg_activities_per_converted_lead
+    description: 'Average Number of Completed Outreach Activities per Converted Lead'
+  - name: num_of_open_lead_activities
+    description: 'Total Count of Open or In-Progress Activities Linked to Leads'
+  - name: num_of_overdue_lead_activities
+    description: 'Total Count of Overdue Open Activities Linked to Leads'
+  - name: num_of_high_priority_lead_activities
+    description: 'Total Count of High-Priority Tasks Linked to Leads'
+  - name: num_of_lead_events
+    description: 'Total Count of Completed Calendar Meetings Linked to Leads'
+  - name: num_of_lead_tasks
+    description: 'Total Count of Completed Tasks Linked to Leads'
+  - name: num_of_lead_calls
+    description: 'Total Count of Completed Phone and CTI Call Activities Linked to Leads'
+  - name: num_of_lead_emails
+    description: 'Total Count of Completed Email Activities Linked to Leads'
+  - name: total_lead_event_duration_minutes
+    description: 'Total Duration in Minutes of Completed Calendar Meetings Linked to Leads'
+  - name: total_lead_call_duration_seconds
+    description: 'Total Duration in Seconds of Completed Phone and CTI Calls Linked to Leads'
+  - name: total_lead_task_days_to_complete
+    description: 'Total Number of Calendar Days Elapsed to Complete Tasks Across Leads in the Cohort'
+  - name: avg_lead_task_days_to_complete
+    description: 'Average Number of Calendar Days Required to Complete Tasks on Leads'
+  - name: total_lead_response_days
+    description: 'Total Number of Calendar Days from Lead Creation to First Outreach Activity Across Leads in the Cohort'
+  - name: avg_lead_response_days
+    description: 'Average Number of Calendar Days from Lead Creation to First Outreach Activity'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -34,12 +35,12 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 SELECT
   t881.mandt AS client_mandt,
   t881.rldnr AS ledger_rldnr,
-  t881t.langu AS language_key_langu,
+  COALESCE(t881t.langu, '') AS language_key_langu,
   t881t.name AS ledger_name_name,
   t881.gcurr AS ledger_currency_gcurr,
   t881.class AS ledger_class_class,
@@ -95,4 +96,14 @@ ${sql_helper.buildDynamicWhere([
   incremental.getFilter(ctx, ["t881", "t881t"])
 ])}
 `
+).postOps((ctx) =>
+  materializationType === "incremental" && ctx.incremental()
+    ? [
+        sql_helper.buildSentinelCleanupPostOp(
+          ctx.self(),
+          ["client_mandt", "ledger_rldnr"],
+          ["language_key_langu"]
+        ),
+      ]
+    : []
 );

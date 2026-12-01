@@ -17,7 +17,9 @@ This data product exposes the following BigQuery data assets:
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
 | `plants` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM) module in the Supply Chain domain and provides plant master data from SAP T001W mapping individual plant units to addresses, organizational assignments, and operational parameters. The data is captured at the granularity of Client (System) and Plant, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `storage_locations` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM) module in the Supply Chain domain and provides warehouse/storage location master data from SAP T001L, mapping locations to their corresponding plants and divisions. The data is captured at the granularity of Client (System), Plant, and Storage Location, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `storage_locations` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM) module in the Supply Chain domain and provides warehouse/storage location master data from SAP T001L, mapping locations to their corresponding plants and divisions. The data is captured at the granularity of Client (System), Plant, and Storage Location, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
@@ -68,7 +70,7 @@ This section details the critical engineering and design decisions behind the tr
 
 ### D. ERP Source System Differences (ECC vs. S/4HANA)
 
-* **plants:** Minor schema differences exist in raw tables: ECC contains `sgt_stat` (Segment Status MRP), while S4 contains `no_default_batch_management`, `fsh_group_pr`, and `arun_fix_batch`. All mapped fields are identical and present in both systems, resulting in a single unified schema.
+* **plants:** Minor schema differences exist in raw tables: ECC contains `sgt_stat` (Segment Status MRP), while S4 contains `no_default_batch_management` (plus unannotated SAP add-on fields). All mapped fields are identical and present in both systems, resulting in a single unified schema.
 * **storage_locations:** S4 raw tables contain additional fields `mesbs`, `messt`, `oih_licno`, `oig_itrfl`, and `oib_tnkassign`. Mapped fields (`mandt`, `werks`, `lgort`, `lgobe`) are identical and present in both systems, resulting in a single unified schema.
 * Field Selections:**
 * **plants:** Mapped and structured columns from `t001w` aligned to standard snake_case naming conventions, matching the legacy Cortex 6 mappings.

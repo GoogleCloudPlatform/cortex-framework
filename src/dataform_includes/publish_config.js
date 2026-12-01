@@ -14,6 +14,14 @@
  * limitations under the License.
  */
 
+const assertion_helper = require("./assertion_helper.js");
+const label_helper = require("./label_helper.js");
+const sql_helper = require("./sql_helper.js");
+const security_helper = require("./security_helper.js");
+
+const MAX_LABEL_VALUE_LENGTH = label_helper.MAX_LABEL_VALUE_LENGTH;
+const sanitizeLabels = label_helper.sanitizeLabels;
+
 /**
  * Generates a publish configuration object for Dataform.
  * @param {string} materializationType The materialization type (view, table, incremental).
@@ -21,78 +29,100 @@
  * @param {!Object} moduleConfig The module configuration object.
  * @param {?Array<string>} uniqueKeys The unique keys for incremental materialization.
  * @returns {!Object} The publish configuration object.
+ * @throws {!Error} If materializationType is "incremental" without non-empty uniqueKeys.
  */
 function getPublishConfig(materializationType, tableConfig, moduleConfig, uniqueKeys = []) {
+  const columns =
+    materializationType !== "view" && tableConfig.security
+      ? security_helper.applyColumnPolicyTags(tableConfig.columns, tableConfig.security)
+      : tableConfig.columns;
+
   const config = {
     type: materializationType,
     name: tableConfig.tableName,
     description: tableConfig.description,
     database: moduleConfig.targetProjectId,
     schema: moduleConfig.targetDatasetId,
-    columns: tableConfig.columns,
-    tags: tableConfig.tags
+    columns: columns,
+    tags: tableConfig.tags,
   };
 
-  if (tableConfig.labels) {
-    config.labels = tableConfig.labels;
-    
-    // Merge into bigquery labels so they are actually applied to BigQuery objects
-    tableConfig.bigquery = tableConfig.bigquery || {};
-    tableConfig.bigquery.labels = Object.assign({}, tableConfig.labels, tableConfig.bigquery.labels);
+  if (materializationType !== "view" && tableConfig.security) {
+    config.security = tableConfig.security;
+  }
+
+  const hasTopLevelLabels = Boolean(
+    tableConfig.labels && typeof tableConfig.labels === "object" && !Array.isArray(tableConfig.labels)
+  );
+  const hasBqLabels = Boolean(
+    tableConfig.bigquery &&
+      tableConfig.bigquery.labels &&
+      typeof tableConfig.bigquery.labels === "object" &&
+      !Array.isArray(tableConfig.bigquery.labels)
+  );
+
+  let bqConfig = tableConfig.bigquery ? Object.assign({}, tableConfig.bigquery) : null;
+  if (bqConfig && "labels" in bqConfig) {
+    delete bqConfig.labels;
+  }
+  if (hasTopLevelLabels || hasBqLabels) {
+    const mergedRawLabels = Object.assign(
+      {},
+      hasBqLabels ? tableConfig.bigquery.labels : {},
+      hasTopLevelLabels ? tableConfig.labels : {}
+    );
+    const mergedLabels = sanitizeLabels(mergedRawLabels);
+    if (Object.keys(mergedLabels).length > 0) {
+      if (hasTopLevelLabels) {
+        config.labels = Object.assign({}, mergedLabels);
+      }
+      bqConfig = bqConfig || {};
+      bqConfig.labels = mergedLabels;
+    }
+  }
+  // The partition expression comes from the same helper the foundations use. The build has
+  // validated `partitionDetails`; a product states the column's type in `dataType`
+  // (`partitionType: integer` implies INT64). A view is not partitioned.
+  const isTable = materializationType === "incremental" || materializationType === "table";
+  const partitionBy = isTable
+    ? sql_helper.getPartitionExpression(tableConfig.partitionDetails)
+    : null;
+  if (partitionBy) {
+    bqConfig = bqConfig || {};
+    bqConfig.partitionBy = partitionBy;
+  }
+  if (bqConfig && Object.keys(bqConfig).length === 0) {
+    bqConfig = null;
   }
 
   if (materializationType === "incremental") {
-    config.onSchemaChange = "EXTEND";
-    if (uniqueKeys && uniqueKeys.length > 0) {
-      config.uniqueKey = uniqueKeys;
-
-      const tableName = tableConfig.tableName;
-      const database = moduleConfig.targetProjectId;
-      const schema = moduleConfig.targetDatasetId;
-      const assertionFunc = typeof assertion !== "undefined" ? assertion : global.assertion;
-
-      if (tableName && assertionFunc) {
-        // 1. Unique Key Assertion
-        assertionFunc(`${tableName}_assertions_uniqueKey`, {
-          database: database,
-          schema: schema,
-          tags: tableConfig.tags
-        }).query(ctx => `
-          SELECT
-            ${uniqueKeys.map(k => `\`${k}\``).join(", ")},
-            COUNT(1) as row_count
-          FROM
-            ${ctx.ref(tableName)}
-          GROUP BY
-            ${uniqueKeys.map(k => `\`${k}\``).join(", ")}
-          HAVING
-            row_count > 1
-        `);
-
-        // 2. Non-Null Key Assertion
-        assertionFunc(`${tableName}_assertions_nonNull`, {
-          database: database,
-          schema: schema,
-          tags: tableConfig.tags
-        }).query(ctx => `
-          SELECT
-            *
-          FROM
-            ${ctx.ref(tableName)}
-          WHERE
-            ${uniqueKeys.map(k => `\`${k}\` IS NULL`).join(" OR ")}
-        `);
-      }
+    const hasValidUniqueKeys =
+      Array.isArray(uniqueKeys) &&
+      uniqueKeys.length > 0 &&
+      uniqueKeys.every((key) => typeof key === "string" && key.trim().length > 0);
+    if (!hasValidUniqueKeys) {
+      const tableName =
+        tableConfig && tableConfig.tableName ? tableConfig.tableName : "<unknown>";
+      throw new Error(
+        `Table '${tableName}' uses materializationType 'incremental', which requires non-empty ` +
+          `uniqueKeys to prevent silent duplicate row appends. Set materializationType to ` +
+          `'table' or 'view' in tableSettings, or define uniqueKeys in the model definition.`
+      );
     }
+    config.onSchemaChange = "EXTEND";
+    config.uniqueKey = uniqueKeys;
   }
 
-  if ((materializationType === "incremental" || materializationType === "table") && tableConfig.bigquery) {
-    config.bigquery = tableConfig.bigquery;
-  } else if (materializationType === "view" && tableConfig.bigquery && tableConfig.bigquery.labels) {
-    config.bigquery = { labels: tableConfig.bigquery.labels };
+  // Register declarative assertions when configured
+  assertion_helper.createTableAssertions(tableConfig, moduleConfig, uniqueKeys);
+
+  if (isTable && bqConfig) {
+    config.bigquery = bqConfig;
+  } else if (materializationType === "view" && bqConfig && bqConfig.labels) {
+    config.bigquery = { labels: bqConfig.labels };
   }
 
   return config;
 }
 
-module.exports = { getPublishConfig };
+module.exports = { getPublishConfig, sanitizeLabels, MAX_LABEL_VALUE_LENGTH };

@@ -1,0 +1,294 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+ecc:
+  accounts_receivable_aging_by_customer:
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+        - columns:
+            - client_mandt
+            - company_code_bukrs
+            - customer_payer_kunnr
+            - sold_to_party_kunag
+            - target_currency
+          ruleType: non_null
+      customRules:
+        - name: aging_buckets_reconciliation
+          templateFile: aging_buckets_reconciliation.sql
+        - name: aging_dso_closing_reconciliation
+          templateFile: aging_dso_closing_reconciliation.sql
+    materializationType: table
+    bigQueryLabels:
+      - key: line_of_business
+        value: finance
+      - key: sap_module
+        value: sap_fi
+      - key: data_class
+        value: reporting
+    dataformTags: [sap, finance, sap_fi, consumption_product, reporting, daily]
+  accounts_receivable_insights:
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+        - columns:
+            - client_mandt
+            - company_code_bukrs
+            - fiscal_year_gjahr
+            - accounting_document_belnr
+            - line_item_buzei
+            - target_currency
+          ruleType: non_null
+    materializationType: table
+    clusterDetails:
+      columns:
+        - company_code_bukrs
+        - customer_payer_kunnr
+        - target_currency
+    filters:
+      reference_date: CURRENT_DATE()
+      leading_ledger: "0L"
+      aging_buckets:
+        - 30
+        - 60
+        - 90
+      doubtful_days_threshold: 90
+      collection_document_types:
+        - DZ
+        - ZP
+      target_currencies:
+        - USD
+      exchange_rate_type: M
+    bigQueryLabels:
+      - key: line_of_business
+        value: finance
+      - key: sap_module
+        value: sap_fi
+      - key: data_class
+        value: reporting
+    dataformTags: [sap, finance, sap_fi, consumption_product, reporting, daily]
+  billing_and_collections_by_fiscal_period:
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+        - columns:
+            - client_mandt
+            - company_code_bukrs
+            - customer_payer_kunnr
+            - sold_to_party_kunag
+            - target_currency
+            - fiscal_year_period
+          ruleType: non_null
+    materializationType: view
+    bigQueryLabels:
+      - key: line_of_business
+        value: finance
+      - key: sap_module
+        value: sap_fi
+      - key: data_class
+        value: reporting
+    dataformTags: [sap, finance, sap_fi, consumption_product, reporting, daily]
+  days_sales_outstanding_by_fiscal_period:
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+        - columns:
+            - client_mandt
+            - company_code_bukrs
+            - customer_payer_kunnr
+            - sold_to_party_kunag
+            - target_currency
+            - fiscal_year_period
+          ruleType: non_null
+      customRules:
+        - name: dso_balance_roll_forward
+          templateFile: dso_balance_roll_forward.sql
+    materializationType: view
+    bigQueryLabels:
+      - key: line_of_business
+        value: finance
+      - key: sap_module
+        value: sap_fi
+      - key: data_class
+        value: reporting
+    dataformTags: [sap, finance, sap_fi, consumption_product, reporting, daily]
+  fiscal_periods_by_company_code:
+    filters:
+      # Keep equal to accounts_receivable_insights.filters.reference_date when it is a fixed
+      # date, so the fiscal calendar covers the reference year.
+      reference_date: CURRENT_DATE()
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+        - columns:
+            - client_mandt
+            - company_code_bukrs
+            - fiscal_year_period
+            - period_start_date
+            - period_end_date
+          ruleType: non_null
+    materializationType: table
+    bigQueryLabels:
+      - key: line_of_business
+        value: finance
+      - key: sap_module
+        value: sap_fi
+      - key: data_class
+        value: reporting
+    dataformTags: [sap, finance, sap_fi, consumption_product, reporting, daily]
+s4:
+  accounts_receivable_aging_by_customer:
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+        - columns:
+            - client_mandt
+            - company_code_bukrs
+            - customer_payer_kunnr
+            - sold_to_party_kunag
+            - target_currency
+          ruleType: non_null
+      customRules:
+        - name: aging_buckets_reconciliation
+          templateFile: aging_buckets_reconciliation.sql
+        - name: aging_dso_closing_reconciliation
+          templateFile: aging_dso_closing_reconciliation.sql
+    materializationType: table
+    bigQueryLabels:
+      - key: line_of_business
+        value: finance
+      - key: sap_module
+        value: sap_fi
+      - key: data_class
+        value: reporting
+    dataformTags: [sap, finance, sap_fi, consumption_product, reporting, daily]
+  accounts_receivable_insights:
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+        - columns:
+            - client_mandt
+            - company_code_bukrs
+            - fiscal_year_gjahr
+            - accounting_document_belnr
+            - line_item_buzei
+            - target_currency
+          ruleType: non_null
+    materializationType: table
+    clusterDetails:
+      columns:
+        - company_code_bukrs
+        - customer_payer_kunnr
+        - target_currency
+    filters:
+      reference_date: CURRENT_DATE()
+      leading_ledger: "0L"
+      aging_buckets:
+        - 30
+        - 60
+        - 90
+      doubtful_days_threshold: 90
+      collection_document_types:
+        - DZ
+        - ZP
+      target_currencies:
+        - USD
+      exchange_rate_type: M
+    bigQueryLabels:
+      - key: line_of_business
+        value: finance
+      - key: sap_module
+        value: sap_fi
+      - key: data_class
+        value: reporting
+    dataformTags: [sap, finance, sap_fi, consumption_product, reporting, daily]
+  billing_and_collections_by_fiscal_period:
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+        - columns:
+            - client_mandt
+            - company_code_bukrs
+            - customer_payer_kunnr
+            - sold_to_party_kunag
+            - target_currency
+            - fiscal_year_period
+          ruleType: non_null
+    materializationType: view
+    bigQueryLabels:
+      - key: line_of_business
+        value: finance
+      - key: sap_module
+        value: sap_fi
+      - key: data_class
+        value: reporting
+    dataformTags: [sap, finance, sap_fi, consumption_product, reporting, daily]
+  days_sales_outstanding_by_fiscal_period:
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+        - columns:
+            - client_mandt
+            - company_code_bukrs
+            - customer_payer_kunnr
+            - sold_to_party_kunag
+            - target_currency
+            - fiscal_year_period
+          ruleType: non_null
+      customRules:
+        - name: dso_balance_roll_forward
+          templateFile: dso_balance_roll_forward.sql
+    materializationType: view
+    bigQueryLabels:
+      - key: line_of_business
+        value: finance
+      - key: sap_module
+        value: sap_fi
+      - key: data_class
+        value: reporting
+    dataformTags: [sap, finance, sap_fi, consumption_product, reporting, daily]
+  fiscal_periods_by_company_code:
+    filters:
+      # Keep equal to accounts_receivable_insights.filters.reference_date when it is a fixed
+      # date, so the fiscal calendar covers the reference year.
+      reference_date: CURRENT_DATE()
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+        - columns:
+            - client_mandt
+            - company_code_bukrs
+            - fiscal_year_period
+            - period_start_date
+            - period_end_date
+          ruleType: non_null
+    materializationType: table
+    bigQueryLabels:
+      - key: line_of_business
+        value: finance
+      - key: sap_module
+        value: sap_fi
+      - key: data_class
+        value: reporting
+    dataformTags: [sap, finance, sap_fi, consumption_product, reporting, daily]

@@ -19,16 +19,17 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const materializationType = tableConfig.materializationType || "table";
 const publishConfig = publish_config.getPublishConfig(
   materializationType,
   tableConfig,
   moduleConfig,
-  ["Client_MANDT", "VendorAccountNumber_LIFNR"]
+  ["Client_MANDT", "AccountNumberOfVendorOrCreditor_LIFNR"]
 );
 
-publish("vendors_md", { ...publishConfig, name: "VendorsMD" }).query(
+publisher.publish("vendors_md", publishConfig).query(
   (ctx) => `
 SELECT
   LFA1.MANDT AS Client_MANDT, LFA1.LIFNR AS AccountNumberOfVendorOrCreditor_LIFNR,

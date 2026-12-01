@@ -13,16 +13,70 @@
 # limitations under the License.
 
 ecc:
+  cost_center_group_hierarchy:
+    materializationType: incremental
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_co
+    - key: data_class
+      value: masterdata
+    dataformTags: [sap, finance, sap_co, sap_fi, source_aligned_product,
+        masterdata, monthly]
+    filters:
+      set_classes: ['0101']
+  cost_center_hierarchy_flattened:
+    materializationType: table
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_co
+    - key: data_class
+      value: masterdata
+    dataformTags: [sap, finance, sap_co, sap_fi, source_aligned_product,
+        masterdata, monthly]
+    filters:
+      set_classes: ['0101']
+      languages: ['E', 'D']
+  profit_center_group_hierarchy:
+    materializationType: incremental
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_co
+    - key: data_class
+      value: masterdata
+    dataformTags: [sap, finance, sap_co, sap_fi, source_aligned_product,
+        masterdata, monthly]
+    filters:
+      set_classes: ['0106']
+  profit_center_hierarchy_flattened:
+    materializationType: table
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_co
+    - key: data_class
+      value: masterdata
+    dataformTags: [sap, finance, sap_co, sap_fi, source_aligned_product,
+        masterdata, monthly]
+    filters:
+      set_classes: ['0106']
+      languages: ['E', 'D']
   set_headers:
     materializationType: incremental
     bigQueryLabels:
     - key: line_of_business
       value: finance
     - key: sap_module
-      value: sap_fi
+      value: sap_co
     - key: data_class
       value: masterdata
-    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
+    dataformTags: [sap, finance, sap_co, sap_fi, source_aligned_product,
         masterdata, monthly]
   set_leaves:
     materializationType: incremental
@@ -30,10 +84,10 @@ ecc:
     - key: line_of_business
       value: finance
     - key: sap_module
-      value: sap_fi
+      value: sap_co
     - key: data_class
       value: masterdata
-    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
+    dataformTags: [sap, finance, sap_co, sap_fi, source_aligned_product,
         masterdata, monthly]
   set_nodes:
     materializationType: incremental
@@ -41,80 +95,37 @@ ecc:
     - key: line_of_business
       value: finance
     - key: sap_module
-      value: sap_fi
+      value: sap_co
     - key: data_class
       value: masterdata
-    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
+    dataformTags: [sap, finance, sap_co, sap_fi, source_aligned_product,
         masterdata, monthly]
+
+s4:
   cost_center_group_hierarchy:
     materializationType: incremental
     bigQueryLabels:
     - key: line_of_business
       value: finance
     - key: sap_module
-      value: sap_fi
+      value: sap_co
     - key: data_class
       value: masterdata
-    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
+    dataformTags: [sap, finance, sap_co, sap_fi, source_aligned_product,
         masterdata, monthly]
-    filters:
-      set_classes: ['0101']
-  profit_center_group_hierarchy:
-    materializationType: incremental
-    bigQueryLabels:
-    - key: line_of_business
-      value: finance
-    - key: sap_module
-      value: sap_fi
-    - key: data_class
-      value: masterdata
-    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
-        masterdata, monthly]
-    filters:
-      set_classes: ['0106']
   cost_center_hierarchy_flattened:
     materializationType: table
     bigQueryLabels:
     - key: line_of_business
       value: finance
     - key: sap_module
-      value: sap_fi
+      value: sap_co
     - key: data_class
       value: masterdata
-    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
+    dataformTags: [sap, finance, sap_co, sap_fi, source_aligned_product,
         masterdata, monthly]
     filters:
-      set_classes: ['0101']
       languages: ['E', 'D']
-      fallback_language: 'E'
-  profit_center_hierarchy_flattened:
-    materializationType: table
-    bigQueryLabels:
-    - key: line_of_business
-      value: finance
-    - key: sap_module
-      value: sap_fi
-    - key: data_class
-      value: masterdata
-    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
-        masterdata, monthly]
-    filters:
-      set_classes: ['0106']
-      languages: ['E', 'D']
-      fallback_language: 'E'
-
-s4:
-  financial_hierarchy_nodes:
-    materializationType: incremental
-    bigQueryLabels:
-    - key: line_of_business
-      value: finance
-    - key: sap_module
-      value: sap_fi
-    - key: data_class
-      value: masterdata
-    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
-        masterdata, monthly]
   financial_hierarchy_directories:
     materializationType: incremental
     bigQueryLabels:
@@ -124,9 +135,9 @@ s4:
       value: sap_fi
     - key: data_class
       value: masterdata
-    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
+    dataformTags: [sap, finance, sap_co, sap_fi, source_aligned_product,
         masterdata, monthly]
-  set_headers:
+  financial_hierarchy_nodes:
     materializationType: incremental
     bigQueryLabels:
     - key: line_of_business
@@ -135,40 +146,7 @@ s4:
       value: sap_fi
     - key: data_class
       value: masterdata
-    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
-        masterdata, monthly]
-  set_leaves:
-    materializationType: incremental
-    bigQueryLabels:
-    - key: line_of_business
-      value: finance
-    - key: sap_module
-      value: sap_fi
-    - key: data_class
-      value: masterdata
-    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
-        masterdata, monthly]
-  set_nodes:
-    materializationType: incremental
-    bigQueryLabels:
-    - key: line_of_business
-      value: finance
-    - key: sap_module
-      value: sap_fi
-    - key: data_class
-      value: masterdata
-    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
-        masterdata, monthly]
-  cost_center_group_hierarchy:
-    materializationType: incremental
-    bigQueryLabels:
-    - key: line_of_business
-      value: finance
-    - key: sap_module
-      value: sap_fi
-    - key: data_class
-      value: masterdata
-    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
+    dataformTags: [sap, finance, sap_co, sap_fi, source_aligned_product,
         masterdata, monthly]
   profit_center_group_hierarchy:
     materializationType: incremental
@@ -176,36 +154,54 @@ s4:
     - key: line_of_business
       value: finance
     - key: sap_module
-      value: sap_fi
+      value: sap_co
     - key: data_class
       value: masterdata
-    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
+    dataformTags: [sap, finance, sap_co, sap_fi, source_aligned_product,
         masterdata, monthly]
-  cost_center_hierarchy_flattened:
-    materializationType: table
-    bigQueryLabels:
-    - key: line_of_business
-      value: finance
-    - key: sap_module
-      value: sap_fi
-    - key: data_class
-      value: masterdata
-    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
-        masterdata, monthly]
-    filters:
-      languages: ['E', 'D']
-      fallback_language: 'E'
   profit_center_hierarchy_flattened:
     materializationType: table
     bigQueryLabels:
     - key: line_of_business
       value: finance
     - key: sap_module
-      value: sap_fi
+      value: sap_co
     - key: data_class
       value: masterdata
-    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
+    dataformTags: [sap, finance, sap_co, sap_fi, source_aligned_product,
         masterdata, monthly]
     filters:
       languages: ['E', 'D']
-      fallback_language: 'E'
+  set_headers:
+    materializationType: incremental
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_co
+    - key: data_class
+      value: masterdata
+    dataformTags: [sap, finance, sap_co, sap_fi, source_aligned_product,
+        masterdata, monthly]
+  set_leaves:
+    materializationType: incremental
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_co
+    - key: data_class
+      value: masterdata
+    dataformTags: [sap, finance, sap_co, sap_fi, source_aligned_product,
+        masterdata, monthly]
+  set_nodes:
+    materializationType: incremental
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_co
+    - key: data_class
+      value: masterdata
+    dataformTags: [sap, finance, sap_co, sap_fi, source_aligned_product,
+        masterdata, monthly]

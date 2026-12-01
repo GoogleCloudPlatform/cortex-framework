@@ -23,7 +23,7 @@ ecc:
     - key: data_class
       value: transactional
     dataformTags: [sap, manufacturing, sap_pp, sap_co, sap_ps, 
-        source_aligned_product, transactional, hourly]
+        source_aligned_product, transactional, daily]
 s4:
   individual_object_statuses:
     materializationType: incremental
@@ -35,4 +35,4 @@ s4:
     - key: data_class
       value: transactional
     dataformTags: [sap, manufacturing, sap_pp, sap_co, sap_ps, 
-        source_aligned_product, transactional, hourly]
+        source_aligned_product, transactional, daily]

@@ -1,0 +1,58 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: Fiscal-period view reporting available, taken, and lost cash discounts alongside utilization and on-time settlement percentages across discount-eligible vendor credit invoices settled in each fiscal period.
+fields:
+  - name: client_mandt
+    description: SAP Client Key Mandt
+  - name: company_code_bukrs
+    description: Company Code Bukrs
+  - name: vendor_lifnr
+    description: Vendor Account Number Lifnr
+  - name: target_currency
+    description: Target Reporting Currency Code Tcurr
+  - name: fiscal_year_period
+    description: Clearing Fiscal Year and Period Key (YYYYPPP)
+  - name: fiscal_year
+    description: Fiscal Year of the Clearing Period
+  - name: fiscal_period
+    description: Clearing Period Within the Fiscal Year
+  - name: company_text_butxt
+    description: Company Code Name Butxt
+  - name: vendor_name_1
+    description: Vendor Name Name1
+  - name: discount_eligible_settled_invoice_count
+    description: Additive Count of Settled Vendor Credit Invoices Carrying Cash Discount Terms
+  - name: settled_within_discount_terms_count
+    description: Additive Count of Discount-Eligible Invoices Settled Within Cash Discount Terms
+  - name: settled_after_discount_terms_count
+    description: Additive Count of Discount-Eligible Invoices Settled After Cash Discount Terms
+  - name: total_settled_invoice_amount_target_currency
+    description: Additive Settled Invoice Gross Amount in Target Currency
+  - name: total_cash_discount_eligible_amount_target_currency
+    description: Additive Sum of Cash Discount Base Amount Skfbt in Target Currency
+  - name: total_cash_discount_available_amount_target_currency
+    description: Additive Sum of Maximum Available Cash Discount in Target Currency
+  - name: total_cash_discount_taken_amount_target_currency
+    description: Additive Sum of Realized Cash Discount Wskto in Target Currency
+  - name: total_cash_discount_lost_amount_target_currency
+    description: Additive Sum of Uncaptured Lost Cash Discount in Target Currency
+  - name: cash_discount_utilization_percentage
+    description: Cash Discount Utilization Efficiency Percentage Between 0 and 100
+  - name: on_time_discount_settlement_percentage
+    description: Percentage of Discount-Eligible Invoices Settled Within Discount Terms
+  - name: source_last_updated_at
+    description: Timestamp of the Most Recent Source Record Update
+  - name: bq_loaded_at
+    description: Timestamp When the Record Was Evaluated by Cortex

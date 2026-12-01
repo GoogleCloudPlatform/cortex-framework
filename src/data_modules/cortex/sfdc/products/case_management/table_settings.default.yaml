@@ -1,0 +1,73 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+case_management:
+  materializationType: incremental
+  partitionDetails:
+    column: case_created_date
+    partitionType: time
+    dataType: DATE
+    timeGrain: MONTH
+  clusterDetails:
+    columns:
+      - is_case_closed
+      - case_priority
+      - case_owner_id
+  bigQueryLabels:
+    - key: line_of_business
+      value: service
+    - key: data_class
+      value: reporting
+  dataformTags: [salesforce, service, service_cloud, consumption_product, reporting, daily]
+  filters:
+    stale_case_days_threshold: 7
+    first_response_sla_hours_threshold: 24
+    high_priority_resolution_sla_hours_threshold: 24
+    resolution_sla_days_threshold: 5
+    high_priority_values:
+      - HIGH
+      - CRITICAL
+    escalated_status_values:
+      - ESCALATED
+    closed_status_values:
+      - CLOSED
+    reopened_status_values:
+      - REOPENED
+    waiting_on_customer_status_values:
+      - WAITING ON CUSTOMER
+      - PENDING CUSTOMER
+
+case_management_overview:
+  materializationType: table
+  partitionDetails:
+    column: case_created_date
+    partitionType: time
+    dataType: DATE
+    timeGrain: MONTH
+  clusterDetails:
+    columns:
+      - case_priority
+      - case_origin
+      - case_owner_id
+  bigQueryLabels:
+    - key: line_of_business
+      value: service
+    - key: data_class
+      value: reporting
+  dataformTags: [salesforce, service, service_cloud, consumption_product, reporting, daily]
+  filters:
+    medium_priority_values:
+      - MEDIUM
+    low_priority_values:
+      - LOW

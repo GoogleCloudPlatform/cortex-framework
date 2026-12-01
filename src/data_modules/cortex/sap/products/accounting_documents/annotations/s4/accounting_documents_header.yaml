@@ -19,13 +19,13 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   Number, and Fiscal Year, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: company_code_bukrs
-    description: Company Code, PK
+    description: Company Code
   - name: document_number_belnr
-    description: Accounting Document Number, PK
+    description: Accounting Document Number
   - name: fiscal_year_gjahr
-    description: Fiscal Year, PK
+    description: Fiscal Year
   - name: document_type_blart
     description: Document Type
   - name: document_date_bldat

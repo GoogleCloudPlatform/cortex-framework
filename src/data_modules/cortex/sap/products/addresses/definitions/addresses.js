@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -32,18 +33,320 @@ const publishConfig = publish_config.getPublishConfig(
     "address_number_addrnumber",
     "valid_from_date_date_from",
     "version_id_for_international_addresses_nation",
-    "person_number_persnumber",
-    "sequence_number_consnumber",
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
+WITH ranked_adrc AS (
+  SELECT
+    client,
+    addrnumber,
+    date_from,
+    TRIM(COALESCE(nation, '')) AS normalized_nation,
+    date_to,
+    title,
+    name1,
+    name2,
+    name3,
+    name4,
+    name_text,
+    name_co,
+    city1,
+    city2,
+    city_code,
+    cityp_code,
+    home_city,
+    cityh_code,
+    chckstatus,
+    regiogroup,
+    post_code1,
+    post_code2,
+    post_code3,
+    pcode1_ext,
+    pcode2_ext,
+    pcode3_ext,
+    po_box,
+    dont_use_p,
+    po_box_num,
+    po_box_loc,
+    city_code2,
+    po_box_reg,
+    po_box_cty,
+    postalarea,
+    transpzone,
+    street,
+    dont_use_s,
+    streetcode,
+    streetabbr,
+    house_num1,
+    house_num2,
+    house_num3,
+    str_suppl1,
+    str_suppl2,
+    str_suppl3,
+    location,
+    building,
+    floor,
+    roomnumber,
+    country,
+    langu,
+    region,
+    addr_group,
+    flaggroups,
+    pers_addr,
+    sort1,
+    sort2,
+    sort_phn,
+    deflt_comm,
+    tel_number,
+    tel_extens,
+    fax_number,
+    fax_extens,
+    flagcomm2,
+    flagcomm3,
+    flagcomm4,
+    flagcomm5,
+    flagcomm6,
+    flagcomm7,
+    flagcomm8,
+    flagcomm9,
+    flagcomm10,
+    flagcomm11,
+    flagcomm12,
+    flagcomm13,
+    addrorigin,
+    mc_name1,
+    mc_city1,
+    mc_street,
+    extension1,
+    extension2,
+    time_zone,
+    taxjurcode,
+    address_id,
+    langu_crea,
+    adrc_uuid,
+    uuid_belated,
+    id_category,
+    adrc_err_status,
+    po_box_lobby,
+    deli_serv_type,
+    deli_serv_number,
+    county_code,
+    county,
+    township_code,
+    township,
+    mc_county,
+    mc_township,
+    xpcpt,
+    MAX(recordstamp) OVER (
+      PARTITION BY client, addrnumber, date_from, TRIM(COALESCE(nation, ''))
+    ) AS partition_recordstamp,
+    ROW_NUMBER() OVER (
+      PARTITION BY client, addrnumber, date_from, TRIM(COALESCE(nation, ''))
+      ORDER BY
+        IF(COALESCE(nation, '') = '', 0, 1),
+        IFNULL(recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')) DESC
+    ) AS _rn
+  FROM ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "adrc")}
+),
+dedup_adrc AS (
+  SELECT
+    client,
+    addrnumber,
+    date_from,
+    normalized_nation,
+    date_to,
+    title,
+    name1,
+    name2,
+    name3,
+    name4,
+    name_text,
+    name_co,
+    city1,
+    city2,
+    city_code,
+    cityp_code,
+    home_city,
+    cityh_code,
+    chckstatus,
+    regiogroup,
+    post_code1,
+    post_code2,
+    post_code3,
+    pcode1_ext,
+    pcode2_ext,
+    pcode3_ext,
+    po_box,
+    dont_use_p,
+    po_box_num,
+    po_box_loc,
+    city_code2,
+    po_box_reg,
+    po_box_cty,
+    postalarea,
+    transpzone,
+    street,
+    dont_use_s,
+    streetcode,
+    streetabbr,
+    house_num1,
+    house_num2,
+    house_num3,
+    str_suppl1,
+    str_suppl2,
+    str_suppl3,
+    location,
+    building,
+    floor,
+    roomnumber,
+    country,
+    langu,
+    region,
+    addr_group,
+    flaggroups,
+    pers_addr,
+    sort1,
+    sort2,
+    sort_phn,
+    deflt_comm,
+    tel_number,
+    tel_extens,
+    fax_number,
+    fax_extens,
+    flagcomm2,
+    flagcomm3,
+    flagcomm4,
+    flagcomm5,
+    flagcomm6,
+    flagcomm7,
+    flagcomm8,
+    flagcomm9,
+    flagcomm10,
+    flagcomm11,
+    flagcomm12,
+    flagcomm13,
+    addrorigin,
+    mc_name1,
+    mc_city1,
+    mc_street,
+    extension1,
+    extension2,
+    time_zone,
+    taxjurcode,
+    address_id,
+    langu_crea,
+    adrc_uuid,
+    uuid_belated,
+    id_category,
+    adrc_err_status,
+    po_box_lobby,
+    deli_serv_type,
+    deli_serv_number,
+    county_code,
+    county,
+    township_code,
+    township,
+    mc_county,
+    mc_township,
+    xpcpt,
+    partition_recordstamp AS recordstamp
+  FROM ranked_adrc
+  WHERE _rn = 1
+),
+ranked_adr6 AS (
+  SELECT
+    client,
+    addrnumber,
+    date_from,
+    TRIM(COALESCE(persnumber, '')) AS persnumber,
+    consnumber,
+    flgdefault,
+    flg_nouse,
+    home_flag,
+    smtp_addr,
+    smtp_srch,
+    dft_receiv,
+    r3_user,
+    encode,
+    tnef,
+    valid_from,
+    valid_to,
+    MAX(recordstamp) OVER (
+      PARTITION BY client, addrnumber
+    ) AS partition_recordstamp,
+    ROW_NUMBER() OVER (
+      PARTITION BY client, addrnumber
+      ORDER BY
+        IF(COALESCE(TRIM(flg_nouse), '') = '', 0, 1),
+        IF(flgdefault = 'X', 0, 1),
+        date_from DESC,
+        consnumber ASC,
+        IF(COALESCE(persnumber, '') = '', 0, 1),
+        IFNULL(recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')) DESC
+    ) AS _rn
+  FROM ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "adr6")}
+  WHERE COALESCE(TRIM(persnumber), '') = ''
+),
+default_adr6 AS (
+  SELECT
+    client,
+    addrnumber,
+    date_from,
+    persnumber,
+    consnumber,
+    flgdefault,
+    flg_nouse,
+    home_flag,
+    smtp_addr,
+    smtp_srch,
+    dft_receiv,
+    r3_user,
+    encode,
+    tnef,
+    valid_from,
+    valid_to,
+    partition_recordstamp AS recordstamp
+  FROM ranked_adr6
+  WHERE _rn = 1
+),
+ranked_adrct AS (
+  SELECT
+    client,
+    addrnumber,
+    date_from,
+    langu,
+    TRIM(COALESCE(nation, '')) AS normalized_nation,
+    remark,
+    MAX(recordstamp) OVER (
+      PARTITION BY client, addrnumber, date_from, langu, TRIM(COALESCE(nation, ''))
+    ) AS partition_recordstamp,
+    ROW_NUMBER() OVER (
+      PARTITION BY client, addrnumber, date_from, langu, TRIM(COALESCE(nation, ''))
+      ORDER BY
+        IF(COALESCE(nation, '') = '', 0, 1),
+        IFNULL(recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')) DESC
+    ) AS _rn
+  FROM ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "adrct")}
+),
+dedup_adrct AS (
+  SELECT
+    client,
+    addrnumber,
+    date_from,
+    langu,
+    normalized_nation,
+    remark,
+    partition_recordstamp AS recordstamp
+  FROM ranked_adrct
+  WHERE _rn = 1
+)
 SELECT
   adrc.client AS client_client,
   adrc.addrnumber AS address_number_addrnumber,
   adrc.date_from AS valid_from_date_date_from,
-  adrc.nation AS version_id_for_international_addresses_nation,
+  adrc.normalized_nation AS version_id_for_international_addresses_nation,
   adrc.date_to AS valid_to_date_date_to,
   adrc.title AS form_of_address_key_title,
   adrc.name1 AS name1_name1,
@@ -109,7 +412,7 @@ SELECT
   adrc.flagcomm5 AS flag_telexnumber_s_defined_flagcomm5,
   adrc.flagcomm6 AS e_mail_address_x_flagcomm6,
   adrc.flagcomm7 AS flag_rml_remote_mail_addresse_s_defined_flagcomm7,
-  adrc.flagcomm8 AS flag_x400flagcomm8,
+  adrc.flagcomm8 AS flag_x400_flagcomm8,
   adrc.flagcomm9 AS flag_rfc_destination_s_defined_flagcomm9,
   adrc.flagcomm10 AS flag_printer_defined_flagcomm10,
   adrc.flagcomm11 AS flag_ssf_defined_flagcomm11,
@@ -160,21 +463,20 @@ SELECT
   ) AS source_last_updated_at,
   CURRENT_TIMESTAMP() AS bq_loaded_at
 FROM
-  ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "adrc")} AS adrc
+  dedup_adrc AS adrc
 LEFT JOIN
-  ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "adr6")} AS adr6
+  default_adr6 AS adr6
   ON
     adrc.client = adr6.client
     AND adrc.addrnumber = adr6.addrnumber
-    AND adrc.date_from = adr6.date_from
 LEFT JOIN
-  ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "adrct")} AS adrct
+  dedup_adrct AS adrct
   ON
     adrc.client = adrct.client
     AND adrc.addrnumber = adrct.addrnumber
     AND adrc.langu = adrct.langu
     AND adrc.date_from = adrct.date_from
-    AND adrc.nation = adrct.nation
+    AND adrc.normalized_nation = adrct.normalized_nation
 ${sql_helper.buildDynamicWhere([
     incremental.getFilter(ctx, ["adrc", "adr6", "adrct"]),
   ])}

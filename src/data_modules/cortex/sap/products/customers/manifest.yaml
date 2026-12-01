@@ -20,7 +20,6 @@ description: This data product includes information about SAP customers from the
   functions. It acts as a cornerstone for customer relationship management, localized
   marketing analytics, and AI-ready churn prediction models.
 category: source_aligned_product
-type: customers
 dependencies:
   sapModule:
     supportedVersions:
@@ -32,3 +31,10 @@ dependencies:
       - adrc
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business:
+  - finance
+  - sales
+  sap_module:
+  - sap_fi
+  - sap_sd

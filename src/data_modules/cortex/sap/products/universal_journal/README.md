@@ -18,7 +18,9 @@ This data product exposes the following BigQuery data assets:
 | :--- | :--- | :--- |
 | `universal_journal_entry_line_items` | This view is based on SAP S/4HANA Financial Accounting (FI), Controlling (CO) module in the Finance domain and provides complete journal entry details from S/4HANA's unified finance ledger (ACDOCA), supporting balance sheet, P&L, and variance analysis reporting. The data is captured at the granularity of Client (System), Ledger, Company Code, Fiscal Year, Accounting Document Number, and Ledger G L Line Item, ensuring a unique audit trail for every record. | `SAP S/4HANA` |
 | `universal_journal_entry_ledgers` | This view is based on SAP S/4HANA Financial Accounting (FI), Controlling (CO) module in the Finance domain and provides a master list of ledgers defined in S/4HANA from FINSC_LEDGER, enriched with multi-lingual text descriptions from FINSC_LEDGER_T. The data is captured at the granularity of Client (System), Ledger, and Language, ensuring a unique audit trail for every record. | `SAP S/4HANA` |
-| `group_journal_entries` | This view is based on SAP S/4HANA Financial Accounting (FI), Controlling (CO) module in the Finance domain and provides group-level consolidation journal entries from S/4HANA's ACDOCU table, supporting corporate financial consolidation reporting. The data is captured at the granularity of Client (System), Ledger, Dimension Rdimen, Fiscal Year, Document Number, and Line Item, ensuring a unique audit trail for every record. | `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `group_journal_entries` | This view is based on SAP S/4HANA Financial Accounting (FI), Controlling (CO) module in the Finance domain and provides group-level consolidation journal entries from S/4HANA's ACDOCU table, supporting corporate financial consolidation reporting. The data is captured at the granularity of Client (System), Ledger, Dimension Rdimen, Fiscal Year, Document Number, Line Item, and Language Key, ensuring a unique audit trail for every record. | `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
@@ -29,6 +31,7 @@ erDiagram
         integer fiscal_year_ryear PK
         string document_number_docnr PK
         string line_item_docln PK
+        string language_key_langu PK
     }
     universal_journal_entry_ledgers {
         string client_mandt PK
@@ -71,22 +74,22 @@ This section details the critical engineering and design decisions behind the tr
 
 * **universal_journal_entry_line_items:** Client (`client_mandt`), Ledger (`ledger_rldnr`), Company Code (`company_code_rbukrs`), Fiscal Year (`fiscal_year_gjahr`), Document Number (`accounting_document_number_belnr`), and Line Item (`ledger_g_l_line_item_docln`).
 * **universal_journal_entry_ledgers:** Client (`client_mandt`), Ledger (`ledger_rldnr`), and Language (`language_langu`).
-* **group_journal_entries:** Client (`client_rclnt`), Ledger (`ledger_rldnr`), Dimension (`dimension_rdimen`), Fiscal Year (`fiscal_year_ryear`), Document Number (`document_number_docnr`), and Line Item (`line_item_docln`).
+* **group_journal_entries:** Client (`client_rclnt`), Ledger (`ledger_rldnr`), Dimension (`dimension_rdimen`), Fiscal Year (`fiscal_year_ryear`), Document Number (`document_number_docnr`), Line Item (`line_item_docln`), and Language Key (`language_key_langu`).
 
 ### B. Joins & Relationship Logic
 
 * **universal_journal_entry_line_items:** LEFT JOINed to `tcurx` to shift currency values for multiple transaction/local/group currency fields, and LEFT JOINed to `date_dimension` (`budat`) to resolve posting dates.
-* **universal_journal_entry_ledgers:** `finsc_ledger` is LEFT JOINed to `finsc_ledger_t` on Client (`mandt`) and Ledger (`rldnr`) to resolve localized descriptions.
-* **group_journal_entries:** LEFT JOINed to `tcurx` three times (matching `rtcur`, `rhcur`, and `rkcur` currencies) to shift respective transaction, local, and group amount fields, and LEFT JOINed to `date_dimension` (`budat`) to resolve posting dates.
-* *Note on text joins:* Joining `finsc_ledger` with `finsc_ledger_t` can multiply rows per language key if multiple languages are active.
+* **universal_journal_entry_ledgers:** `finsc_ledger` is LEFT JOINed to `finsc_ledger_t` on Client (`mandt`) and Ledger (`rldnr`) to resolve localized descriptions (defaulting missing language keys via `COALESCE(finsc_ledger_t.langu, '')` with incremental empty-sentinel cleanup when overridden to `incremental`).
+* **group_journal_entries:** LEFT JOINed to `tcurx` three times (matching `rtcur`, `rhcur`, and `rkcur` currencies) to shift respective transaction, local, and group amount fields, LEFT JOINed to `date_dimension` (`budat`) to resolve posting dates, LEFT JOINed to `tf200` on `mandt` and `rvers` for version attributes, LEFT JOINed to `tf201` on `mandt` and `rvers` for localized version texts (defaulting missing language keys via `COALESCE(tf201.langu, '')` with cluster-pruned incremental sentinel cleanup), and LEFT JOINed to `fincs_ref_vers_r` on `mandt`, `ref_version`, and `rvers` for reference version currencies.
+* *Note on text joins:* Joining `finsc_ledger` with `finsc_ledger_t` (or `acdocu` with `tf201`) can multiply rows per language key if multiple languages are active.
 
 ### C. Incremental Load Strategy
 
 *   **Supported Materialization Types:** `incremental` | `table` | `view`
 *   **Incremental Logic:**
 * **universal_journal_entry_line_items:** Delta filter applied using `recordstamp` column on `acdoca`.
-* **universal_journal_entry_ledgers:** Full load, no incremental filters applied.
-* **group_journal_entries:** Delta filter applied using `recordstamp` column on `acdocu`.
+* **universal_journal_entry_ledgers:** Default materialization is `table` (full load). When overridden to `incremental`, delta filters apply using the `GREATEST` recordstamp comparison across `finsc_ledger` and `finsc_ledger_t`, followed by post-merge sentinel cleanup.
+* **group_journal_entries:** Clustered by `[language_key_langu, fiscal_year_ryear, document_number_docnr]`. Delta filter applied using the `GREATEST` recordstamp comparison across `acdocu`, `tf200`, `tf201`, and `fincs_ref_vers_r`, followed by a script-guarded post-merge sentinel cleanup that probes clustered empty/NULL language blocks for versions with `tf201` descriptions (or legacy `NULL` keys prior to `--full-refresh`), skips the `DELETE` when no retirable sentinel stubs exist (even when untranslated versions retain `''` rows), and bounds sibling lookups by clustered key ranges and candidate partitions (including `partitionDetails` and `requirePartitionFilter` overrides).
 
 ### D. ERP Source System Differences (ECC vs. S/4HANA)
 
@@ -107,4 +110,5 @@ This section details the critical engineering and design decisions behind the tr
 
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
-| 24.06.2026 | Release | Release candidate validation completed. |
+| 24.06.2026 | Release 7.0 | Release candidate validation completed. |
+| 27.11.2026 | Release 7.1 | - Renamed 4 S/4HANA columns on `universal_journal_entry_line_items` (`business_transaction_type_bttype`, `account_assignment_type_accasty`, `partner_account_assignment_type_paccasty`, `custom_business_transaction_type_not_used_yet_cbttype`).<br>- Guarded nullable language keys with `COALESCE(..., '')` and added `[language_key_langu, fiscal_year_ryear, document_number_docnr]` clustering on `group_journal_entries`.<br>- **IMPORTANT:** Existing 7.0.x deployments require a one-time targeted `--full-refresh` on `universal_journal_entry_line_items` (or sequential `ALTER TABLE RENAME COLUMN` if raw history is archived), and recommended on `group_journal_entries`. |

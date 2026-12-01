@@ -1,0 +1,37 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+displayName: Salesforce Campaigns
+description: This data product includes information about Salesforce marketing campaigns
+  (`Campaign`) and campaign member associations (`CampaignMember`) from the Sales
+  Cloud module in the Sales domain in Salesforce. It provides a standardized catalog
+  of marketing programs, lead acquisition initiatives, campaign hierarchies, start
+  and end dates, budgeted and actual costs, expected revenue, and attributed opportunity
+  pipeline metrics in both transaction and corporate currencies, resolved campaign
+  owner attributes, and lead and contact campaign membership, response tracking,
+  communication opt-out preferences, and resolved parent campaign names for enterprise
+  CRM marketing attribution and ROI analytics.
+category: source_aligned_product
+dependencies:
+  sfdcModule:
+    modulePath: cortex.sfdc.foundations.sfdc
+    tables:
+    - campaign
+    - campaign_member
+    - user
+    - currency_type
+builder: sfdc_product
+labels:
+  line_of_business: sales
+  salesforce_module: sales_cloud

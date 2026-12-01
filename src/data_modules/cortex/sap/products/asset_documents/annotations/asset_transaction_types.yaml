@@ -15,14 +15,14 @@
 description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance
   domain and provides Asset Transaction Types details the business transaction types used in asset accounting,
   including capitalization flags, retirement rules, and group mappings. The data is captured at the granularity
-  of system default keys, ensuring a unique audit trail for every record.
+  of Client (System), Language Key, and Transaction Type, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: transaction_type_bwasl
-    description: Asset Transaction Type, PK
+    description: Asset Transaction Type
   - name: transaction_type_name_bwatxt
     description: Transaction Type Name
   - name: transaction_type_group_bwagrp

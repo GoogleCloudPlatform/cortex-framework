@@ -17,7 +17,9 @@ This data product exposes the following BigQuery data assets:
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
 | `purchasing_organizations` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM) module in the Supply Chain domain and provides purchasing hierarchy master data from SAP T024E, mapping individual purchasing organization units to descriptions and assigned company codes (BUKRS). The data is captured at the granularity of Client (System) and Purchasing Organization, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `purchasing_groups` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM) module in the Supply Chain domain and provides Defines purchasing groups master data from SAP T024, mapping individual purchasing groups to their names, phone numbers, and emails. The data is captured at the granularity of Client (System) and Purchasing Group, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `purchasing_groups` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM) module in the Supply Chain domain and provides Defines purchasing groups master data from SAP T024, mapping individual purchasing groups to their names, phone numbers, and emails. The data is captured at the granularity of Client (System) and Purchasing Group, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram

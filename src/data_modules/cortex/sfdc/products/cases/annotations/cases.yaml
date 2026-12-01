@@ -1,0 +1,124 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Service Cloud module in the Service
+  domain and provides Cases (`Case`) transactional data, including customer support
+  tickets, service requests, issue classifications, escalation and closure lifecycle
+  timestamps, web-to-case supplied contact attributes, parent account and contact
+  linkage with resolved display names, resolved case owner details, calendar date
+  dimensions, and audit metadata. The data is captured at the granularity of Case
+  Identifier (`case_id`), ensuring a unique audit trail for every record.
+fields:
+  - name: case_id
+    description: 'Unique 18-Character Salesforce Case Record Identifier'
+  - name: is_deleted
+    description: 'Indicator: Case Record Has Been Soft-Deleted'
+  - name: master_record_id
+    description: 'Identifier of the Winning Master Case Record If This Record Was Merged'
+  - name: case_number
+    description: 'Auto-Generated Sequential Case Number Assigned to the Support Ticket'
+  - name: contact_id
+    description: 'Identifier of the Contact Associated with the Case'
+  - name: contact_name
+    description: 'Full Display Name of the Contact Associated with the Case'
+  - name: account_id
+    description: 'Identifier of the Parent Account Associated with the Case'
+  - name: account_name
+    description: 'Name of the Parent Account Associated with the Case'
+  - name: entitlement_id
+    description: 'Identifier of the Service Entitlement Associated with the Case'
+  - name: parent_id
+    description: 'Identifier of the Parent Case Record in a Case Hierarchy'
+  - name: supplied_name
+    description: 'Customer Name Supplied When the Case Was Created via Web or Email'
+  - name: supplied_email
+    description: 'Customer Email Address Supplied When the Case Was Created via Web or Email'
+  - name: supplied_phone
+    description: 'Customer Telephone Number Supplied When the Case Was Created via Web or Email'
+  - name: supplied_company
+    description: 'Customer Company Name Supplied When the Case Was Created via Web or Email'
+  - name: type
+    description: 'Classification Type of the Case Issue or Request'
+  - name: record_type_id
+    description: 'Identifier of the Record Type Assigned to the Case'
+  - name: status
+    description: 'Current Lifecycle Status of the Case'
+  - name: reason
+    description: 'Primary Root-Cause Reason Category for the Case'
+  - name: origin
+    description: 'Inbound Channel Source Through Which the Case Originated'
+  - name: language
+    description: 'Primary Language of the Case Submission'
+  - name: subject
+    description: 'Short Summary Subject Line of the Case'
+  - name: priority
+    description: 'Urgency Priority Level Assigned to the Case'
+  - name: description
+    description: 'Detailed Text Description of the Customer Issue or Request'
+  - name: is_closed
+    description: 'Indicator: Case Has Reached a Closed Lifecycle State'
+  - name: closed_date
+    description: 'Date and Time When the Case Was Closed'
+  - name: is_escalated
+    description: 'Indicator: Case Has Been Flagged as Escalated'
+  - name: currency_iso_code
+    description: 'Three-Letter ISO 4217 Currency Code Associated with the Case'
+  - name: owner_id
+    description: 'Identifier of the User or Queue Group Assigned as Owner of the Case'
+  - name: owner_name
+    description: 'Full Display Name of the User Assigned as Owner of the Case'
+  - name: owner_username
+    description: 'Login Username of the User Assigned as Owner of the Case'
+  - name: created_date
+    description: 'Date and Time When the Case Record Was Created'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Case Record'
+  - name: last_modified_date
+    description: 'Date and Time When the Case Record Was Last Modified'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified the Case Record'
+  - name: contact_phone
+    description: 'Business Telephone Number of the Associated Contact'
+  - name: contact_mobile
+    description: 'Mobile Telephone Number of the Associated Contact'
+  - name: contact_email
+    description: 'Primary Email Address of the Associated Contact'
+  - name: contact_fax
+    description: 'Business Fax Number of the Associated Contact'
+  - name: comments
+    description: 'Internal Support Comments Recorded on the Case'
+  - name: last_viewed_date
+    description: 'Date and Time When the Case Record Was Last Viewed by the Current User'
+  - name: last_referenced_date
+    description: 'Date and Time When the Case Record Was Last Referenced by the Current User'
+  - name: year_of_created_date
+    description: 'Calendar Year of the Case Creation Date'
+  - name: month_of_created_date
+    description: 'Calendar Month of the Case Creation Date'
+  - name: quarter_of_created_date
+    description: 'Calendar Quarter of the Case Creation Date'
+  - name: week_of_created_date
+    description: 'Calendar Week of the Case Creation Date'
+  - name: year_of_closed_date
+    description: 'Calendar Year of the Case Closed Date'
+  - name: month_of_closed_date
+    description: 'Calendar Month of the Case Closed Date'
+  - name: quarter_of_closed_date
+    description: 'Calendar Quarter of the Case Closed Date'
+  - name: week_of_closed_date
+    description: 'Calendar Week of the Case Closed Date'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

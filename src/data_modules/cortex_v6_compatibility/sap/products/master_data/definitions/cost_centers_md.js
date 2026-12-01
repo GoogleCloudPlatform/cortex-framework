@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const materializationType = tableConfig.materializationType || "table";
 const publishConfig = publish_config.getPublishConfig(
@@ -28,7 +29,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("cost_centers_md", { ...publishConfig, name: "CostCentersMD" }).query(
+publisher.publish("cost_centers_md", publishConfig).query(
   (ctx) => `
 SELECT
   CSKS.MANDT AS Client_MANDT, CSKS.KOKRS AS ControllingArea_KOKRS,

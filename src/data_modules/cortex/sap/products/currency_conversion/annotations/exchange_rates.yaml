@@ -20,13 +20,13 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: exchange_rate_type_kurst
-    description: Exchange Rate Type, PK
+    description: Exchange Rate Type
   - name: from_currency_fcurr
-    description: From Currency, PK
+    description: From Currency
   - name: to_currency_tcurr
-    description: To Currency, PK
+    description: To Currency
   - name: exchange_rate_ukurs
     description: Exchange Rate
   - name: start_date
@@ -34,7 +34,7 @@ fields:
   - name: end_date
     description: End Date of Validity
   - name: conv_date
-    description: Conversion Date (Expanded), PK
+    description: Conversion Date (Expanded)
   - name: source_last_updated_at
     description: Source Last Updated At
   - name: bq_loaded_at

@@ -18,13 +18,13 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   Account Assgt, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: purchasing_document_ebeln
-    description: Purchasing Document, PK
+    description: Purchasing Document
   - name: item_ebelp
-    description: Item, PK
+    description: Item
   - name: sequence_number_of_account_assignment_zekkn
-    description: Sequence Number of Account Assignment, PK
+    description: Sequence Number of Account Assignment
   - name: deletion_indicator_loekz
     description: Deletion Indicator
   - name: created_on_aedat
@@ -91,11 +91,11 @@ fields:
     description: Commitment Item
   - name: recovery_indicator_recid
     description: Recovery Indicator
-  - name: service_document_type_service_document_type
+  - name: service_document_type_service_doc_type
     description: Service Document Type
-  - name: service_document_service_document_id
+  - name: service_document_service_doc_id
     description: Service Document
-  - name: service_document_item_service_document_item_id
+  - name: service_document_item_service_doc_item_id
     description: Service Document Item
   - name: dummy_dummy_incl_eew_cobl
     description: Dummy

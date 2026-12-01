@@ -12,7 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""Unit tests for DataProductHandler in common.services.dataplex.config_extractor."""
+
+from __future__ import annotations
+
 import pathlib
+from types import MappingProxyType
 from typing import Any
 from unittest import mock
 from unittest.mock import patch
@@ -21,162 +26,134 @@ import pytest
 import yaml
 
 import common.services.dataplex.model as service_model
+from common.builders.generic_product_builder import GenericProductBuilder
 from common.clients.bq.bigquery import BigQueryManager
+from common.schemas.config_schema import (
+    DataProductModuleConfig,
+    DatasetConfig,
+    GlobalConfig,
+)
+from common.schemas.enums import ModuleCategory
 from common.schemas.manifest_schema import ManifestConfig
+from common.schemas.table_settings_schema import VersionedProductTableSettings
+from common.schemas.workspace_schema import ResolvedProductModule, ResolvedWorkspace
 from common.services.config_loader import ConfigLoader
 from common.services.dataplex.config_extractor import DataProductHandler
-from common.services.unified_module_provider import UnifiedModuleProvider
 
 
-class MockUnifiedModuleProvider(UnifiedModuleProvider):
-    internal_provider: Any = None
-
-
-@pytest.fixture
-def sample_config_dict():
-    """Provide a valid mock config dictionary matching GlobalConfig schema."""
-    return {
-        "data": {
-            "bigQueryLocation": "europe-west2",
-            "namespaces": [{"name": "cortex", "path": "../src/data_modules/cortex"}],
-            "datasets": [
-                {"id": "sap_raw", "projectId": "cortex-test-proj", "datasetId": "sap_raw_ecc"},
-                {
-                    "id": "sap_foundation",
-                    "projectId": "cortex-test-proj",
-                    "datasetId": "cortex_sap_foundation",
-                },
-                {
-                    "id": "product_target",
-                    "projectId": "cortex-test-proj",
-                    "datasetId": "cortex_data_products",
-                },
-            ],
-            "modules": {
-                "foundations": [
+def _make_resolved_workspace(
+    tmp_path: pathlib.Path,
+    products_spec: list[dict[str, Any]],
+    *,
+    location: str = "europe-west2",
+) -> ResolvedWorkspace:
+    global_cfg = GlobalConfig.model_validate(
+        {
+            "data": {
+                "bigQueryLocation": location,
+                "datasets": [
                     {
-                        "moduleId": "erp",
-                        "modulePath": "cortex.sap.foundations.sap",
-                        "dataSourceId": "sap_raw",
-                        "dataTargetId": "sap_foundation",
-                        "moduleSettings": {
-                            "sapVersion": "ecc",
-                            "mandt": "100",
-                        },
+                        "id": "product_target",
+                        "projectId": "cortex-test-proj",
+                        "datasetId": "cortex_data_products",
                     }
                 ],
-                "products": [
-                    {
-                        "moduleId": "sap_purchasing_organizations",
-                        "namespace": "cortex",
-                        "modulePath": "cortex.sap.products.purchasing_organizations",
-                        "dependencyBindings": {
-                            "sapModule": "erp",
-                        },
-                        "dataTargetId": "product_target",
-                    }
-                ],
-            },
+                "modules": {"foundation": [], "product": []},
+            }
         }
-    }
-
-
-@pytest.fixture
-def mock_module_provider():
-    provider_mock = mock.MagicMock(spec=MockUnifiedModuleProvider)
-
-    def mock_get_manifest(*args):
-        module_path = args[-1]
-        if "products.purchasing" in module_path:
-            return ManifestConfig.model_validate(
-                {
-                    "category": "source_aligned_product",
-                    "type": "sap",
-                    "dependencies": {"sapModule": {"modulePath": "cortex.sap.foundations.sap"}},
-                }
-            )
-        elif "sap" in module_path:
-            return ManifestConfig.model_validate({"category": "foundation", "type": "sap"})
-        return ManifestConfig.model_validate(
-            {"category": "source_aligned_product", "type": "generic"}
-        )
-
-    provider_mock.get_manifest.side_effect = mock_get_manifest
-    provider_mock.get_module_dir.return_value = pathlib.Path(
-        "/dummy/data/modules/cortex/sap/products/purchasing_organizations"
     )
-    provider_mock.internal_provider.config_dir = pathlib.Path("/dummy/config")
-
-    def mock_is_valid_module_type(self, module_type: str):
-        return module_type in (
-            "sap",
-            "generic",
-            "cortex.sap.foundations.sap",
-            "cortex.sap.products.purchasing_organizations",
+    target_ds = DatasetConfig(
+        id="product_target",
+        projectId="cortex-test-proj",
+        datasetId="cortex_data_products",
+    )
+    resolved_products: list[ResolvedProductModule] = []
+    for spec in products_spec:
+        mod_id = spec["moduleId"]
+        mod_path = spec["modulePath"]
+        manifest = ManifestConfig.model_validate(spec["manifest"])
+        p_cfg = DataProductModuleConfig.model_validate(
+            {
+                "moduleId": mod_id,
+                "modulePath": mod_path,
+                "dataTargetId": "product_target",
+                "syncToKc": spec.get("syncToKc", True),
+            }
         )
-
-    def mock_get_module_types(self):
-        return {
-            "sap",
-            "generic",
-            "cortex.sap.foundations.sap",
-            "cortex.sap.products.purchasing_organizations",
-        }
-
-    with (
-        mock.patch(
-            "common.services.internal_module_provider.InternalModuleProvider.get_manifest",
-            mock_get_manifest,
-        ),
-        mock.patch(
-            "common.services.internal_module_provider.InternalModuleProvider.is_valid_module_type",
-            mock_is_valid_module_type,
-        ),
-        mock.patch(
-            "common.services.internal_module_provider.InternalModuleProvider.get_module_types",
-            mock_get_module_types,
-        ),
-        mock.patch(
-            "common.services.external_module_provider.ExternalModuleProvider.__init__",
-            return_value=None,
-        ),
-        mock.patch(
-            "common.services.external_module_provider.ExternalModuleProvider.get_module_types",
-            return_value=set(),
-        ),
-        mock.patch(
-            "common.services.external_module_provider.ExternalModuleProvider.is_valid_module_type",
-            return_value=False,
-        ),
-    ):
-        yield provider_mock
+        ts = VersionedProductTableSettings.model_validate(spec.get("tableSettings", {}))
+        resolved_products.append(
+            ResolvedProductModule(
+                module_id=mod_id,
+                module_path=mod_path,
+                namespace=mod_path.split(".", 1)[0],
+                enabled=spec.get("enabled", True),
+                category=manifest.category,
+                manifest=manifest,
+                module_dir=tmp_path / mod_id,
+                namespace_root=tmp_path,
+                definitions_dir=f"definitions/{mod_id}",
+                builder_cls=GenericProductBuilder,
+                module_settings=None,
+                table_settings=ts,
+                table_settings_file=None,
+                domain_variants=MappingProxyType({}),
+                resolved_dependencies=MappingProxyType({}),
+                required_tables=None,
+                config=p_cfg,
+                target_dataset=target_ds,
+            )
+        )
+    products_tuple = tuple(resolved_products)
+    enabled_tuple = tuple(p for p in products_tuple if p.enabled)
+    return ResolvedWorkspace(
+        global_config=global_cfg,
+        config_dir=tmp_path,
+        workspace_root=tmp_path,
+        namespace_roots=MappingProxyType({}),
+        datasets=MappingProxyType({"product_target": target_ds}),
+        catalogs=(),
+        all_catalogs=(),
+        foundations=(),
+        all_foundations=(),
+        products=enabled_tuple,
+        all_products=products_tuple,
+        agents=(),
+        all_agents=(),
+        build_stages=(),
+    )
 
 
 @pytest.fixture
-def mock_bigquery_client():
+def mock_bigquery_client() -> mock.MagicMock:
     return mock.MagicMock(spec=BigQueryManager)
 
 
 def test_config_extractor_success(
-    tmp_path, sample_config_dict, mock_module_provider, mock_bigquery_client
-):
+    tmp_path: pathlib.Path,
+    mock_bigquery_client: mock.MagicMock,
+) -> None:
     """Test successful extraction of deployed data products."""
-    config_path = tmp_path / "config.yaml"
-    with open(config_path, "w") as f:
-        yaml.dump(sample_config_dict, f)
+    ws = _make_resolved_workspace(
+        tmp_path,
+        [
+            {
+                "moduleId": "sap_purchasing_organizations",
+                "modulePath": "cortex.sap.products.purchasing_organizations",
+                "manifest": {
+                    "category": ModuleCategory.FOUNDATIONAL_PRODUCT.value,
+                    "builder": "cortex.sap_product",
+                },
+            }
+        ],
+    )
 
-    with (
-        patch("pathlib.Path.exists", return_value=True),
-        patch(
-            "common.services.dataplex.config_extractor.bq_table_extractor.DataProductTableResolver"
-        ) as mock_resolver_cls,
-    ):
+    with patch(
+        "common.services.dataplex.config_extractor.bq_table_extractor.DataProductTableResolver"
+    ) as mock_resolver_cls:
         mock_resolver = mock_resolver_cls.return_value
         mock_resolver.resolve_data_product_tables.return_value = ["purchasing_organizations_md"]
 
-        global_config, errors = ConfigLoader.load_and_validate(config_path)
-        assert not errors, f"Unexpected validation errors: {errors}"
-        extractor = DataProductHandler(global_config, mock_module_provider, mock_bigquery_client)
+        extractor = DataProductHandler(ws, mock_bigquery_client)
         products = extractor.extract_deployed_data_products()
 
         assert len(products) == 1
@@ -187,6 +164,9 @@ def test_config_extractor_success(
         assert product.location == "europe-west2"
         assert product.bigquery_dataset_id == "cortex_data_products"
         assert product.bigquery_table_ids == ("purchasing_organizations_md",)
+        assert product.labels == {
+            "module_category": "source_aligned_product",
+        }
 
         mock_resolver.resolve_data_product_tables.assert_called_once_with(
             project_id="cortex-test-proj",
@@ -195,20 +175,198 @@ def test_config_extractor_success(
         )
 
 
-def test_config_extractor_missing_data_target(
-    tmp_path, sample_config_dict, mock_module_provider, mock_bigquery_client
-):
-    """Test error is raised when module references an unknown data target."""
-    config_path = tmp_path / "config.yaml"
-    with open(config_path, "w") as f:
-        yaml.dump(sample_config_dict, f)
+def test_config_extractor_static_and_bdc_labels(
+    tmp_path: pathlib.Path,
+    mock_bigquery_client: mock.MagicMock,
+) -> None:
+    """Test extraction of static manifest labels including deduplication and sorting."""
+    ws = _make_resolved_workspace(
+        tmp_path,
+        [
+            {
+                "moduleId": "sap_purchasing_organizations",
+                "modulePath": "cortex.sap.products.purchasing_organizations",
+                "manifest": {
+                    "category": "consumption_product",
+                    "builder": "flat_product",
+                    "labels": {
+                        "line_of_business": ["supply_chain", "finance", "supply_chain"],
+                        "sap_module": ["sap_wm_ewm", "sap_mm"],
+                    },
+                },
+            }
+        ],
+    )
 
-    with patch("pathlib.Path.exists", return_value=True):
-        global_config, errors = ConfigLoader.load_and_validate(config_path)
-        assert not errors, f"Unexpected validation errors: {errors}"
-        extractor = DataProductHandler(global_config, mock_module_provider, mock_bigquery_client)
-        # Mutate target ID after __init__ to trigger extraction error
-        extractor._global_config.data.modules.product[0].data_target_id = "unknown_target"
-        with pytest.raises(service_model.exception.DataProductConfigurationError) as excinfo:
-            extractor.extract_deployed_data_products()
-        assert "Data target unknown_target not found in the data targets" in str(excinfo.value)
+    with patch(
+        "common.services.dataplex.config_extractor.bq_table_extractor.DataProductTableResolver"
+    ) as mock_resolver_cls:
+        mock_resolver_cls.return_value.resolve_data_product_tables.return_value = ["po_view"]
+        extractor = DataProductHandler(ws, mock_bigquery_client)
+        products = extractor.extract_deployed_data_products()
+        assert len(products) == 1
+        assert products[0].labels == {
+            "module_category": "consumption_product",
+            "line_of_business": "finance-supply_chain",
+            "sap_module": "sap_mm-sap_wm_ewm",
+        }
+
+
+def test_config_extractor_hybrid_sfdc_and_sap_consumption_labels(
+    tmp_path: pathlib.Path,
+    mock_bigquery_client: mock.MagicMock,
+) -> None:
+    """Test salesforce_module, sap_module, and custom manifest labels."""
+    ws = _make_resolved_workspace(
+        tmp_path,
+        [
+            {
+                "moduleId": "sap_purchasing_organizations",
+                "modulePath": "cortex.sap.products.purchasing_organizations",
+                "manifest": {
+                    "category": "consumption_product",
+                    "labels": {
+                        "salesforce_module": "sales_cloud",
+                        "sap_module": "sap_sd",
+                        "line_of_business": "sales",
+                        "cost_center": "global_sales",
+                    },
+                },
+            }
+        ],
+    )
+
+    with patch(
+        "common.services.dataplex.config_extractor.bq_table_extractor.DataProductTableResolver"
+    ) as mock_resolver_cls:
+        mock_resolver_cls.return_value.resolve_data_product_tables.return_value = ["c360_view"]
+        extractor = DataProductHandler(ws, mock_bigquery_client)
+        products = extractor.extract_deployed_data_products()
+        assert len(products) == 1
+        assert products[0].labels == {
+            "module_category": "consumption_product",
+            "line_of_business": "sales",
+            "sap_module": "sap_sd",
+            "salesforce_module": "sales_cloud",
+            "cost_center": "global_sales",
+        }
+
+
+def test_config_extractor_reads_explicit_manifest_labels_for_all_products(
+    tmp_path: pathlib.Path,
+    mock_bigquery_client: mock.MagicMock,
+) -> None:
+    """Test each data product reads its explicit labels directly from manifest.yaml."""
+    ws = _make_resolved_workspace(
+        tmp_path,
+        [
+            {
+                "moduleId": "sap_sales_orders",
+                "modulePath": "cortex.sap.products.sales_documents",
+                "manifest": {
+                    "category": "source_aligned_product",
+                    "labels": {
+                        "line_of_business": ["supply_chain", "sales"],
+                        "sap_module": "sap_sd",
+                    },
+                },
+            },
+            {
+                "moduleId": "sfdc_cases",
+                "modulePath": "cortex.sfdc.products.cases",
+                "manifest": {
+                    "category": "source_aligned_product",
+                    "labels": {
+                        "line_of_business": "service",
+                        "salesforce_module": "service_cloud",
+                    },
+                },
+            },
+            {
+                "moduleId": "customer_360",
+                "modulePath": "cortex.cross.products.customer_360",
+                "manifest": {
+                    "category": "consumption_product",
+                    "labels": {
+                        "line_of_business": ["sales", "service", "supply_chain"],
+                        "sap_module": "sap_sd",
+                        "salesforce_module": "service_cloud",
+                    },
+                },
+            },
+        ],
+    )
+
+    with patch(
+        "common.services.dataplex.config_extractor.bq_table_extractor.DataProductTableResolver"
+    ) as mock_resolver_cls:
+        mock_resolver_cls.return_value.resolve_data_product_tables.return_value = ["c360_view"]
+        extractor = DataProductHandler(ws, mock_bigquery_client)
+        products = {p.id: p for p in extractor.extract_deployed_data_products()}
+        assert products["sap_sales_orders"].labels == {
+            "module_category": "source_aligned_product",
+            "line_of_business": "sales-supply_chain",
+            "sap_module": "sap_sd",
+        }
+        assert products["sfdc_cases"].labels == {
+            "module_category": "source_aligned_product",
+            "line_of_business": "service",
+            "salesforce_module": "service_cloud",
+        }
+        assert products["customer_360"].labels == {
+            "module_category": "consumption_product",
+            "line_of_business": "sales-service-supply_chain",
+            "sap_module": "sap_sd",
+            "salesforce_module": "service_cloud",
+        }
+
+
+def test_config_extractor_missing_data_target_caught_at_resolution(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Test error is reported by ConfigLoader.load_and_resolve when dataTargetId is unknown."""
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        yaml.dump(
+            {
+                "data": {
+                    "bigQueryLocation": "europe-west2",
+                    "datasets": [
+                        {
+                            "id": "sap_raw",
+                            "projectId": "cortex-test-proj",
+                            "datasetId": "sap_raw_ecc",
+                        },
+                        {
+                            "id": "sap_foundation",
+                            "projectId": "cortex-test-proj",
+                            "datasetId": "cortex_sap_foundation",
+                        },
+                    ],
+                    "modules": {
+                        "foundations": [
+                            {
+                                "moduleId": "erp",
+                                "modulePath": "cortex.sap.foundations.sap",
+                                "dataSourceId": "sap_raw",
+                                "dataTargetId": "sap_foundation",
+                                "moduleSettings": {"sapVersion": "ecc", "mandt": "100"},
+                            }
+                        ],
+                        "products": [
+                            {
+                                "moduleId": "sap_purchasing_organizations",
+                                "modulePath": "cortex.sap.products.purchasing_organizations",
+                                "dependencyBindings": {"sapModule": "erp"},
+                                "dataTargetId": "unknown_target",
+                            }
+                        ],
+                    },
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    ws, errors = ConfigLoader.load_and_resolve(config_path)
+    assert ws is None
+    assert any("unknown_target" in err for err in errors)

@@ -15,33 +15,33 @@
 description: 'Commitments Management: Line Items'
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: reference_document_category_refbt
-    description: Reference Document Category, PK
+    description: Reference Document Category
   - name: reference_document_number_refbn
-    description: Reference Document Number, PK
+    description: Reference Document Number
   - name: reference_item_rfpos
-    description: Reference Item, PK
+    description: Reference Item
   - name: account_assignment_number_rfknt
-    description: Account Assignment Number, PK
+    description: Account Assignment Number
   - name: deadline_item_rftrm
-    description: Deadline Item, PK
+    description: Deadline Item
   - name: reference_document_type_rfart
-    description: Reference Document Type, PK
+    description: Reference Document Type
   - name: vendor_lifnr
-    description: Vendor, PK
+    description: Vendor
   - name: ledger_lednr
-    description: Ledger, PK
+    description: Ledger
   - name: object_number_objnr
-    description: Object Number, PK
+    description: Object Number
   - name: controlling_subkey_hrkft
-    description: Controlling Subkey, PK
+    description: Controlling Subkey
   - name: reference_organizational_unit_rforg
-    description: Reference Organizational Unit, PK
+    description: Reference Organizational Unit
   - name: reference_procedure_rftyp
-    description: Reference Procedure, PK
+    description: Reference Procedure
   - name: logical_system_rfsys
-    description: Logical System, PK
+    description: Logical System
   - name: business_transaction_vrgng
     description: Business Transaction
   - name: fiscal_year_gjahr

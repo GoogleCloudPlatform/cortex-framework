@@ -1,0 +1,130 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales
+  domain and provides Accounts (`Account`) master data, including customer, partner,
+  prospect, and competitor business entities, account hierarchy linkages, billing
+  and shipping addresses with geocodes, industry and firmographic metrics in both
+  transaction and corporate currencies, resolved account owner details, and audit
+  metadata. The data is captured at the granularity of Account Identifier (`account_id`),
+  ensuring a unique audit trail for every record.
+fields:
+  - name: account_id
+    description: 'Unique 18-Character Salesforce Account Record Identifier'
+  - name: is_deleted
+    description: 'Indicator: Account Record Has Been Soft-Deleted'
+  - name: master_record_id
+    description: 'Identifier of the Winning Master Account Record If This Record Was Merged'
+  - name: name
+    description: 'Name of the Account Business Entity'
+  - name: type
+    description: 'Classification Type of the Account (Customer - Direct, Partner, Prospect)'
+  - name: record_type_id
+    description: 'Identifier of the Record Type Assigned to the Account'
+  - name: parent_id
+    description: 'Identifier of the Parent Account in the Account Hierarchy'
+  - name: billing_street
+    description: 'Street Address for the Account Billing Address'
+  - name: billing_city
+    description: 'City for the Account Billing Address'
+  - name: billing_state
+    description: 'State or Province for the Account Billing Address'
+  - name: billing_postal_code
+    description: 'Zip or Postal Code for the Account Billing Address'
+  - name: billing_country
+    description: 'Country for the Account Billing Address'
+  - name: billing_latitude
+    description: 'Geographic Latitude Coordinate of the Account Billing Address'
+  - name: billing_longitude
+    description: 'Geographic Longitude Coordinate of the Account Billing Address'
+  - name: billing_geocode_accuracy
+    description: 'Accuracy Level of the Geocode for the Account Billing Address'
+  - name: shipping_street
+    description: 'Street Address for the Account Shipping Address'
+  - name: shipping_city
+    description: 'City for the Account Shipping Address'
+  - name: shipping_state
+    description: 'State or Province for the Account Shipping Address'
+  - name: shipping_postal_code
+    description: 'Zip or Postal Code for the Account Shipping Address'
+  - name: shipping_country
+    description: 'Country for the Account Shipping Address'
+  - name: shipping_latitude
+    description: 'Geographic Latitude Coordinate of the Account Shipping Address'
+  - name: shipping_longitude
+    description: 'Geographic Longitude Coordinate of the Account Shipping Address'
+  - name: shipping_geocode_accuracy
+    description: 'Accuracy Level of the Geocode for the Account Shipping Address'
+  - name: phone
+    description: 'Primary Telephone Number of the Account'
+  - name: fax
+    description: 'Fax Number of the Account'
+  - name: account_number
+    description: 'External or Internal Account Number Assigned to the Account'
+  - name: website
+    description: 'Primary Website URL of the Account'
+  - name: photo_url
+    description: 'Path to the Profile Photo Image File Associated with the Account'
+  - name: industry
+    description: 'Primary Industry Classification of the Account'
+  - name: annual_revenue
+    description: 'Estimated Annual Revenue of the Account in Transaction Currency'
+  - name: currency_iso_code
+    description: 'Three-Letter ISO 4217 Currency Code Associated with the Account'
+  - name: annual_revenue_corporate_currency
+    description: 'Estimated Annual Revenue of the Account Converted to Corporate Currency'
+  - name: corporate_currency_code
+    description: 'Three-Letter ISO 4217 Corporate Currency Code Configured in Salesforce'
+  - name: number_of_employees
+    description: 'Number of Employees Working at the Account'
+  - name: description
+    description: 'Text Description and Notes About the Account'
+  - name: owner_id
+    description: 'Identifier of the User Who Owns the Account Record'
+  - name: owner_name
+    description: 'Full Display Name of the User Who Owns the Account Record'
+  - name: owner_username
+    description: 'Login Username of the User Who Owns the Account Record'
+  - name: created_date
+    description: 'Date and Time When the Account Record Was Created'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Account Record'
+  - name: last_modified_date
+    description: 'Date and Time When the Account Record Was Last Modified'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified the Account Record'
+  - name: last_activity_date
+    description: 'Due Date of the Most Recent Logged Event or Closed Task on the Account'
+  - name: last_viewed_date
+    description: 'Date and Time When the Account Record Was Last Viewed by the Current User'
+  - name: last_referenced_date
+    description: 'Date and Time When the Account Record Was Last Referenced by the Current User'
+  - name: source_system_identifier
+    description: 'Identifier of the Account Record in an External Source System'
+  - name: jigsaw
+    description: 'External Data Key Identifier Associated with the Account'
+  - name: jigsaw_company_id
+    description: 'External Company Identifier Associated with the Account'
+  - name: account_source
+    description: 'Source Channel from Which the Account Record Originated'
+  - name: sic_desc
+    description: 'Brief Description of the Organization Standard Industrial Classification'
+  - name: has_privacy_hold
+    description: 'Indicator: Privacy Restrictions Apply to the Account Record'
+  - name: is_priority_record
+    description: 'Indicator: Account Record Is Flagged as High Priority'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

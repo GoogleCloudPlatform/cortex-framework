@@ -1,0 +1,53 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: 'This view is based on the SAP Financial Accounting (FI) module in the Finance domain and
+  provides the billing versus collections trend of the SAP Accounts Receivable Insights data product:
+  gross sales invoices, sales credit memos, net sales billing, and incoming cash collections by posting
+  fiscal period. The data is captured at the granularity of Client, Company Code, Payer, Sold-To Party,
+  Target Currency, and Fiscal Year Period.'
+fields:
+- name: client_mandt
+  description: Client
+- name: company_code_bukrs
+  description: Company Code
+- name: company_name_butxt
+  description: Name of Company Code or Company
+- name: customer_payer_kunnr
+  description: Customer Number (Payer Account of the FI Line Item)
+- name: customer_payer_name_name1
+  description: Payer Name
+- name: sold_to_party_kunag
+  description: 'Sold-To Party: From the SD Billing Document, Else the Referenced Invoice, Else the Single-Sold-To
+    Clearing Document, Else the Payer'
+- name: sold_to_party_name_name1
+  description: Sold-To Party Name
+- name: target_currency
+  description: Target Currency of the Converted Amounts
+- name: fiscal_year_period
+  description: Fiscal Year and Period (YYYYPPP)
+- name: period_start_date
+  description: First Day of the Fiscal Period
+- name: period_end_date
+  description: Last Day of the Fiscal Period
+- name: gross_sales_invoice_amount_target_currency
+  description: Gross Sales Invoice and Debit Memo Amount in Target Currency
+- name: sales_credit_memo_amount_target_currency
+  description: Sales Credit Memo Amount in Target Currency
+- name: sales_billing_amount_target_currency
+  description: Net Sales Billing Amount in Target Currency
+- name: cash_collection_amount_target_currency
+  description: Incoming Cash Collection Amount in Target Currency
+- name: net_billing_minus_collection_amount_target_currency
+  description: Net Sales Billing Minus Cash Collections in Target Currency

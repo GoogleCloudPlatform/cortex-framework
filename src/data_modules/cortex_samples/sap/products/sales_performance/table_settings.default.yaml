@@ -18,18 +18,62 @@ ecc:
     bigQueryLabels:
       - key: line_of_business
         value: sales
-    dataformTags: [sap, consumption_product, sales, daily]
+      - key: sap_module
+        value: sap_sd
+      - key: data_class
+        value: reporting
+    dataformTags: [sap, sales, sap_sd, consumption_product, reporting, daily]
     filters:
       language: 'E'
-      address_version_nation: ''
+      deliverable_document_categories: ['C', 'I']
+      non_commercial_document_categories: ['0', 'A', 'B', 'D', 'G']
+      negative_value_document_categories: ['H', 'K']
+      open_delivery_statuses: ['A', 'B']
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+          blocking: false
+        - ruleType: non_null
+          columns: [client_mandt, sales_document_number_vbeln, sales_document_item_number_posnr]
+          blocking: false
+      customRules:
+        - name: overdue_delivery_invariants
+          templateFile: overdue_delivery_invariants.sql
+          blocking: false
+        - name: signed_net_value_bounds
+          templateFile: signed_net_value_bounds.sql
+          blocking: false
 s4:
   sales_performance:
     materializationType: incremental
     bigQueryLabels:
       - key: line_of_business
         value: sales
-    dataformTags: [sap, consumption_product, sales, daily]
+      - key: sap_module
+        value: sap_sd
+      - key: data_class
+        value: reporting
+    dataformTags: [sap, sales, sap_sd, consumption_product, reporting, daily]
     filters:
       language: 'E'
-      address_version_nation: ''
+      deliverable_document_categories: ['C', 'I']
+      non_commercial_document_categories: ['0', 'A', 'B', 'D', 'G']
+      negative_value_document_categories: ['H', 'K']
+      open_delivery_statuses: ['A', 'B']
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+          blocking: false
+        - ruleType: non_null
+          columns: [client_mandt, sales_document_number_vbeln, sales_document_item_number_posnr]
+          blocking: false
+      customRules:
+        - name: overdue_delivery_invariants
+          templateFile: overdue_delivery_invariants.sql
+          blocking: false
+        - name: signed_net_value_bounds
+          templateFile: signed_net_value_bounds.sql
+          blocking: false
 

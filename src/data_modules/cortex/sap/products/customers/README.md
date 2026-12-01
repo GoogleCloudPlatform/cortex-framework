@@ -16,16 +16,18 @@ This data product exposes the following BigQuery data assets:
 
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
-| `customers` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD), Financial Accounting (FI) module in the Sales, Finance domain and provides a single, comprehensive, and consistent view of customer master records across the business. By integrating core details (such as customer identifiers, group attributes, and account controls) with standardized address data, it enables customer relationship management, master data auditing, localized sales execution, and geo-analytics. The data is captured at the granularity of Client (System), Customer Number, Address, Valid From Date Date, and Version Id For International Addresses Nation, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `customers` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD), Financial Accounting (FI) module in the Sales, Finance domain and provides a single, comprehensive, and consistent view of customer master records across the business. By integrating core details (such as customer identifiers, group attributes, and account controls) with standardized address data, it enables customer relationship management, master data auditing, localized sales execution, and geo-analytics. The data is captured at the granularity of Client (System) and Customer Number, ensuring a single current-state master record for every customer. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
     customers {
         string client_mandt PK
         string customer_number_kunnr PK
-        string address_adrnr PK
-        date valid_from_date_date_from PK
-        string version_id_for_international_addresses_nation PK
+        string address_adrnr
+        date valid_from_date_date_from
+        string version_id_for_international_addresses_nation
     }
 ```
 
@@ -44,14 +46,12 @@ This section details the critical engineering and design decisions behind the tr
 
 ### A. Granularity & Primary Keys
 
-* **customers:** Client (`client_mandt`), Customer Number (`customer_number_kunnr`), Address Number (`address_adrnr`), Valid From Date (`valid_from_date_date_from`), and Version ID for International Addresses (`version_id_for_international_addresses_nation`).
-* **customers:** `client_mandt`, `customer_number_kunnr`, `address_adrnr`, `valid_from_date_date_from`, and `version_id_for_international_addresses_nation`.
+* **customers:** Client (`client_mandt`), Customer Number (`customer_number_kunnr`).
 
 ### B. Joins & Relationship Logic
 
 * **customers:**
-* `kna1` is LEFT JOINed with `adrc` on matching address number (`adrnr = addrnumber`) and client (`mandt = client`).
-* A filter of `adrc.date_to = CAST('9999-12-31' AS DATE)` and `COALESCE(adrc.nation, '') = ''` is applied during the join to ensure only the current/standard address version is selected, preventing row multiplication from historic or multi-nation addresses.
+* `kna1` is LEFT JOINed with `current_adrc` (pre-deduplicated from `adrc` where `COALESCE(TRIM(nation), '') = ''`; although standard SAP DDIC fixes `ADRC` `DATE_FROM = '0001-01-01'` and `DATE_TO = '9999-12-31'`, `current_adrc` prioritizes `date_to = '9999-12-31'` and defensively orders by `date_to DESC, date_from DESC` instead of filtering `date_to = '9999-12-31'`, while preserving partition `MAX(recordstamp)`) on matching address number (`adrnr = addrnumber`) and client (`mandt = client`) to prevent row multiplication and preserve customers with space-`nation` or delimited `ADRC` validity windows.
 
 ### C. Incremental Load Strategy
 
@@ -77,4 +77,5 @@ This section details the critical engineering and design decisions behind the tr
 
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
-| 24.06.2026 | Release | Release candidate validation completed. |
+| 24.06.2026 | Release 7.0 | Release candidate validation completed. |
+| 27.11.2026 | Release 7.1 | - Restricted `uniqueKey` to non-null keys (`client_mandt`, `customer_number_kunnr`) and pre-deduplicated `adrc` on normalized `nation` for 1:1 joins.<br>- Renamed 3 `j_1_k*` columns (`name_of_representative_j_1_kfrepre`, `type_of_business_j_1_kftbus`, `type_of_industry_j_1_kftind` to `..._j_1k*`).<br>- **IMPORTANT:** Existing 7.0.x deployments require a one-time targeted `--full-refresh` on `customers` to align schemas and clear pre-existing duplicates. |

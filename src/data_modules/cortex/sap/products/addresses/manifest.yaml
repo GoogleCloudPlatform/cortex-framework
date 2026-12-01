@@ -20,7 +20,6 @@ description: This data product includes information about SAP addresses from the
   partners, customers, and organizational units. It enables geospatial analytics,
   supply-chain routing optimization, and high-fidelity customer master data consolidation.
 category: source_aligned_product
-type: addresses
 dependencies:
   sapModule:
     supportedVersions:
@@ -33,3 +32,12 @@ dependencies:
       - adrct
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business:
+  - finance
+  - sales
+  - supply_chain
+  sap_module:
+  - sap_fi
+  - sap_mm
+  - sap_sd

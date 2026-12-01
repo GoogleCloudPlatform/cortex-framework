@@ -22,7 +22,7 @@ ecc:
       value: sap_fi
     - key: data_class
       value: transactional
-    dataformTags: [sap, source_aligned_product, finance, sap_fi, transactional, 
+    dataformTags: [sap, finance, sap_fi, source_aligned_product, transactional,
         hourly]
   accounting_documents_item:
     materializationType: incremental
@@ -32,9 +32,9 @@ ecc:
     - key: sap_module
       value: sap_fi
     - key: data_class
-      value: masterdata
-    dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata, 
-        daily]
+      value: transactional
+    dataformTags: [sap, finance, sap_fi, source_aligned_product, transactional,
+        hourly]
 
 s4:
   accounting_documents_header:
@@ -46,7 +46,7 @@ s4:
       value: sap_fi
     - key: data_class
       value: transactional
-    dataformTags: [sap, source_aligned_product, finance, sap_fi, transactional, 
+    dataformTags: [sap, finance, sap_fi, source_aligned_product, transactional,
         hourly]
   accounting_documents_item:
     materializationType: incremental
@@ -56,7 +56,7 @@ s4:
     - key: sap_module
       value: sap_fi
     - key: data_class
-      value: masterdata
-    dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata, 
-        daily]
+      value: transactional
+    dataformTags: [sap, finance, sap_fi, source_aligned_product, transactional,
+        hourly]
 

@@ -15,11 +15,11 @@
 description: "Supplier spend analysis reporting view integrating purchase order headers, order items, supplier details, purchasing organizations, and purchasing groups with date dimensions and overdue indicators."
 fields:
   - name: purchase_order
-    description: "Purchase Order Number, PK"
+    description: "Purchase Order Number"
   - name: purchase_order_item
-    description: "Purchase Order Item Number, PK"
+    description: "Purchase Order Item Number"
   - name: language
-    description: Language Key, PK
+    description: Language Key
   - name: purchasing_order_type
     description: "Purchase Order Type"
   - name: purchase_order_subtype

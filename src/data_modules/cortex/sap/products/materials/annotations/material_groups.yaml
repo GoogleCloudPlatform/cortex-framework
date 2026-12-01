@@ -19,11 +19,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: material_group_matkl
-    description: Material Group, PK
+    description: Material Group
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: material_group_name_wgbez
     description: Material Group Description
   - name: material_group_name_long_wgbez60

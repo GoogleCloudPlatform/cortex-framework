@@ -79,7 +79,7 @@ fields:
 - name: mlrelindg
   description: Material Ledger Relevant Indicator G
 - name: periv
-  description: Fiscal Year Variant, PK
+  description: Fiscal Year Variant
 - name: parglaccts
   description: Parallel General Ledger Accounts
 - name: opvar

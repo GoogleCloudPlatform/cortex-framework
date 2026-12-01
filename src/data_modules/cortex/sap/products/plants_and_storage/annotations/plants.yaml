@@ -18,9 +18,9 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   (System) and Plant, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: plant_werks
-    description: Plant, PK
+    description: Plant
   - name: name_name1
     description: Plant Name
   - name: valuation_area_bwkey
