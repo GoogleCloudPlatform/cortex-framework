@@ -1,0 +1,45 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Service Cloud module in the Service
+  domain and provides Cases History (`CaseHistory`) transactional audit data, including
+  field-level change events, status transitions, priority escalations, ownership
+  reassignments, resolved parent case numbers, prior and updated field values, and
+  audit metadata. The data is captured at the granularity of Case History Identifier
+  (`case_history_id`), ensuring a unique audit trail for every record.
+fields:
+  - name: case_history_id
+    description: 'Unique 18-Character Salesforce Case History Record Identifier'
+  - name: is_deleted
+    description: 'Indicator: Case History Record Has Been Soft-Deleted'
+  - name: case_id
+    description: 'Identifier of the Case Record Associated with the History Event'
+  - name: case_number
+    description: 'Auto-Generated Sequential Case Number of the Associated Case'
+  - name: created_by_id
+    description: 'Identifier of the User Who Performed the Case Modification'
+  - name: created_date
+    description: 'Date and Time When the Case Field Change Occurred'
+  - name: field
+    description: 'Name of the Case Field Modified or Lifecycle Event Recorded'
+  - name: data_type
+    description: 'Data Type of the Case Field That Was Modified'
+  - name: old_value
+    description: 'Value of the Case Field Prior to the Modification'
+  - name: new_value
+    description: 'Value of the Case Field After the Modification'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -34,12 +35,12 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 SELECT
   t006.mandt AS client_mandt,
   t006.msehi AS unit_of_measurement_msehi,
-  t006a.spras AS language_key_spras,
+  COALESCE(t006a.spras, '') AS language_key_spras,
   t006.kzex3 AS three_char_indicator_for_external_unit_of_measurement_kzex3,
   t006.kzex6 AS six_char_id_for_external_unit_of_measurement_kzex6,
   t006.isocode AS iso_code_isocode,
@@ -75,18 +76,28 @@ SELECT
 FROM
   ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "t006")} AS t006
 LEFT JOIN
-  ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "t006t")} AS t006t
-  ON
-    t006.mandt = t006t.mandt
-    AND t006.dimid = t006t.dimid
-LEFT JOIN
   ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "t006a")} AS t006a
   ON
     t006.mandt = t006a.mandt
     AND t006.msehi = t006a.msehi
+LEFT JOIN
+  ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "t006t")} AS t006t
+  ON
+    t006.mandt = t006t.mandt
+    AND t006.dimid = t006t.dimid
     AND t006a.spras = t006t.spras
 ${sql_helper.buildDynamicWhere([
   incremental.getFilter(ctx, ["t006", "t006a", "t006t"])
 ])}
 `
+).postOps((ctx) =>
+  materializationType === "incremental" && ctx.incremental()
+    ? [
+        sql_helper.buildSentinelCleanupPostOp(
+          ctx.self(),
+          ["client_mandt", "unit_of_measurement_msehi"],
+          ["language_key_spras"]
+        ),
+      ]
+    : []
 );

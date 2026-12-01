@@ -1,0 +1,311 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales
+  domain and provides the consolidated Opportunity Pipeline consumption model, combining
+  commercial sales opportunity records with customer account attributes, owner and
+  record type metadata, campaign and buying-committee contact role attribution, calendar
+  date dimensions, stage progression history and deal velocity metrics, product catalog
+  and price book realization metrics, nested line-item, stage-history, and contact-role
+  arrays, and corporate currency conversions. The data is captured at the granularity
+  of Opportunity Identifier (`opportunity_id`), enabling executive pipeline analytics
+  and sales operations reporting.
+fields:
+  - name: opportunity_id
+    description: 'Unique 18-Character Salesforce Opportunity Record Identifier'
+  - name: is_deleted
+    description: 'Indicator: Opportunity Record Is Marked as Deleted in Salesforce'
+  - name: opportunity_name
+    description: 'Display Name of the Commercial Sales Opportunity'
+  - name: opportunity_description
+    description: 'Detailed Text Description of the Opportunity Scope and Commercial Context'
+  - name: account_id
+    description: 'Identifier of the Parent Account Associated with the Opportunity'
+  - name: account_name
+    description: 'Name of the Parent Account Associated with the Opportunity'
+  - name: account_type
+    description: 'Classification Type of the Parent Account (Customer, Prospect, Partner)'
+  - name: account_owner_id
+    description: 'Identifier of the User Who Owns the Parent Account Record'
+  - name: account_industry
+    description: 'Primary Industry Classification of the Parent Account'
+  - name: account_billing_country
+    description: 'Billing Country of the Parent Account'
+  - name: account_shipping_country
+    description: 'Shipping Country of the Parent Account'
+  - name: account_created_datestamp
+    description: 'Date and Time When the Parent Account Record Was Created'
+  - name: opportunity_owner_id
+    description: 'Identifier of the User Who Owns the Opportunity Record'
+  - name: opportunity_owner_name
+    description: 'Full Display Name of the User Who Owns the Opportunity Record'
+  - name: opportunity_owner_username
+    description: 'Login Username of the User Who Owns the Opportunity Record'
+  - name: opportunity_record_type_id
+    description: 'Identifier of the Record Type Assigned to the Opportunity'
+  - name: opportunity_record_type_name
+    description: 'Display Name of the Record Type Assigned to the Opportunity'
+  - name: opportunity_type
+    description: 'Commercial Classification of the Opportunity (New Business, Existing Business, Renewal)'
+  - name: lead_source
+    description: 'Source Channel from Which the Opportunity Originated'
+  - name: next_step
+    description: 'Description of the Next Planned Commercial Action to Advance the Opportunity'
+  - name: opportunity_stage_name
+    description: 'Current Sales Pipeline Stage Name of the Opportunity'
+  - name: forecast_category
+    description: 'System Forecast Category Code Derived from the Opportunity Stage'
+  - name: forecast_category_name
+    description: 'Display Name of the Forecast Category Associated with the Opportunity Stage'
+  - name: opportunity_probability
+    description: 'Percentage Likelihood That the Opportunity Will Close Successfully'
+  - name: is_opportunity_closed
+    description: 'Indicator: Opportunity Has Reached a Closed Stage (Closed Won or Closed Lost)'
+  - name: is_opportunity_won
+    description: 'Indicator: Opportunity Has Been Closed as Won'
+  - name: campaign_id
+    description: 'Identifier of the Primary Marketing Campaign Credited with Influencing the Opportunity'
+  - name: campaign_name
+    description: 'Name of the Primary Marketing Campaign Credited with Influencing the Opportunity'
+  - name: primary_contact_id
+    description: 'Identifier of the Primary Contact Associated with the Opportunity'
+  - name: primary_contact_name
+    description: 'Full Display Name of the Primary Contact Associated with the Opportunity'
+  - name: primary_contact_role
+    description: 'Buying Role Assigned to the Primary Contact on the Opportunity'
+  - name: contact_role_count
+    description: 'Total Number of Active Buying-Committee Contact Roles Associated with the Opportunity'
+  - name: distinct_contact_count
+    description: 'Number of Distinct Active Contacts Associated with the Opportunity Buying Committee'
+  - name: has_primary_contact_role
+    description: 'Indicator: Opportunity Has an Active Assigned Primary Contact Role'
+  - name: has_decision_maker_contact
+    description: 'Indicator: Opportunity Buying Committee Includes an Active Configured Decision Maker or Economic Buyer Role'
+  - name: decision_maker_contact_id
+    description: 'Identifier of the Primary Decision Maker or Economic Buyer Contact on the Opportunity'
+  - name: decision_maker_contact_name
+    description: 'Full Display Name of the Primary Decision Maker or Economic Buyer Contact on the Opportunity'
+  - name: is_single_threaded_opportunity
+    description: 'Indicator: Open Opportunity Has Distinct Engaged Contacts at or Below the Configured Single-Threaded Threshold'
+  - name: opportunity_close_date
+    description: 'Expected or Actual Date When the Opportunity Closes'
+  - name: opportunity_created_datestamp
+    description: 'Date and Time When the Opportunity Record Was Created'
+  - name: opportunity_last_modified_datestamp
+    description: 'Date and Time When the Opportunity Record Was Last Modified'
+  - name: opportunity_last_stage_change_datestamp
+    description: 'Date and Time When the Sales Pipeline Stage of the Opportunity Was Last Changed'
+  - name: opportunity_last_activity_date
+    description: 'Latest Due Date of a Closed Task or Scheduled Event on the Opportunity'
+  - name: fiscal_year
+    description: 'Fiscal Year Number Derived from the Opportunity Close Date'
+  - name: fiscal_quarter
+    description: 'Fiscal Quarter Number Derived from the Opportunity Close Date'
+  - name: opportunity_created_date
+    description: 'Calendar Date When the Opportunity Record Was Created'
+  - name: opportunity_created_year
+    description: 'Calendar Year of the Opportunity Creation Date'
+  - name: opportunity_created_quarter
+    description: 'Calendar Quarter of the Opportunity Creation Date'
+  - name: opportunity_created_month
+    description: 'Calendar Month of the Opportunity Creation Date'
+  - name: opportunity_created_week
+    description: 'Calendar Week of the Opportunity Creation Date'
+  - name: opportunity_closed_year
+    description: 'Calendar Year of the Opportunity Close Date'
+  - name: opportunity_closed_quarter
+    description: 'Calendar Quarter of the Opportunity Close Date'
+  - name: opportunity_closed_month
+    description: 'Calendar Month of the Opportunity Close Date'
+  - name: opportunity_closed_week
+    description: 'Calendar Week of the Opportunity Close Date'
+  - name: push_count
+    description: 'Count of Times the Opportunity Close Date Has Been Pushed Out to a Later Period'
+  - name: has_open_activity
+    description: 'Indicator: Opportunity Has Open Tasks or Scheduled Events'
+  - name: has_overdue_task
+    description: 'Indicator: Opportunity Has Open Tasks with a Past Due Date'
+  - name: opportunity_age_days
+    description: 'Total Sales Cycle Duration in Days for Closed Deals or Current Age in Days for Open Deals'
+  - name: days_in_current_stage
+    description: 'Number of Elapsed Days in the Current Stage for Open Opportunities'
+  - name: days_since_last_activity
+    description: 'Number of Elapsed Days Since the Latest Activity Date for Open Opportunities (Clamped at Zero for Future Scheduled Events)'
+  - name: is_overdue_close_date
+    description: 'Indicator: Open Opportunity Has a Target Close Date Earlier Than the Current Date'
+  - name: is_stalled_opportunity
+    description: 'Indicator: Open Opportunity Is Stalled Beyond the Configured Inactivity and Stage Dwell Day Threshold'
+  - name: history_snapshot_count
+    description: 'Total Number of Active Historical Stage, Amount, and Close Date Snapshots Recorded for the Opportunity'
+  - name: distinct_stage_count
+    description: 'Number of Distinct Pipeline Stages Visited by the Opportunity Across Its History'
+  - name: close_date_push_count
+    description: 'Number of Historical Transitions Where the Target Close Date Was Pushed to a Later Date'
+  - name: amount_increase_count
+    description: 'Number of Historical Transitions Where the Opportunity Amount Increased in Transaction Currency'
+  - name: amount_decrease_count
+    description: 'Number of Historical Transitions Where the Opportunity Amount Decreased in Transaction Currency'
+  - name: initial_amount_corporate_currency
+    description: 'Earliest Recorded Opportunity Amount in Corporate Currency (Falling Back to Current Corporate Amount When History Is Absent)'
+  - name: net_amount_change_corporate_currency
+    description: 'Net Difference Between Current Opportunity Amount and Initial Recorded Amount in Corporate Currency'
+  - name: has_opportunity_line_item
+    description: 'Indicator: Product Line Items Are Associated with the Opportunity'
+  - name: price_book_id
+    description: 'Identifier of the Price Book Catalog Associated with the Opportunity'
+  - name: price_book_name
+    description: 'Display Name of the Price Book Catalog Associated with the Opportunity'
+  - name: is_standard_price_book
+    description: 'Indicator: Associated Price Book Is the Organization Standard Price Book'
+  - name: is_price_book_active
+    description: 'Indicator: Associated Price Book Catalog Is Currently Active'
+  - name: line_item_count
+    description: 'Total Number of Active Product Line Items Associated with the Opportunity'
+  - name: distinct_product_count
+    description: 'Number of Distinct Catalog Products Across Active Opportunity Line Items'
+  - name: distinct_product_family_count
+    description: 'Number of Distinct Product Families Across Active Opportunity Line Items'
+  - name: primary_product_id
+    description: 'Identifier of the Highest-Value Active Product Line Item on the Opportunity'
+  - name: primary_product_name
+    description: 'Display Name of the Highest-Value Active Product Line Item on the Opportunity'
+  - name: primary_product_family
+    description: 'Product Family of the Highest-Value Active Product Line Item on the Opportunity'
+  - name: total_line_item_quantity
+    description: 'Sum of Product Quantities Across All Active Line Items on the Opportunity'
+  - name: total_line_item_list_amount_corporate_currency
+    description: 'Sum of Extended List Prices Across All Active Opportunity Line Items in Corporate Currency'
+  - name: total_line_item_sale_amount_corporate_currency
+    description: 'Sum of Contracted Extended Sale Amounts Across All Active Opportunity Line Items in Corporate Currency'
+  - name: total_discount_amount_corporate_currency
+    description: 'Total Discount Amount Between Extended List Price and Contracted Sale Price in Corporate Currency'
+  - name: overall_discount_percentage
+    description: 'Effective Blended Discount Percentage Across All Active Opportunity Line Items'
+  - name: currency_iso_code
+    description: 'Three-Letter ISO 4217 Transaction Currency Code of the Opportunity'
+  - name: corporate_currency_code
+    description: 'Three-Letter ISO 4217 Corporate Currency Code'
+  - name: currency_exchange_rate
+    description: 'Effective Exchange Rate Multiplier Used to Convert Transaction Currency Into Corporate Currency'
+  - name: currency_conversion_date
+    description: 'Effective Date Used to Resolve the Dated Currency Exchange Rate'
+  - name: total_sale_amount
+    description: 'Total Opportunity Sale Amount in Transaction Currency'
+  - name: total_sale_amount_corporate_currency
+    description: 'Total Opportunity Sale Amount Converted to Corporate Currency'
+  - name: opportunity_expected_value
+    description: 'Probability-Weighted Expected Opportunity Revenue in Transaction Currency'
+  - name: opportunity_expected_value_corporate_currency
+    description: 'Probability-Weighted Expected Opportunity Revenue in Corporate Currency'
+  - name: line_items
+    description: 'Nested Array of Active Opportunity Product Line Items Enriched with Catalog Product and Price Book Pricing Attributes'
+    fields:
+      - name: opportunity_line_item_id
+        description: 'Unique 18-Character Salesforce Opportunity Line Item Record Identifier'
+      - name: sort_order
+        description: 'Display Sort Order of the Line Item on the Opportunity'
+      - name: product_id
+        description: 'Identifier of the Product Associated with the Opportunity Line Item'
+      - name: product_name
+        description: 'Display Name of the Product Associated with the Opportunity Line Item'
+      - name: product_code
+        description: 'Internal SKU or Catalog Product Code Copied from the Associated Product'
+      - name: product_family
+        description: 'Product Family Classification of the Product Associated with the Opportunity Line Item'
+      - name: stock_keeping_unit
+        description: 'Stock Keeping Unit (SKU) Identifier Assigned to the Product'
+      - name: quantity_unit_of_measure
+        description: 'Unit of Measure Used for Product Quantities'
+      - name: price_book_entry_id
+        description: 'Identifier of the Price Book Entry Associated with the Opportunity Line Item'
+      - name: use_standard_price
+        description: 'Indicator: Price Book Entry Inherits the Unit Price from the Standard Price Book'
+      - name: quantity
+        description: 'Quantity of Product Units Ordered on the Opportunity Line Item'
+      - name: list_price
+        description: 'Standard Catalog List Price per Unit on the Opportunity Line Item in Transaction Currency'
+      - name: list_price_corporate_currency
+        description: 'Standard Catalog List Price per Unit on the Opportunity Line Item Converted to Corporate Currency'
+      - name: catalog_unit_price_corporate_currency
+        description: 'Catalog Price Book Entry Unit Price Converted to Corporate Currency'
+      - name: unit_price
+        description: 'Negotiated Sales Price per Unit on the Opportunity Line Item in Transaction Currency'
+      - name: unit_price_corporate_currency
+        description: 'Negotiated Sales Price per Unit on the Opportunity Line Item Converted to Corporate Currency'
+      - name: total_price
+        description: 'Extended Total Price of the Opportunity Line Item in Transaction Currency'
+      - name: total_price_corporate_currency
+        description: 'Extended Total Price of the Opportunity Line Item Converted to Corporate Currency'
+      - name: discount_amount_corporate_currency
+        description: 'Discount Amount Between Extended List Price and Contracted Total Price in Corporate Currency'
+      - name: discount_percentage
+        description: 'Percentage Discount Between Extended List Price and Contracted Total Price'
+      - name: service_date
+        description: 'Scheduled Service Provisioning or Delivery Date for the Opportunity Line Item'
+      - name: is_deleted
+        description: 'Indicator: Opportunity Line Item Record Is Soft-Deleted in Source System (False for Retained Active Array Elements)'
+  - name: stage_history
+    description: 'Nested Chronological Array of Active Opportunity Stage, Probability, Close Date, and Amount History Snapshots'
+    fields:
+      - name: opportunity_history_id
+        description: 'Unique 18-Character Salesforce Opportunity History Record Identifier'
+      - name: stage_name
+        description: 'Sales Pipeline Stage Name of the Opportunity at the Time of the Snapshot'
+      - name: forecast_category
+        description: 'System Forecast Category Code of the Opportunity at the Time of the Snapshot'
+      - name: probability
+        description: 'Win Probability Percentage of the Opportunity at the Time of the Snapshot'
+      - name: amount
+        description: 'Estimated or Final Total Sale Amount of the Opportunity at the Snapshot in Transaction Currency'
+      - name: amount_corporate_currency
+        description: 'Estimated or Final Total Sale Amount of the Opportunity at the Snapshot Converted to Corporate Currency'
+      - name: prev_amount_corporate_currency
+        description: 'Previous Opportunity Sale Amount Prior to the Snapshot Converted to Corporate Currency'
+      - name: expected_revenue_corporate_currency
+        description: 'Calculated Expected Revenue of the Opportunity at the Snapshot Converted to Corporate Currency'
+      - name: close_date
+        description: 'Expected or Actual Close Date of the Opportunity at the Time of the Snapshot'
+      - name: prev_close_date
+        description: 'Previous Opportunity Close Date Prior to the Snapshot'
+      - name: created_date
+        description: 'Date and Time When the Opportunity History Snapshot Was Created'
+      - name: created_by_id
+        description: 'Identifier of the User Who Created the Opportunity History Snapshot'
+      - name: is_deleted
+        description: 'Indicator: Opportunity History Record Is Soft-Deleted in Source System (False for Retained Active Array Elements)'
+  - name: contact_roles
+    description: 'Nested Array of Active Opportunity Buying-Committee Contact Roles Ordered by Primary Status and Creation Date'
+    fields:
+      - name: opportunity_contact_role_id
+        description: 'Unique 18-Character Salesforce Opportunity Contact Role Record Identifier'
+      - name: contact_id
+        description: 'Identifier of the Contact Stakeholder Associated with the Opportunity'
+      - name: contact_name
+        description: 'Full Display Name of the Contact Stakeholder Associated with the Opportunity'
+      - name: role
+        description: 'Buying Role Played by the Contact Stakeholder on the Opportunity'
+      - name: is_primary
+        description: 'Indicator: Contact Stakeholder Is the Primary Contact for the Opportunity'
+      - name: currency_iso_code
+        description: 'Three-Letter ISO 4217 Currency Code Associated with the Opportunity Contact Role Record'
+      - name: created_date
+        description: 'Date and Time When the Opportunity Contact Role Record Was Created'
+      - name: last_modified_date
+        description: 'Date and Time When the Opportunity Contact Role Record Was Last Modified'
+      - name: is_deleted
+        description: 'Indicator: Opportunity Contact Role Record Is Soft-Deleted in Source System (False for Retained Active Array Elements)'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

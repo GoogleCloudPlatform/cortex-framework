@@ -1,0 +1,299 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+displayName: "Sales Performance & Revenue Forecast Assistant"
+description: >
+  Provides visibility into closed and open SAP sales (billed revenue, incoming orders,
+  and open or overdue backorders) combined with Salesforce CRM consumption analytics
+  (weighted opportunity pipeline, rep sales activities, lead conversion velocity, and
+  account service health) to evaluate revenue attainment, customer order trends, and
+  sales forecasts.
+
+labels:
+  line_of_business: "sales-service"
+  salesforce_module: "sales_cloud-service_cloud"
+  sap_module: "sap_sd"
+  source_system: "sap-sfdc"
+
+dataProducts:
+  - id: sales_performance
+    includeTables:
+      - sales_performance
+  - id: sales_documents
+    includeTables:
+      - sales_document_flow
+  - id: customers
+    includeTables:
+      - customers
+  - id: materials
+    includeTables:
+      - materials
+      - material_groups
+  - id: opportunity_pipeline
+    includeTables:
+      - opportunity_pipeline
+      - opportunity_pipeline_overview
+  - id: sales_activities
+    includeTables:
+      - sales_activities
+      - sales_activities_overview
+  - id: leads_capture_conversions
+    includeTables:
+      - leads_capture_conversions
+      - leads_capture_conversions_overview
+  - id: case_management
+    includeTables:
+      - case_management
+      - case_management_overview
+  - id: accounts
+    includeTables:
+      - accounts
+
+systemInstruction: "system_instruction.md"
+
+schemaRelationships:
+  # 1. SAP Sales Order Spine <-> SAP Sales Document Flow
+  # NOTE: Pre-aggregate flow to item grain before joining, and cast both item numbers via
+  # SAFE_CAST(sales_document_item_number_posnr AS INT64) = SAFE_CAST(sales_order_item_posnv AS INT64).
+  - leftTable:
+      dataProduct: sales_performance
+      table: sales_performance
+      columns: ["client_mandt", "sales_document_number_vbeln"]
+    rightTable:
+      dataProduct: sales_documents
+      table: sales_document_flow
+      columns: ["client_mandt", "sales_order_vbelv"]
+    confidenceScore: 1.0
+
+  # 2. SAP Sales Performance <-> SAP Customer Master (1:1 per client_mandt + customer_number_kunnr; do NOT filter valid_to_date_date_to)
+  - leftTable:
+      dataProduct: sales_performance
+      table: sales_performance
+      columns: ["client_mandt", "sold_to_party_kunnr"]
+    rightTable:
+      dataProduct: customers
+      table: customers
+      columns: ["client_mandt", "customer_number_kunnr"]
+    confidenceScore: 1.0
+
+  # 3. SAP Sales Performance <-> SAP Materials (filter language_key_spras = 'E')
+  - leftTable:
+      dataProduct: sales_performance
+      table: sales_performance
+      columns: ["client_mandt", "material_number_matnr"]
+    rightTable:
+      dataProduct: materials
+      table: materials
+      columns: ["client_mandt", "material_number_matnr"]
+    confidenceScore: 1.0
+
+  # 4. SAP Materials <-> SAP Material Groups
+  - leftTable:
+      dataProduct: materials
+      table: materials
+      columns: ["client_mandt", "material_group_matkl", "language_key_spras"]
+    rightTable:
+      dataProduct: materials
+      table: material_groups
+      columns: ["client_mandt", "material_group_matkl", "language_key_spras"]
+    confidenceScore: 1.0
+
+  # 5. Salesforce Opportunity Pipeline <-> Salesforce Accounts
+  - leftTable:
+      dataProduct: opportunity_pipeline
+      table: opportunity_pipeline
+      columns: ["account_id"]
+    rightTable:
+      dataProduct: accounts
+      table: accounts
+      columns: ["account_id"]
+    confidenceScore: 1.0
+
+  # 6. Salesforce Opportunity Pipeline <-> Salesforce Sales Activities (1:N activity spine per opportunity)
+  - leftTable:
+      dataProduct: opportunity_pipeline
+      table: opportunity_pipeline
+      columns: ["opportunity_id"]
+    rightTable:
+      dataProduct: sales_activities
+      table: sales_activities
+      columns: ["opportunity_id"]
+    confidenceScore: 1.0
+
+  # 7. Salesforce Accounts <-> Salesforce Sales Activities
+  - leftTable:
+      dataProduct: accounts
+      table: accounts
+      columns: ["account_id"]
+    rightTable:
+      dataProduct: sales_activities
+      table: sales_activities
+      columns: ["account_id"]
+    confidenceScore: 1.0
+
+  # 8. Salesforce Leads Capture & Conversions <-> Opportunity Pipeline (converted lead opportunity)
+  - leftTable:
+      dataProduct: leads_capture_conversions
+      table: leads_capture_conversions
+      columns: ["opportunity_id"]
+    rightTable:
+      dataProduct: opportunity_pipeline
+      table: opportunity_pipeline
+      columns: ["opportunity_id"]
+    confidenceScore: 1.0
+
+  # 9. Salesforce Leads Capture & Conversions <-> Salesforce Accounts (converted account)
+  - leftTable:
+      dataProduct: leads_capture_conversions
+      table: leads_capture_conversions
+      columns: ["converted_account_id"]
+    rightTable:
+      dataProduct: accounts
+      table: accounts
+      columns: ["account_id"]
+    confidenceScore: 1.0
+
+  # 10. Salesforce Leads Capture & Conversions <-> Salesforce Sales Activities
+  - leftTable:
+      dataProduct: leads_capture_conversions
+      table: leads_capture_conversions
+      columns: ["lead_id"]
+    rightTable:
+      dataProduct: sales_activities
+      table: sales_activities
+      columns: ["lead_id"]
+    confidenceScore: 1.0
+
+  # 11. Salesforce Case Management <-> Salesforce Accounts
+  - leftTable:
+      dataProduct: case_management
+      table: case_management
+      columns: ["account_id"]
+    rightTable:
+      dataProduct: accounts
+      table: accounts
+      columns: ["account_id"]
+    confidenceScore: 1.0
+
+  # 12. Salesforce Case Management <-> Opportunity Pipeline (account-level support risk)
+  - leftTable:
+      dataProduct: case_management
+      table: case_management
+      columns: ["account_id"]
+    rightTable:
+      dataProduct: opportunity_pipeline
+      table: opportunity_pipeline
+      columns: ["account_id"]
+    confidenceScore: 1.0
+
+glossaryTerms:
+  - displayName: "Total Revenue Outlook (Commercial Revenue Bridge)"
+    description: >
+      Sum of three commercial layers filtered to a matching currency code (`document_currency_waerk = @target_currency`
+      and `billing_currency_waers = @target_currency` on SAP; `corporate_currency_code = @target_currency` on Salesforce):
+      (1) Realized SAP Billed Revenue (`SUM(sales_document_flow.billed_value_rfwrt)` pre-aggregated to sales order item grain,
+      cohort-attributed by order creation quarter `year_of_sales_document`, `quarter_of_sales_document`),
+      (2) Remaining Unbilled Open SAP Delivery Backlog (`SUM(GREATEST(net_value_in_document_currency_netwr - COALESCE(billed_revenue_amount, 0), 0))`
+      where `overall_item_delivery_status_lfgsa IN ('A', 'B')`, breaking out overdue backorders where `is_delivery_overdue = TRUE`), and
+      (3) Probability-Weighted Open Salesforce Pipeline (`SUM(opportunity_expected_value_corporate_currency)` where
+      `NOT COALESCE(is_opportunity_closed, FALSE)` and `NOT COALESCE(is_deleted, FALSE)`).
+    labels: ["revenue", "forecast", "sap", "sfdc"]
+
+  - displayName: "Realized SAP Billed Revenue"
+    description: >
+      Actual invoiced SAP sales value from `sales_document_flow.billed_value_rfwrt` grouped by `billing_currency_waers`.
+      Because one sales order item can have multiple partial deliveries and invoices, always pre-aggregate `sales_document_flow`
+      by `(client_mandt, sales_order_vbelv, SAFE_CAST(sales_order_item_posnv AS INT64), billing_currency_waers)` in a CTE before
+      joining to `sales_performance` via `SAFE_CAST(sales_document_item_number_posnr AS INT64) = item_posnv_int`.
+    labels: ["sap", "billing", "vbfa", "revenue"]
+
+  - displayName: "Open SAP Order Backlog & Overdue Backorders"
+    description: >
+      Remaining unbilled SAP sales order item value (`GREATEST(net_value_in_document_currency_netwr - COALESCE(billed_revenue_amount, 0), 0)`)
+      on delivery-relevant open items where `overall_item_delivery_status_lfgsa IN ('A', 'B')` (excluding non-delivery items, inquiries,
+      and quotations with blank `LFGSA`). Items with `is_delivery_overdue = TRUE` represent overdue backorders past `requested_delivery_date_vdatu`.
+    labels: ["sap", "backlog", "backorder", "delivery"]
+
+  - displayName: "Weighted vs. Unweighted Salesforce Pipeline"
+    description: >
+      For open opportunities (`NOT COALESCE(is_opportunity_closed, FALSE)` and `NOT COALESCE(is_deleted, FALSE)`) in `opportunity_pipeline`,
+      Unweighted Pipeline is `SUM(total_sale_amount_corporate_currency)` and Probability-Weighted Pipeline is
+      `SUM(opportunity_expected_value_corporate_currency)` in the org's `corporate_currency_code`.
+    labels: ["sfdc", "pipeline", "forecast", "opportunity"]
+
+  - displayName: "Pipeline Coverage Ratio"
+    description: >
+      Ratio of open unweighted Salesforce pipeline (`SUM(total_sale_amount_corporate_currency)`) to the Remaining Target Revenue Gap
+      (`GREATEST(Prior_Year_Same_Period_SAP_Revenue - Target_Period_Booked_SAP_Revenue, 0)` when an explicit dollar quota is not supplied,
+      using `year_of_requested_delivery` / `quarter_of_requested_delivery` with `overall_item_delivery_status_lfgsa IN ('A', 'B')` for future-quarter
+      booked SAP orders), evaluated after normalizing SAP `country_key_land1` and Salesforce country names (`account_billing_country`, `lead_country`) to ISO-2 codes.
+    labels: ["sfdc", "sap", "coverage", "quota"]
+
+  - displayName: "Salesforce-to-SAP Customer 3-Tier Bridge"
+    description: >
+      Prioritized 1:1 cross-system customer resolution linking `accounts` (`account_id`) to SAP `customers` (`customer_number_kunnr`):
+      Tier 1 matches `NULLIF(LTRIM(TRIM(COALESCE(accounts.source_system_identifier, accounts.account_number)), '0'), '')` to
+      `NULLIF(LTRIM(TRIM(customers.customer_number_kunnr), '0'), '')`;
+      Tier 2 matches to dual-role vendor `NULLIF(LTRIM(TRIM(customers.account_number_of_vendor_or_creditor_lifnr), '0'), '')`;
+      Tier 3 falls back to `UPPER(TRIM(accounts.name)) = UPPER(TRIM(sales_performance.customer_name_name1))`.
+      Always aggregate SAP by `(client_mandt, sold_to_party_kunnr, document_currency_waerk)`, filtered to the requested currency or, for cross-customer rankings without a requested currency, to Salesforce's `corporate_currency_code` (never `ANY_VALUE(document_currency_waerk)`), and Salesforce by account in separate CTEs.
+      Deduplicate candidate matches by tier priority (`1 -> 2 -> 3`) with `QUALIFY ROW_NUMBER() OVER (PARTITION BY client_mandt, sold_to_party_kunnr, document_currency_waerk ...) = 1` so multi-currency customers keep one row per currency.
+      Account-level Salesforce pipeline and case totals are non-additive across SAP currency rows: show them once per account and never `SUM` them across currencies (gate totals with `ROW_NUMBER() OVER (PARTITION BY account_id ...) = 1`).
+    labels: ["sap", "sfdc", "customer", "account", "kunnr"]
+
+  - displayName: "Neglected & Stalled Opportunity Hygiene"
+    description: >
+      In `opportunity_pipeline`, `is_stalled_opportunity = TRUE` flags open deals with no activity and no stage progression beyond the stalled threshold,
+      `days_since_last_activity > 7` (or `sales_activities.is_neglected_opportunity = TRUE`) flags neglected open recovery deals,
+      `is_overdue_close_date = TRUE` flags open deals past `opportunity_close_date`, and `is_single_threaded_opportunity = TRUE` flags open deals with at most one contact role.
+    labels: ["sfdc", "hygiene", "stalled", "neglected"]
+
+  - displayName: "Escalated Support Risk (Case Management)"
+    description: >
+      Open escalated customer support cases in `case_management` (`NOT COALESCE(is_case_closed, FALSE)` AND `is_case_escalated = TRUE` AND `NOT COALESCE(is_deleted, FALSE)`),
+      used to flag accounts where active commercial pipeline or repeat SAP orders are at risk due to unresolved service escalations.
+    labels: ["sfdc", "service", "cases", "churn_risk"]
+
+goldenQueries:
+  - question: "What is our total revenue outlook for orders and deals denominated in {target_currency} for the current quarter, combining cohort-attributed realized SAP billed sales, remaining unbilled open SAP delivery backlog (including overdue backorders), and probability-weighted open Salesforce pipeline?"
+    sql: "golden_queries/quarterly_revenue_outlook_bridge.sql"
+    parameters:
+      - name: target_currency
+        dataType: STRING
+        description: "Three-letter ISO currency code matching SAP document/billing currency and Salesforce corporate currency (e.g., 'USD', 'EUR')."
+
+  - question: "Which top 5 customer accounts in {target_currency} have the largest same-period year-over-year drop in SAP sales order value, do we have active Salesforce opportunities to recover them, and are any of those recovery deals neglected (no sales activity in >7 days) or impacted by open escalated support cases?"
+    sql: "golden_queries/yoy_customer_order_drop_and_recovery_hygiene.sql"
+    parameters:
+      - name: target_currency
+        dataType: STRING
+        description: "Three-letter ISO currency code for SAP order ranking (e.g., 'USD', 'EUR')."
+
+  - question: "What are our top 5 product categories this year in {target_currency} combining booked SAP material group orders with open Salesforce opportunity line-item pipeline, and what is the average discount percentage given on opportunity line items per category?"
+    sql: "golden_queries/top_product_categories_and_discounts.sql"
+    parameters:
+      - name: target_currency
+        dataType: STRING
+        description: "Three-letter ISO currency code matching SAP order currency and Salesforce corporate currency (e.g., 'USD', 'EUR')."
+
+  - question: "What is our open Salesforce pipeline coverage ratio by country in {target_currency} for next quarter against our remaining target revenue gap versus prior-year SAP revenue, and which lead sources are driving the highest lead-to-opportunity conversion value?"
+    sql: "golden_queries/regional_pipeline_coverage_and_lead_velocity.sql"
+    parameters:
+      - name: target_currency
+        dataType: STRING
+        description: "Three-letter ISO currency code matching SAP order currency and Salesforce corporate currency (e.g., 'USD', 'EUR')."
+
+options:
+  enablePythonAnalysis: true
+  maxBilledBytes: 10737418240

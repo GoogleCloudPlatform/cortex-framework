@@ -19,19 +19,19 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: company_code_bukrs
-    description: Company Code, PK
+    description: Company Code
   - name: asset_number_anln1
-    description: Asset Number, PK
+    description: Asset Number
   - name: asset_subnumber_anln2
-    description: Sub-Number, PK
+    description: Sub-Number
   - name: depreciation_area_afabe
-    description: Depreciation Area, PK
+    description: Depreciation Area
   - name: valid_to_bdatu
-    description: Valid to Date, PK
+    description: Valid to Date
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: valid_from_adatu
     description: Valid From Date
   - name: created_by_ernam

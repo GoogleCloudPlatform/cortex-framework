@@ -19,8 +19,10 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
+const currency = require("includes/currency.js");
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -43,9 +45,12 @@ const ordDepSlalittypes = filters.ordinary_depreciation || ['07005', '07025', '0
 const specDepSlalittypes = filters.special_depreciation || ['07006', '07026', '07046', '07206'];
 const unplDepSlalittypes = filters.unplanned_depreciation || ['07007', '07027', '07047', '07207'];
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 WITH
+currency_decimal AS (
+  ${currency.currencyDecimalShift(ctx.ref(moduleConfig.sources.sapModule.datasetId, "tcurx"))}
+),
 ${ctx.when(ctx.incremental(), `
 updated_assets AS (
   SELECT DISTINCT
@@ -71,13 +76,15 @@ annual_movements AS (
     acdoca.anln2 AS asset_subnumber_anln2,
     acdoca.afabe AS depreciation_area_afabe,
     acdoca.gjahr AS fiscal_year_gjahr,
-    SUM(CASE WHEN acdoca.slalittype IN (${sql_helper.formatFilterArray(apcSlalittypes)}) THEN acdoca.hsl ELSE 0 END) AS annual_apc,
-    SUM(CASE WHEN acdoca.slalittype IN (${sql_helper.formatFilterArray(ordDepSlalittypes)}) THEN acdoca.hsl ELSE 0 END) AS annual_ord_dep,
-    SUM(CASE WHEN acdoca.slalittype IN (${sql_helper.formatFilterArray(specDepSlalittypes)}) THEN acdoca.hsl ELSE 0 END) AS annual_spec_dep,
-    SUM(CASE WHEN acdoca.slalittype IN (${sql_helper.formatFilterArray(unplDepSlalittypes)}) THEN acdoca.hsl ELSE 0 END) AS annual_unpl_dep,
+    SUM(CASE WHEN acdoca.slalittype IN (${sql_helper.formatFilterArray(apcSlalittypes)}) THEN ${currency.amountWithDecimalShift("acdoca.hsl", "curr_local")} ELSE 0 END) AS annual_apc,
+    SUM(CASE WHEN acdoca.slalittype IN (${sql_helper.formatFilterArray(ordDepSlalittypes)}) THEN ${currency.amountWithDecimalShift("acdoca.hsl", "curr_local")} ELSE 0 END) AS annual_ord_dep,
+    SUM(CASE WHEN acdoca.slalittype IN (${sql_helper.formatFilterArray(specDepSlalittypes)}) THEN ${currency.amountWithDecimalShift("acdoca.hsl", "curr_local")} ELSE 0 END) AS annual_spec_dep,
+    SUM(CASE WHEN acdoca.slalittype IN (${sql_helper.formatFilterArray(unplDepSlalittypes)}) THEN ${currency.amountWithDecimalShift("acdoca.hsl", "curr_local")} ELSE 0 END) AS annual_unpl_dep,
     MAX(acdoca.recordstamp) AS max_recordstamp
   FROM
     ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "acdoca")} AS acdoca
+  LEFT JOIN currency_decimal AS curr_local
+    ON acdoca.rhcur = curr_local.currkey
   ${ctx.when(ctx.incremental(), `
   INNER JOIN updated_assets AS ua
     ON acdoca.rclnt = ua.mandt

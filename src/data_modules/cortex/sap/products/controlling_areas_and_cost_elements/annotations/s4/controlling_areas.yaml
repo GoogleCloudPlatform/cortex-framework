@@ -19,9 +19,9 @@ description: This view is based on SAP S/4HANA or SAP ECC Controlling (CO) modul
   a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: controlling_area_kokrs
-    description: Controlling Area, PK
+    description: Controlling Area
   - name: controlling_area_name_bezei
     description: Name of the Controlling Area
   - name: currency_code_waers

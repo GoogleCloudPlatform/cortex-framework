@@ -18,38 +18,33 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   of Client (System), Language Key, Product Hierarchy L1 Prodh1, Product Hierarchy L2 Prodh2, Product
   Hierarchy L3 Prodh3, Product Hierarchy L4 Prodh4, Product Hierarchy L5 Prodh5, and Product Hierarchy
   L6 Prodh6, ensuring a unique audit trail for every record.
-catalog_tags:
-  - display_name: line_of_business
-    fields:
-      - display_name: group
-        value: Utility
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: product_hierarchy_l1_prodh1
-    description: Product Hierarchy At Level 1, PK
+    description: Product Hierarchy at Level 1
   - name: description_l1_vtext
     description: Description of Level 1 Hierarchy Node
   - name: product_hierarchy_l2_prodh2
-    description: Product Hierarchy At Level 2, PK
+    description: Product Hierarchy at Level 2
   - name: description_l2_vtext
     description: Description of Level 2 Hierarchy Node
   - name: product_hierarchy_l3_prodh3
-    description: Product Hierarchy At Level 3, PK
+    description: Product Hierarchy at Level 3
   - name: description_l3_vtext
     description: Description of Level 3 Hierarchy Node
   - name: product_hierarchy_l4_prodh4
-    description: Product Hierarchy At Level 4, PK
+    description: Product Hierarchy at Level 4
   - name: description_l4_vtext
     description: Description of Level 4 Hierarchy Node
   - name: product_hierarchy_l5_prodh5
-    description: Product Hierarchy At Level 5, PK
+    description: Product Hierarchy at Level 5
   - name: description_l5_vtext
     description: Description of Level 5 Hierarchy Node
   - name: product_hierarchy_l6_prodh6
-    description: Product Hierarchy At Level 6, PK
+    description: Product Hierarchy at Level 6
   - name: description_l6_vtext
     description: Description of Level 6 Hierarchy Node
   - name: source_last_updated_at

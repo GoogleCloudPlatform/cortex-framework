@@ -22,7 +22,9 @@ This data product exposes the following BigQuery data assets:
 | `sales_document_schedule_lines` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD) module in the Sales domain and provides schedule line data for sales items from SAP VBEP, detailing confirmed, ordered, and delivered quantities. The data is captured at the granularity of Client (System), Sales Document, Sales Document Item, and Schedule Line Number, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `sales_document_header_statuses` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD) module in the Sales domain and provides processing, delivery, and billing statuses of sales document headers from SAP VBUK (ECC) or VBAK (S4). The data is captured at the granularity of Client (System) and Sales Document, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `sales_document_item_statuses` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD) module in the Sales domain and provides picking, delivery, and billing statuses of individual sales document items from SAP VBUP (ECC) or VBAP/LIPS (S4). The data is captured at the granularity of Client (System), Sales Document, and Sales Document Item, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `sales_document_flow` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD) module in the Sales domain and provides Information about sales document flows from SAP VBFA, mapping preceding Sales Orders to subsequent Deliveries and Invoices. The data is captured at the granularity of Client (System), Sales Order, Sales Order Item, Delivery, Delivery Item, Billing, and Billing Item, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `sales_document_flow` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD) module in the Sales domain and provides Information about sales document flows from SAP VBFA, mapping preceding Sales Orders to subsequent Deliveries and Invoices. The data is captured at the granularity of Client (System), Sales Order, Sales Order Item, Delivery, Delivery Item, Billing, and Billing Item, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
@@ -115,7 +117,7 @@ This section details the critical engineering and design decisions behind the tr
 
 ### C. Incremental Load Strategy
 
-*   **Supported Materialization Types:** `incremental`
+*   **Supported Materialization Types:** `incremental`, `table`
 *   **Incremental Logic:**
 * **sales_document_headers:** Delta filter applied using `recordstamp` column on `vbak`.
 * **sales_document_items:** Delta filter applied using `recordstamp` column on `vbap`.
@@ -123,7 +125,7 @@ This section details the critical engineering and design decisions behind the tr
 * **sales_document_schedule_lines:** Delta filter applied using `recordstamp` column on `vbep`.
 * **sales_document_header_statuses:** Delta filter applied using `recordstamp` column on `vbuk` (ECC) or `vbak` (S4).
 * **sales_document_item_statuses:** Delta filter applied using `recordstamp` column on `vbup` (ECC) or `vbap` (S4).
-* **sales_document_flow:** Delta filter applied using `recordstamp` column on `vbfa`.
+* **sales_document_flow:** Sourced from `vbfa` with full refresh (`table`) to accurately maintain document flow transitions (including unbilled deliveries) without incremental NULL-key merge defects.
 
 ### D. ERP Source System Differences (ECC vs. S/4HANA)
 
@@ -153,3 +155,4 @@ This section details the critical engineering and design decisions behind the tr
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 24.06.2026 | Release | Release candidate validation completed. |
+| 26.11.2026 | Enhancement | Changed default `materializationType` on `sales_document_flow` from `incremental` to `table` (`CREATE OR REPLACE`, preserving unbilled deliveries with no `--full-refresh` required). Remove any stale `materializationType: incremental` override on `sales_document_flow` from custom `tableSettings`, as Dataform compilation now fails closed on incremental models without `uniqueKeys`. |

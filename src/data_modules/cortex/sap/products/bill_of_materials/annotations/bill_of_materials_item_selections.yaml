@@ -17,17 +17,17 @@ description: This view is based on SAP S/4HANA or SAP ECC Production Planning (P
   at the granularity of system default keys, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: bill_of_material_category_stlty
-    description: Bill of Material Category, PK
+    description: Bill of Material Category
   - name: bill_of_material_stlnr
-    description: Bill of Material, PK
+    description: Bill of Material
   - name: alternative_bill_of_material_stlal
-    description: Alternative Bill of Material, PK
+    description: Alternative Bill of Material
   - name: item_node_stlkn
-    description: Item Node, PK
+    description: Item Node
   - name: counter_stasz
-    description: Counter, PK
+    description: Counter
   - name: valid_from_datuv
     description: Valid From
   - name: technical_status_from_techv

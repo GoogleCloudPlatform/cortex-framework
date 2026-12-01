@@ -16,21 +16,21 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   (FI) module in the Finance, Supply Chain domain and provides financial account assignments for invoice
   line items from SAP RBCO, mapping transactions directly to cost centers, profit centers, G/L accounts,
   and WBS elements. The data is captured at the granularity of Client (System), Invoice Document Number,
-  Fiscal Year, Invoice Item, Sequential Number Account Assignment, and Sequential Number Cobl, ensuring
-  a unique audit trail for every record.
+  Fiscal Year, Invoice Item, and Sequential Number in Account Assignment Document, ensuring a unique audit
+  trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: invoice_document_number_belnr
-    description: Invoice Document Number, PK
+    description: Invoice Document Number
   - name: fiscal_year_gjahr
-    description: Fiscal Year, PK
+    description: Fiscal Year
   - name: invoice_item_buzei
-    description: Invoice Item, PK
+    description: Invoice Item
   - name: sequential_number_account_assignment_zekkn
-    description: Sequential Number of Account Assignment, PK
+    description: Sequential Number of Account Assignment
   - name: sequential_number_cobl_nr
-    description: Sequential Number in Account Assignment Document, PK
+    description: Sequential Number in Account Assignment Document
   - name: main_asset_number_anln1
     description: Main Asset Number
   - name: asset_subnumber_anln2

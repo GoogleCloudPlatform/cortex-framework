@@ -14,19 +14,19 @@
 
 description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI), Controlling (CO)
   module in the Finance domain and provides Joined view of `setheader` and `setheadert` containing set
-  headers and descriptions. The data is captured at the granularity of system default keys, ensuring a
-  unique audit trail for every record.
+  headers and descriptions. The data is captured at the granularity of Client (System), Set Class, Organizational
+  Unit, Set Name, and Language Key, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: set_class_setclass
-    description: Set Class, PK
+    description: Set Class
   - name: subclass_subclass
-    description: Organizational Unit, PK
+    description: Organizational Unit
   - name: set_name_setname
-    description: Set Name, PK
+    description: Set Name
   - name: language_key_langu
-    description: Language Key, PK
+    description: Language Key
   - name: set_type_settype
     description: Set Type
   - name: table_name_tabname

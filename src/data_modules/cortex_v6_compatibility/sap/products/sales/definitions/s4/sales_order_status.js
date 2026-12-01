@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const materializationType = tableConfig.materializationType || "table";
 
@@ -29,7 +30,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("sales_order_status", { ...publishConfig, name: "SalesOrderStatus" }).query(
+publisher.publish("sales_order_status", publishConfig).query(
   (ctx) => `
 SELECT
   vbap.VBELN AS SalesDocument_VBELN,

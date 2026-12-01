@@ -12,8 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-schema: cortex
-name: security_prices
 description: This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Management (TRM) module in
   the Treasury domain and provides daily market prices (closing, opening, high, low) for securities across
   different exchanges. The data is captured at the granularity of Client (System), Contract Type Rantyp,
@@ -21,17 +19,17 @@ description: This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Mana
   a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: contract_type_rantyp
-    description: Contract Type, PK
+    description: Contract Type
   - name: treasury_id_number_ranl
-    description: Treasury Id Number, PK
+    description: Treasury ID Number
   - name: exchange_rhandpl
-    description: Exchange, PK
+    description: Exchange
   - name: rate_price_type_skursart
-    description: Rate/Price Type, PK
+    description: Rate/Price Type
   - name: rate_price_date_dkurs
-    description: Rate/Price Date, PK
+    description: Rate/Price Date
   - name: quotation_currency_waers
     description: Quotation Currency
   - name: price_in_percent_pkur
@@ -43,9 +41,9 @@ fields:
   - name: object_key_sobjekt
     description: Object Key
   - name: last_changed_by_rbear
-    description: Last Changed by
+    description: Last Changed By
   - name: last_edited_on_dbear
-    description: Last Edited on
+    description: Last Edited On
   - name: last_edited_at_tbear
     description: Last Edited At
   - name: releaser_rfgeb

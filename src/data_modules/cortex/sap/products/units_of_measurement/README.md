@@ -16,7 +16,9 @@ This data product exposes the following BigQuery data assets:
 
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
-| `units_of_measurement` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM), Sales and Distribution (SD) module in the Cross-Functional domain and provides a standardized, globally consistent view of SAP units of measurement (weights, volumes, dimensions, temperatures) from T006, T006A, and T006T, mapped to ISO codes. The data is captured at the granularity of Client (System), Unit Of Measurement, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `units_of_measurement` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM), Sales and Distribution (SD) module in the Cross-Functional domain and provides a standardized, globally consistent view of SAP units of measurement (weights, volumes, dimensions, temperatures) from T006, T006A, and T006T, mapped to ISO codes. The data is captured at the granularity of Client (System), Unit Of Measurement, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
@@ -48,9 +50,8 @@ This section details the critical engineering and design decisions behind the tr
 ### B. Joins & Relationship Logic
 
 * **units_of_measurement:**
-* `t006` is LEFT JOINed with `t006t` on `mandt` and `dimid`.
-* `t006` is LEFT JOINed with `t006a` on `mandt` and `msehi`.
-* To maintain linguistic consistency, `t006a.spras` is joined against `t006t.spras`.
+* `t006` is LEFT JOINed with `t006a` first on `mandt` and `msehi` so localized unit descriptions and `language_key_spras` (defaulted via `COALESCE(t006a.spras, '')`) drive from `t006a` without dropping entries when `t006t` lacks a dimension translation.
+* `t006` is then LEFT JOINed with `t006t` on `mandt`, `dimid`, and `t006a.spras = t006t.spras` to attach localized dimension texts while maintaining linguistic consistency.
 
 ### C. Incremental Load Strategy
 
@@ -79,3 +80,4 @@ This section details the critical engineering and design decisions behind the tr
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 24.06.2026 | Release | Release candidate validation completed. |
+| 17.11.2026 | Bug Fix | Reordered `LEFT JOIN` evaluation to `t006 -> t006a -> t006t`, guarded `language_key_spras` with `COALESCE(t006a.spras, '')`, and added incremental empty-sentinel cleanup; existing incremental deployments should run a one-time `--full-refresh` to purge legacy NULL-key rows. |

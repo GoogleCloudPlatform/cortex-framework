@@ -1,0 +1,384 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales
+  domain and provides the consolidated Leads Capture & Conversions consumption model,
+  combining prospective customer lead records with qualification and warmth indicators,
+  speed-to-lead SLA compliance and response velocity metrics, multi-channel outreach
+  activity counts and durations, converted account and contact profiles, converted
+  commercial opportunity and buying-committee handoff metrics, nested outreach activity
+  and contact role arrays, calendar date dimensions, and corporate currency conversions.
+  The data is captured at the granularity of Lead Identifier (`lead_id`), enabling
+  full-funnel lead-to-revenue analytics and sales development reporting.
+fields:
+  - name: lead_id
+    description: 'Unique 18-Character Salesforce Lead Record Identifier'
+  - name: is_deleted
+    description: 'Indicator: Lead Record Is Marked as Deleted in Salesforce'
+  - name: master_record_id
+    description: 'Identifier of the Winning Master Lead Record If This Record Was Merged'
+  - name: salutation
+    description: 'Honorific Salutation Prefix for the Lead'
+  - name: lead_first_name
+    description: 'First or Given Name of the Prospective Customer Lead'
+  - name: lead_last_name
+    description: 'Last or Family Name of the Prospective Customer Lead'
+  - name: lead_name
+    description: 'Full Concatenated Display Name of the Lead'
+  - name: title
+    description: 'Business Job Title Held by the Lead Within Their Company'
+  - name: company
+    description: 'Company or Organization Name Associated with the Lead'
+  - name: lead_description
+    description: 'Detailed Text Description and Qualification Notes Captured on the Lead'
+  - name: street
+    description: 'Street Address for the Primary Address of the Lead'
+  - name: city
+    description: 'City Name for the Primary Address of the Lead'
+  - name: lead_state
+    description: 'State or Province for the Primary Address of the Lead'
+  - name: postal_code
+    description: 'Zip or Postal Code for the Primary Address of the Lead'
+  - name: lead_country
+    description: 'Country Name for the Primary Address of the Lead'
+  - name: latitude
+    description: 'Geographic Latitude Coordinate of the Primary Address of the Lead'
+  - name: longitude
+    description: 'Geographic Longitude Coordinate of the Primary Address of the Lead'
+  - name: geocode_accuracy
+    description: 'Accuracy Granularity of the Geocode for the Primary Address of the Lead'
+  - name: phone
+    description: 'Primary Telephone Number of the Lead'
+  - name: email
+    description: 'Primary Email Address of the Lead'
+  - name: website
+    description: 'Website URL of the Lead Company'
+  - name: photo_url
+    description: 'URL Path to the Profile Photo Image Associated with the Lead'
+  - name: email_bounced_reason
+    description: 'Reason Why Outbound Email Delivery to the Lead Address Bounced'
+  - name: email_bounced_date
+    description: 'Timestamp When Outbound Email Delivery to the Lead Address Bounced'
+  - name: individual_id
+    description: 'Identifier of the Data Privacy Individual Record Linked to the Lead'
+  - name: has_privacy_hold
+    description: 'Indicator: Data Privacy Restrictions Apply to the Lead Record'
+  - name: jigsaw
+    description: 'External Data Directory Key Identifier Associated with the Lead'
+  - name: jigsaw_contact_id
+    description: 'External Data Directory Contact Identifier Associated with the Lead'
+  - name: lead_source
+    description: 'Originating Acquisition Channel of the Lead'
+  - name: lead_status
+    description: 'Lifecycle Qualification Status of the Lead'
+  - name: lead_industry
+    description: 'Primary Industry Classification of the Lead Company'
+  - name: lead_rating
+    description: 'Warmth Qualification Rating Assigned to the Lead (Hot, Warm, Cold)'
+  - name: is_hot_lead
+    description: 'Indicator: Lead Rating Matches a Configured Hot Lead Rating Value'
+  - name: is_unqualified_lead
+    description: 'Indicator: Lead Status Matches a Configured Unqualified Lead Status Value'
+  - name: is_priority_record
+    description: 'Indicator: Lead Record Is Flagged as High Priority in Salesforce'
+  - name: is_unread_by_owner
+    description: 'Indicator: Assigned Owner Has Not Yet Viewed the Lead Record'
+  - name: annual_revenue
+    description: 'Estimated Annual Revenue of the Lead Company in Transaction Currency'
+  - name: annual_revenue_corporate_currency
+    description: 'Estimated Annual Revenue of the Lead Company Converted to Corporate Currency'
+  - name: number_of_employees
+    description: 'Estimated Headcount of Employees at the Lead Company'
+  - name: lead_record_type_id
+    description: 'Identifier of the Salesforce RecordType Assigned to the Lead'
+  - name: lead_record_type_name
+    description: 'Display Name of the Salesforce RecordType Assigned to the Lead'
+  - name: lead_owner_id
+    description: 'Identifier of the Salesforce User or Queue That Owns the Lead'
+  - name: lead_owner_name
+    description: 'Full Display Name of the Salesforce User Who Owns the Lead'
+  - name: lead_owner_username
+    description: 'Login Username of the Salesforce User Who Owns the Lead'
+  - name: created_by_id
+    description: 'Identifier of the Salesforce User Who Created the Lead Record'
+  - name: last_modified_by_id
+    description: 'Identifier of the Salesforce User Who Last Modified the Lead Record'
+  - name: lead_created_datestamp
+    description: 'UTC Timestamp When the Lead Record Was Created'
+  - name: lead_last_modified_datestamp
+    description: 'UTC Timestamp When the Lead Record Was Last Modified'
+  - name: lead_last_activity_date
+    description: 'Due Date of the Most Recent Logged Event or Closed Task on the Lead Record'
+  - name: lead_last_viewed_datestamp
+    description: 'UTC Timestamp When the Lead Record Was Last Viewed'
+  - name: lead_last_referenced_datestamp
+    description: 'UTC Timestamp When the Lead Record Was Last Referenced'
+  - name: is_converted
+    description: 'Indicator: Lead Has Been Converted Into an Account, Contact, or Opportunity'
+  - name: lead_converted_date
+    description: 'Calendar Date When the Lead Record Was Converted'
+  - name: lead_first_response_datestamp
+    description: 'Earliest Outreach Activity Timestamp Recorded Against the Lead Across Active Events and Tasks'
+  - name: lead_last_activity_datestamp
+    description: 'Most Recent Outreach Activity Timestamp Recorded Against the Lead Across Active Events and Tasks'
+  - name: lead_response_time_hours
+    description: 'Elapsed Hours from Lead Creation Timestamp to First Outreach Activity Timestamp'
+  - name: lead_response_time_days
+    description: 'Elapsed Calendar Days from Lead Creation Date to First Outreach Activity Date'
+  - name: is_within_response_sla
+    description: 'Indicator: Lead Received Its First Outreach Activity Within the Configured Response SLA Hours Threshold'
+  - name: lead_conversion_cycle_days
+    description: 'Elapsed Calendar Days from Lead Creation Date to Lead Conversion Date for Converted Leads'
+  - name: lead_age_days
+    description: 'Elapsed Calendar Days from Lead Creation Date to Conversion Date or Current Date'
+  - name: days_since_lead_last_activity
+    description: 'Elapsed Calendar Days from Most Recent Lead Activity Date to Current Date for Active Open Leads'
+  - name: is_neglected_lead
+    description: 'Indicator: Active Unconverted and Qualified Lead Exceeds the Configured Neglect Threshold Days Without Outreach Activity'
+  - name: activity_count
+    description: 'Total Count of Active Outreach Activities Logged Against the Lead'
+  - name: completed_activity_count
+    description: 'Count of Completed Active Outreach Activities Logged Against the Lead'
+  - name: open_activity_count
+    description: 'Count of Open or Scheduled Active Outreach Activities Logged Against the Lead'
+  - name: overdue_activity_count
+    description: 'Count of Open Active Tasks on the Lead Whose Due Date Is in the Past'
+  - name: high_priority_activity_count
+    description: 'Count of High-Priority Active Tasks Logged Against the Lead'
+  - name: owner_performed_activity_count
+    description: 'Count of Active Outreach Activities on the Lead Performed Directly by the Assigned Lead Owner'
+  - name: completed_event_count
+    description: 'Count of Completed Active Calendar Meetings Logged Against the Lead'
+  - name: completed_task_count
+    description: 'Count of Completed Active Tasks Logged Against the Lead'
+  - name: completed_call_count
+    description: 'Count of Completed Active Call Tasks Matching the Configured Call Activity Subtypes Logged Against the Lead'
+  - name: completed_email_count
+    description: 'Count of Completed Active Email Tasks Matching the Configured Email Activity Subtypes Logged Against the Lead'
+  - name: total_event_duration_minutes
+    description: 'Cumulative Duration in Minutes of Completed Active Calendar Events Logged Against the Lead'
+  - name: total_call_duration_seconds
+    description: 'Cumulative CTI Dialer Call Duration in Seconds of Active Call Tasks Logged Against the Lead'
+  - name: total_task_days_to_complete
+    description: 'Additive Sum of Elapsed Calendar Days from Task Creation to Task Completion Across Completed Active Tasks on the Lead'
+  - name: avg_task_days_to_complete
+    description: 'Average Elapsed Calendar Days from Task Creation to Task Completion Across Completed Active Tasks on the Lead'
+  - name: converted_account_id
+    description: 'Identifier of the Account Record Created or Linked Upon Lead Conversion'
+  - name: converted_account_name
+    description: 'Display Name of the Account Record Created or Linked Upon Lead Conversion'
+  - name: converted_account_type
+    description: 'Classification Type of the Converted Account (Prospect, Customer, Partner)'
+  - name: converted_account_industry
+    description: 'Primary Industry Classification of the Converted Account'
+  - name: converted_account_billing_country
+    description: 'Billing Country of the Converted Account'
+  - name: converted_account_owner_id
+    description: 'Identifier of the Salesforce User Who Owns the Converted Account'
+  - name: converted_contact_id
+    description: 'Identifier of the Contact Record Created or Linked Upon Lead Conversion'
+  - name: converted_contact_name
+    description: 'Full Display Name of the Contact Record Created or Linked Upon Lead Conversion'
+  - name: converted_contact_title
+    description: 'Business Job Title of the Converted Contact'
+  - name: converted_contact_department
+    description: 'Organizational Department of the Converted Contact'
+  - name: converted_contact_email
+    description: 'Primary Email Address of the Converted Contact'
+  - name: converted_contact_phone
+    description: 'Primary Telephone Number of the Converted Contact'
+  - name: is_converted_contact_in_buying_committee
+    description: 'Indicator: Converted Contact Is Linked as the Primary Contact or an Active Buying-Committee Member on the Converted Opportunity'
+  - name: opportunity_id
+    description: 'Identifier of the Opportunity Record Created Upon Lead Conversion'
+  - name: opportunity_name
+    description: 'Display Name of the Opportunity Record Created Upon Lead Conversion'
+  - name: opportunity_record_type_id
+    description: 'Identifier of the Salesforce RecordType Assigned to the Converted Opportunity'
+  - name: opportunity_record_type_name
+    description: 'Display Name of the Salesforce RecordType Assigned to the Converted Opportunity'
+  - name: opportunity_type
+    description: 'Commercial Classification of the Converted Opportunity (New Business, Existing Business, Renewal)'
+  - name: opportunity_stage_name
+    description: 'Current Sales Pipeline Stage Name of the Converted Opportunity'
+  - name: forecast_category
+    description: 'System Forecast Category Code of the Converted Opportunity'
+  - name: forecast_category_name
+    description: 'Forecast Category Display Name of the Converted Opportunity (Pipeline, Best Case, Commit, Closed)'
+  - name: opportunity_probability
+    description: 'Percentage Probability That the Converted Opportunity Will Close as Won'
+  - name: is_opportunity_closed
+    description: 'Indicator: Converted Opportunity Has Reached a Closed Stage'
+  - name: is_opportunity_won
+    description: 'Indicator: Converted Opportunity Was Closed as Won'
+  - name: opportunity_owner_id
+    description: 'Identifier of the Salesforce User (Account Executive) Who Owns the Converted Opportunity'
+  - name: opportunity_owner_name
+    description: 'Full Display Name of the Salesforce User Who Owns the Converted Opportunity'
+  - name: opportunity_owner_username
+    description: 'Login Username of the Salesforce User Who Owns the Converted Opportunity'
+  - name: opportunity_close_date
+    description: 'Expected or Actual Close Date of the Converted Opportunity'
+  - name: opportunity_created_datestamp
+    description: 'UTC Timestamp When the Converted Opportunity Record Was Created'
+  - name: opportunity_last_activity_date
+    description: 'Due Date of the Most Recent Logged Activity on the Converted Opportunity'
+  - name: opportunity_push_count
+    description: 'Number of Times the Close Date of the Converted Opportunity Was Pushed Out to a Later Period'
+  - name: opportunity_has_overdue_task
+    description: 'Indicator: Converted Opportunity Currently Has Overdue Open Tasks'
+  - name: opportunity_contact_role_count
+    description: 'Count of Active Buying-Committee Contact Role Assignments on the Converted Opportunity'
+  - name: opportunity_distinct_contact_count
+    description: 'Count of Distinct Active Buying-Committee Contacts Attached to the Converted Opportunity'
+  - name: opportunity_has_decision_maker
+    description: 'Indicator: Converted Opportunity Has at Least One Active Buying-Committee Contact Matching the Configured Decision Maker Roles'
+  - name: opportunity_decision_maker_name
+    description: 'Full Display Name of the Primary Active Decision Maker or Economic Buyer on the Converted Opportunity'
+  - name: is_single_threaded_opportunity
+    description: 'Indicator: Open Converted Opportunity Has Distinct Active Contacts at or Below the Configured Single-Threaded Contact Threshold'
+  - name: total_sale_amount
+    description: 'Total Sale Amount of the Converted Opportunity in Transaction Currency'
+  - name: currency_iso_code
+    description: 'Three-Letter ISO 4217 Transaction Currency Code'
+  - name: corporate_currency_code
+    description: 'Three-Letter ISO 4217 Corporate Currency Code'
+  - name: currency_exchange_rate
+    description: 'Exchange Rate Multiplier Used to Convert Transaction Currency Into Corporate Currency'
+  - name: currency_conversion_date
+    description: 'Effective Date Used to Resolve the Dated Currency Exchange Rate for the Lead or Converted Opportunity'
+  - name: total_sale_amount_corporate_currency
+    description: 'Total Sale Amount of the Converted Opportunity Converted Into Corporate Currency'
+  - name: opportunity_expected_value
+    description: 'Probability-Weighted Expected Revenue of the Converted Opportunity in Transaction Currency'
+  - name: opportunity_expected_value_corporate_currency
+    description: 'Probability-Weighted Expected Revenue of the Converted Opportunity in Corporate Currency'
+  - name: lead_created_date
+    description: 'Calendar Date When the Lead Was Created'
+  - name: lead_created_week
+    description: 'Calendar Week Number of the Lead Creation Date'
+  - name: lead_created_month
+    description: 'Calendar Month Number of the Lead Creation Date'
+  - name: lead_created_quarter
+    description: 'Calendar Quarter Number of the Lead Creation Date'
+  - name: lead_created_year
+    description: 'Calendar Year of the Lead Creation Date'
+  - name: lead_converted_week
+    description: 'Calendar Week Number of the Lead Conversion Date'
+  - name: lead_converted_month
+    description: 'Calendar Month Number of the Lead Conversion Date'
+  - name: lead_converted_quarter
+    description: 'Calendar Quarter Number of the Lead Conversion Date'
+  - name: lead_converted_year
+    description: 'Calendar Year of the Lead Conversion Date'
+  - name: opportunity_created_date
+    description: 'Calendar Date When the Converted Opportunity Was Created'
+  - name: opportunity_created_week
+    description: 'Calendar Week Number of the Converted Opportunity Creation Date'
+  - name: opportunity_created_month
+    description: 'Calendar Month Number of the Converted Opportunity Creation Date'
+  - name: opportunity_created_quarter
+    description: 'Calendar Quarter Number of the Converted Opportunity Creation Date'
+  - name: opportunity_created_year
+    description: 'Calendar Year of the Converted Opportunity Creation Date'
+  - name: opportunity_closed_week
+    description: 'Calendar Week Number of the Converted Opportunity Close Date'
+  - name: opportunity_closed_month
+    description: 'Calendar Month Number of the Converted Opportunity Close Date'
+  - name: opportunity_closed_quarter
+    description: 'Calendar Quarter Number of the Converted Opportunity Close Date'
+  - name: opportunity_closed_year
+    description: 'Calendar Year of the Converted Opportunity Close Date'
+  - name: lead_activities
+    description: 'Nested Array of 27-Field Structs Containing All Active Chronological Outreach Events and Tasks Logged Against the Lead'
+    fields:
+      - name: activity_id
+        description: 'Unique 18-Character Salesforce Identifier of the Activity Record (Event or Task)'
+      - name: activity_type
+        description: 'High-Level Salesforce Activity Classification (Event or Task)'
+      - name: activity_subtype
+        description: 'Granular Channel Subtype of the Activity (Event, Task, Call, Email, ListEmail, or Cadence)'
+      - name: owner_id
+        description: 'Identifier of the User or Queue Assigned to the Activity Record'
+      - name: activity_owner_name
+        description: 'Full Display Name of the User Who Owns the Activity'
+      - name: activity_owner_username
+        description: 'Login Username of the User Who Owns the Activity'
+      - name: is_activity_by_lead_owner
+        description: 'Indicator: Activity Was Performed Directly by the Assigned Lead Owner'
+      - name: activity_priority
+        description: 'Urgency Level Assigned to the Activity (For Example, High, Normal, Low)'
+      - name: is_high_priority
+        description: 'Indicator: Activity Is Flagged as a High-Priority Task'
+      - name: activity_status
+        description: 'Lifecycle Status of the Activity (For Example, Completed, In Progress, Not Started)'
+      - name: is_activity_closed
+        description: 'Indicator: Activity Has Been Completed or Closed'
+      - name: is_call_activity
+        description: 'Indicator: Activity Is a Logged Phone or CTI Dialer Call'
+      - name: is_email_activity
+        description: 'Indicator: Activity Is a Logged Email or List Email Touchpoint'
+      - name: is_overdue_task
+        description: 'Indicator: Open Task Due Date Is in the Past'
+      - name: activity_date
+        description: 'Scheduled Activity Date or Task Due Date'
+      - name: activity_end_date
+        description: 'End Date of the Calendar Event or Completion Date (Falling Back to Due Date) of the Task'
+      - name: activity_start_datestamp
+        description: 'Scheduled Start Timestamp of the Calendar Event or Creation Timestamp of the Task'
+      - name: activity_end_datestamp
+        description: 'Scheduled End Timestamp of the Calendar Event or Completion Timestamp of the Task'
+      - name: activity_completed_datestamp
+        description: 'Completion Timestamp of the Task or Scheduled End Timestamp of a Past Calendar Event'
+      - name: activity_created_datestamp
+        description: 'Timestamp When the Activity Record Was Created in Salesforce'
+      - name: activity_subject
+        description: 'Short Summary or Subject Line of the Activity'
+      - name: duration_in_minutes
+        description: 'Scheduled Duration of the Calendar Event in Minutes or Logged Call Duration in Minutes for Tasks'
+      - name: call_type
+        description: 'Direction or Type of the CTI Call (Inbound, Outbound, Internal)'
+      - name: call_disposition
+        description: 'Outcome or Result Code Recorded for the Call'
+      - name: call_duration_in_seconds
+        description: 'Duration of the Logged CTI Call in Seconds'
+      - name: task_days_to_complete
+        description: 'Elapsed Calendar Days from Task Creation to Task Completion'
+      - name: is_deleted
+        description: 'Indicator: Activity Record Is Soft-Deleted in Source System (False for Retained Active Array Elements)'
+  - name: opportunity_contact_roles
+    description: 'Nested Array of 9-Field Structs Containing All Active Buying-Committee Contact Roles on the Converted Opportunity'
+    fields:
+      - name: opportunity_contact_role_id
+        description: 'Unique 18-Character Salesforce Opportunity Contact Role Record Identifier'
+      - name: contact_id
+        description: 'Identifier of the Contact Stakeholder Associated with the Opportunity'
+      - name: contact_name
+        description: 'Full Display Name of the Contact Stakeholder Associated with the Opportunity'
+      - name: role
+        description: 'Buying Role Played by the Contact Stakeholder on the Opportunity'
+      - name: is_primary
+        description: 'Indicator: Contact Stakeholder Is the Primary Contact for the Opportunity'
+      - name: currency_iso_code
+        description: 'Three-Letter ISO 4217 Currency Code Associated with the Opportunity Contact Role Record'
+      - name: created_date
+        description: 'Date and Time When the Opportunity Contact Role Record Was Created'
+      - name: last_modified_date
+        description: 'Date and Time When the Opportunity Contact Role Record Was Last Modified'
+      - name: is_deleted
+        description: 'Indicator: Opportunity Contact Role Record Is Soft-Deleted in Source System (False for Retained Active Array Elements)'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

@@ -23,6 +23,23 @@ ecc:
     - key: data_class
       value: masterdata
     dataformTags: [sap, sales, sap_sd, source_aligned_product, masterdata, daily]
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+          blocking: false
+        - ruleType: non_null
+          columns: [client_mandt, customer_number_kunnr]
+          blocking: false
+        - ruleType: foreign_key
+          columns: [client_mandt, address_adrnr]
+          parentTable: adrc
+          parentColumns: [client, addrnumber]
+          blocking: false
+      customRules:
+        - name: valid_customer_country
+          sqlExpression: "SELECT * FROM ${self()} WHERE COALESCE(TRIM(country_key_land1), '') = ''"
+          blocking: false
 s4:
   customers:
     materializationType: incremental
@@ -34,3 +51,20 @@ s4:
     - key: data_class
       value: masterdata
     dataformTags: [sap, sales, sap_sd, source_aligned_product, masterdata, daily]
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+          blocking: false
+        - ruleType: non_null
+          columns: [client_mandt, customer_number_kunnr]
+          blocking: false
+        - ruleType: foreign_key
+          columns: [client_mandt, address_adrnr]
+          parentTable: adrc
+          parentColumns: [client, addrnumber]
+          blocking: false
+      customRules:
+        - name: valid_customer_country
+          sqlExpression: "SELECT * FROM ${self()} WHERE COALESCE(TRIM(country_key_land1), '') = ''"
+          blocking: false

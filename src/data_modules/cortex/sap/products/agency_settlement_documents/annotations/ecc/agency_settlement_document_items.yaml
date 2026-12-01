@@ -20,11 +20,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: settlement_document_wbeln
-    description: Document Number, PK
+    description: Document Number
   - name: document_item_posnr
-    description: Item, PK
+    description: Item
   - name: material_matnr
     description: Material
   - name: material_group_matkl

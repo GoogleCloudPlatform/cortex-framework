@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const currencyHelper = require("includes/cortex_v6_compatibility_currency.js");
 
 const materializationType = tableConfig.materializationType || "table";
@@ -29,7 +30,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("billing", { ...publishConfig, name: "Billing" }).query(
+publisher.publish("billing", publishConfig).query(
   (ctx) => `
 WITH
   currency_decimal AS (
@@ -40,7 +41,7 @@ WITH
       Prcd_Elements.client AS Mandt,
       Prcd_Elements.knumv AS Knumv,
       Prcd_Elements.kposn AS Kposn,
-      SUM(IF(Prcd_Elements.koaid = 'C' AND Prcd_Elements.kinak IS NULL, Prcd_Elements.kwert, NULL)) AS Rebate
+      SUM(IF(Prcd_Elements.koaid = 'C' AND COALESCE(TRIM(Prcd_Elements.kinak), '') = '', Prcd_Elements.kwert, NULL)) AS Rebate
     FROM
       ${ctx.ref('prcd_elements')} AS Prcd_Elements
     GROUP BY Mandt, Knumv, Kposn

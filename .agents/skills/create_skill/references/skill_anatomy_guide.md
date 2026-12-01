@@ -43,13 +43,13 @@ The `SKILL.md` file MUST begin with a valid YAML frontmatter block enclosed by `
 
 ```yaml
 ---
-name: create-skill
+name: create_skill
 description: Clear, concise summary of what this skill does and when the agent should trigger it. Must be under 1024 characters.
 ---
 ```
 
 ### Frontmatter Validation Rules:
-1. **`name`**: Required. Must match the directory name (either exact match `create_skill` or kebab-case `create-skill`).
+1. **`name`**: Required. Use the snake_case directory name exactly (e.g. `create_skill`), like every shipped skill. The validator rejects any other form. The slash command is the same name in kebab-case (`/create-skill`).
 2. **`description`**: Required. Must be a non-empty string with length $\le 1024$ characters. Must clearly state both **what** the skill accomplishes and **when** it should be triggered.
 3. **No Unrecognized Keys**: Avoid proprietary or unparsed frontmatter properties.
 
@@ -81,12 +81,15 @@ To support downstream user customizations without risking merge conflicts during
 Before publishing or committing any skill, run the anatomy validator:
 
 ```bash
-uv run python3 tests/unit/validate_skills.py
+uv run python .agents/skills/create_skill/scripts/validate_skills.py
 ```
 
 This verifies:
 - YAML frontmatter presence and formatting.
-- `name` matches directory name.
+- `name` matches the snake_case directory name.
 - `description` presence and length constraint ($\le 1024$ chars).
+- `custom/.keep` and the mandatory Step 0 heading.
 - Absence of lingering placeholder markers.
-- All markdown links resolve to valid, existing files.
+- All markdown links resolve to valid, existing files, including nested references and assets.
+- No orphan files in `assets/`, `references/` or `scripts/`.
+- `cortex-metadata` calls use `--module-id` / `--table`.

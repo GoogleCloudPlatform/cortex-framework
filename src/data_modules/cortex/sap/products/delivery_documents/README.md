@@ -18,7 +18,9 @@ This data product exposes the following BigQuery data assets:
 | :--- | :--- | :--- |
 | `delivery_blocking_reasons` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD) module in the Supply Chain, Sales domain and provides language-dependent descriptive names for delivery block reasons from SAP TVLST, allowing business analysts to understand the root causes of shipping blocks and holds. The data is captured at the granularity of system default keys, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `delivery_document_headers` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD) module in the Supply Chain, Sales domain and provides Serves as the central record of SAP outbound or inbound delivery headers from LIKP, tracking logistical and shipping details including creation dates, shipping points, delivery types, weights, routing, and shipment release statuses. The data is captured at the granularity of Client (System) and Document Number, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `delivery_document_items` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD) module in the Supply Chain, Sales domain and provides individual line-item data for SAP deliveries from LIPS, capturing quantities delivered, materials, units of measure, plants, net values, and preceding order references for fulfillment and invoicing. The data is captured at the granularity of Client (System), Document Number, and Item Number, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `delivery_document_items` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD) module in the Supply Chain, Sales domain and provides individual line-item data for SAP deliveries from LIPS, capturing quantities delivered, materials, units of measure, plants, net values, and preceding order references for fulfillment and invoicing. The data is captured at the granularity of Client (System), Document Number, and Item Number, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
@@ -96,4 +98,5 @@ This section details the critical engineering and design decisions behind the tr
 
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
-| 24.06.2026 | Release | Release candidate validation completed. |
+| 24.06.2026 | Release 7.0 | Release candidate validation completed. |
+| 27.11.2026 | Release 7.1 | - Renamed `delivery_document_headers` columns (ECC: added `bev1_` prefix to 5 `rp*` columns; S/4HANA: renamed 10 `suvk01`–`suvk05`/`suvs01`–`suvs05` suffixes to `uvk*`/`uvs*`).<br>- Renamed 7 `j_1_b*` columns to `j_1b*` on `delivery_document_items` (ECC and S/4HANA).<br>- **IMPORTANT:** Existing 7.0.x deployments require a one-time targeted `--full-refresh` on both tables (or in-place `ALTER TABLE RENAME COLUMN` if raw history is archived). |

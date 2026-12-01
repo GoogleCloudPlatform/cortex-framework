@@ -19,16 +19,19 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const date = require("includes/date.js");
 
+const materializationType = tableConfig.materializationType || "view";
+
 const publishConfig = publish_config.getPublishConfig(
-  "view",
+  materializationType,
   tableConfig,
   moduleConfig,
   []
 );
 
-publish("calendar_date_dim", { ...publishConfig, name: "calendar_date_dim" }).query(
+publisher.publish("calendar_date_dim", publishConfig).query(
   (ctx) => `
 WITH v7_date_dim AS (
   ${date.getDateDimension()}

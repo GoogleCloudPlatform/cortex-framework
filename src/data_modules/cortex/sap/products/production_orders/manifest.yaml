@@ -20,7 +20,6 @@ description: This data product includes information about SAP production orders 
   transactions, facilitating operational reporting, capacity planning, cost estimation,
   and stock movement analysis across both SAP ECC and S/4HANA systems.
 category: source_aligned_product
-type: production_orders
 dependencies:
   sapModule:
     supportedVersions:
@@ -34,3 +33,6 @@ dependencies:
       - tcurx
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: manufacturing
+  sap_module: sap_pp

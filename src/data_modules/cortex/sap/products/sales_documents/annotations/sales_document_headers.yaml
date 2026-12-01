@@ -18,9 +18,9 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   Document Number, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: document_number_vbeln
-    description: Sales Document, PK
+    description: Sales Document
   - name: creation_date_erdat
     description: Sales Document Creation Date
   - name: creation_time_erzet

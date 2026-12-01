@@ -19,15 +19,15 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: fiscal_year_variant_periv
-    description: Fiscal Year Variant, PK
+    description: Fiscal Year Variant
   - name: year_bdatj
-    description: Year, PK
+    description: Year
   - name: calendar_month_bumon
-    description: Calendar Month, PK
+    description: Calendar Month
   - name: calendar_day_butag
-    description: Calendar Day, PK
+    description: Calendar Day
   - name: posting_period_poper
     description: Posting Period
   - name: year_shift_reljr

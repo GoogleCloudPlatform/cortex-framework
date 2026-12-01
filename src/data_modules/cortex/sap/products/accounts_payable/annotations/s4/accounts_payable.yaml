@@ -19,17 +19,17 @@ description: This view is based on SAP S/4HANA Financial Accounting (FI) module 
   Number, Fiscal Year, and Ledger G L Line Item, ensuring a unique audit trail for every record.
 fields:
   - name: client_rclnt
-    description: Client, PK
+    description: Client
   - name: ledger_rldnr
-    description: Ledger in General Ledger Accounting, PK
+    description: Ledger in General Ledger Accounting
   - name: company_code_rbukrs
-    description: Company Code, PK
+    description: Company Code
   - name: fiscal_year_gjahr
-    description: Fiscal Year, PK
+    description: Fiscal Year
   - name: document_number_belnr
-    description: Accounting Document Number, PK
+    description: Accounting Document Number
   - name: line_item_docln
-    description: Six-Character Posting Item for Ledger, PK
+    description: Six-Character Posting Item for Ledger
   - name: gl_fiscal_year_ryear
     description: General Ledger Fiscal Year
   - name: ledger_specific_document_number_docnr_ld
@@ -42,10 +42,10 @@ fields:
     description: Transaction Type for General Ledger
   - name: business_transaction_vrgng
     description: Controlling Business Transaction
-  - name: bus_transac_type_bttype
-    description: Business Transaction Type
+  - name: business_transaction_category_bttype
+    description: Business Transaction Category
   - name: business_transaction_type_cbttype
-    description: Custom Business Transaction Type (Not Used Yet)
+    description: Business Transaction Type
   - name: reference_procedure_awtyp
     description: Reference Procedure
   - name: log_system_source_awsys
@@ -428,7 +428,7 @@ fields:
     description: Billing Period of Performance Start Date
   - name: billing_period_of_performance_end_date_perop_end
     description: Billing Period of Performance End Date
-  - name: condition_contract_coco_number
+  - name: condition_contract_coco_num
     description: Condition Contract
   - name: translation_date_wwert
     description: Translation Date
@@ -540,7 +540,7 @@ fields:
     description: Type of Period
   - name: item_mlposnr
     description: Item in Material Ledger Document
-  - name: inventory_movement_category_invoice_mov_categ
+  - name: inventory_movement_category_inv_mov_categ
     description: 'Balance Sheet Valuation: Inventory Movement Category'
   - name: company_code_in_sender_system_bukrs_sender
     description: Company Code in Sender System
@@ -642,11 +642,11 @@ fields:
     description: Resource
   - name: notification_qmnum
     description: Notification Number
-  - name: service_document_type_service_document_type
+  - name: service_document_type_service_doc_type
     description: Service Document Type
-  - name: service_document_service_document_id
+  - name: service_document_service_doc_id
     description: Service Document Id
-  - name: service_document_item_service_document_item_id
+  - name: service_document_item_service_doc_item_id
     description: Service Document Item Id
   - name: service_contract_type
     description: Service Contract Type
@@ -692,11 +692,11 @@ fields:
     description: Partner Business Process
   - name: partner_cost_object_pkstrg
     description: Partner Cost Object
-  - name: partner_service_document_type_pservice_document_type
+  - name: partner_service_document_type_pservice_doc_type
     description: Partner Service Document Type
-  - name: partner_service_document_pservice_document_id
+  - name: partner_service_document_pservice_doc_id
     description: Partner Service Document Id
-  - name: partner_service_document_item_pservice_document_item_id
+  - name: partner_service_document_item_pservice_doc_item_id
     description: Partner Service Document Item Id
   - name: statistical_account_assignment_type_1_co_accasty_n1
     description: Type of First Statistical Account Assignment
@@ -846,7 +846,7 @@ fields:
     description: 'Fm: Partner Budget Period'
   - name: budget_account_bdgt_account
     description: Budget Account
-  - name: company_code_for_budget_account_bdgt_account_company_code
+  - name: company_code_for_budget_account_bdgt_account_cocode
     description: Budget Account Company Code
   - name: budget_consumption_date_bdgt_cnsmpn_date
     description: Budget Consumption Date

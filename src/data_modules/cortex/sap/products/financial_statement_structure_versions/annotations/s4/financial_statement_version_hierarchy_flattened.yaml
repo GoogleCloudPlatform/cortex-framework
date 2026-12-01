@@ -1,0 +1,81 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on SAP S/4HANA Financial Accounting (FI) module in the Finance domain
+  and provides a flattened Financial Statement Version (FSV) hierarchy mapping each General Ledger (G/L)
+  account from leaf FSV items up to root hierarchy nodes across Fiori Global Hierarchies (HRRP_DIRECTORY,
+  HRRP_NODE, HRRP_NODET) and classic OB58 structures (FAGL_011PC, FAGL_011ZC, FAGL_011QT) with multilingual
+  descriptions, contra-account balance-side indicators, group balance keys, and compounded sign-inversion
+  multipliers. The data is captured at the granularity of Client (Mandant), Chart of Accounts, Financial
+  Statement Version, Language Key, G/L Account Number, Leaf Financial Statement Item, Effective Balance
+  Side, Hierarchy Node, and Parent Node, ensuring a unique audit trail for every record.
+fields:
+  - name: client_mandt
+    description: Client (Mandant)
+  - name: chart_of_accounts_ktopl
+    description: Chart of Accounts
+  - name: financial_statement_version_versn
+    description: Financial Statement Version
+  - name: language_key_spras
+    description: Language Key
+  - name: gl_account_number_saknr
+    description: G/L Account Number
+  - name: leaf_financial_statement_item_ergsl
+    description: Leaf Financial Statement Item
+  - name: effective_balance_side
+    description: Effective Balance Side
+  - name: hierarchy_node
+    description: Hierarchy Node
+  - name: parent_node
+    description: Parent Node
+  - name: hierarchy_type_hrytyp
+    description: Hierarchy Type
+  - name: hierarchy_version_hryver
+    description: Hierarchy Version
+  - name: hierarchy_name_text
+    description: Hierarchy Name Text
+  - name: hierarchy_node_text
+    description: Hierarchy Node Text
+  - name: parent_node_text
+    description: Parent Node Text
+  - name: gl_account_text
+    description: G/L Account Text
+  - name: level
+    description: Level in Hierarchy
+  - name: hierarchy_level_stufe
+    description: Hierarchy Level
+  - name: is_leaf_node
+    description: Is Leaf Node Flag
+  - name: node_type_nodetype
+    description: Hierarchy Node Type
+  - name: debit_balance_indicator_xsoll
+    description: Debit Balance Indicator
+  - name: credit_balance_indicator_xhabn
+    description: Credit Balance Indicator
+  - name: balance_indicator_balind
+    description: Balance Indicator
+  - name: group_balance_indicator_xverd
+    description: Group Balance Indicator
+  - name: change_sign_indicator_sign
+    description: Change of Sign (+/-)
+  - name: cumulative_sign_multiplier
+    description: Cumulative Sign Multiplier
+  - name: valid_from_date_hryvalfrom
+    description: Valid from Date
+  - name: valid_to_date_hryvalto
+    description: Valid to Date
+  - name: source_last_updated_at
+    description: Source Last Updated At
+  - name: bq_loaded_at
+    description: Bigquery Loaded At

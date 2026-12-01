@@ -18,11 +18,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: division_spart
-    description: Division, PK
+    description: Division
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: name_vtext
     description: Name
   - name: source_last_updated_at

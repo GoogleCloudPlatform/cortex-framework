@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -35,13 +36,13 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 SELECT
   ska1.mandt AS client_mandt,
   ska1.ktopl AS chart_of_accounts_ktopl,
   ska1.saknr AS gl_account_number_saknr,
-  skat.spras AS language_key_spras,
+  COALESCE(skat.spras, '') AS language_key_spras,
   ska1.xbilk AS balance_sheet_account_xbilk,
   ska1.sakan AS gl_account_sakan,
   ska1.bilkt AS group_account_number_bilkt,
@@ -74,4 +75,14 @@ ${sql_helper.buildDynamicWhere([
   incremental.getFilter(ctx, ["ska1", "skat"])
 ])}
 `
+).postOps((ctx) =>
+  materializationType === "incremental" && ctx.incremental()
+    ? [
+        sql_helper.buildSentinelCleanupPostOp(
+          ctx.self(),
+          ["client_mandt", "chart_of_accounts_ktopl", "gl_account_number_saknr"],
+          ["language_key_spras"]
+        ),
+      ]
+    : []
 );

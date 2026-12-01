@@ -22,7 +22,8 @@ ecc:
       value: sap_fi
     - key: data_class
       value: transactional
-    dataformTags: [sap, finance, sap_fi, source_aligned_product, transactional]
+    dataformTags: [sap, finance, sap_fi, source_aligned_product, transactional,
+        hourly]
   customer_cleared_items:
     materializationType: incremental
     bigQueryLabels:
@@ -44,5 +45,5 @@ s4:
       value: sap_fi
     - key: data_class
       value: transactional
-    dataformTags: [sap, finance, sap_fi, source_aligned_product, transactional, 
-        daily]
+    dataformTags: [sap, finance, sap_fi, source_aligned_product, transactional,
+        hourly]

@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -35,8 +36,211 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
+WITH ranked_adrc AS (
+  SELECT
+    client,
+    addrnumber,
+    date_from,
+    title,
+    name1,
+    name2,
+    name3,
+    name4,
+    city1,
+    city2,
+    city_code,
+    cityp_code,
+    home_city,
+    cityh_code,
+    regiogroup,
+    post_code1,
+    post_code2,
+    post_code3,
+    po_box,
+    dont_use_p,
+    po_box_num,
+    po_box_loc,
+    city_code2,
+    po_box_reg,
+    po_box_cty,
+    transpzone,
+    street,
+    dont_use_s,
+    streetcode,
+    house_num1,
+    house_num2,
+    str_suppl1,
+    str_suppl2,
+    str_suppl3,
+    location,
+    building,
+    floor,
+    roomnumber,
+    country,
+    langu,
+    region,
+    addr_group,
+    flaggroups,
+    pers_addr,
+    sort1,
+    sort2,
+    deflt_comm,
+    tel_number,
+    tel_extens,
+    fax_number,
+    fax_extens,
+    county_code,
+    county,
+    township_code,
+    township,
+    mc_county,
+    mc_township,
+    xpcpt,
+    recordstamp,
+    MAX(recordstamp) OVER (
+      PARTITION BY client, addrnumber
+    ) AS partition_recordstamp,
+    ROW_NUMBER() OVER (
+      PARTITION BY client, addrnumber
+      ORDER BY
+        IF(date_to = CAST('9999-12-31' AS DATE), 0, 1),
+        date_to DESC,
+        date_from DESC,
+        IF(COALESCE(nation, '') = '', 0, 1),
+        IFNULL(recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')) DESC
+    ) AS _rn
+  FROM ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "adrc")}
+  WHERE COALESCE(TRIM(nation), '') = ''
+),
+current_adrc AS (
+  SELECT
+    client,
+    addrnumber,
+    date_from,
+    title,
+    name1,
+    name2,
+    name3,
+    name4,
+    city1,
+    city2,
+    city_code,
+    cityp_code,
+    home_city,
+    cityh_code,
+    regiogroup,
+    post_code1,
+    post_code2,
+    post_code3,
+    po_box,
+    dont_use_p,
+    po_box_num,
+    po_box_loc,
+    city_code2,
+    po_box_reg,
+    po_box_cty,
+    transpzone,
+    street,
+    dont_use_s,
+    streetcode,
+    house_num1,
+    house_num2,
+    str_suppl1,
+    str_suppl2,
+    str_suppl3,
+    location,
+    building,
+    floor,
+    roomnumber,
+    country,
+    langu,
+    region,
+    addr_group,
+    flaggroups,
+    pers_addr,
+    sort1,
+    sort2,
+    deflt_comm,
+    tel_number,
+    tel_extens,
+    fax_number,
+    fax_extens,
+    county_code,
+    county,
+    township_code,
+    township,
+    mc_county,
+    mc_township,
+    xpcpt,
+    partition_recordstamp AS recordstamp
+  FROM ranked_adrc
+  WHERE _rn = 1
+),
+ranked_adr6 AS (
+  SELECT
+    client,
+    addrnumber,
+    flg_nouse,
+    smtp_addr,
+    recordstamp,
+    MAX(recordstamp) OVER (
+      PARTITION BY client, addrnumber
+    ) AS partition_recordstamp,
+    ROW_NUMBER() OVER (
+      PARTITION BY client, addrnumber
+      ORDER BY
+        IF(COALESCE(TRIM(flg_nouse), '') = '', 0, 1),
+        IF(flgdefault = 'X', 0, 1),
+        date_from DESC,
+        consnumber ASC,
+        IF(COALESCE(persnumber, '') = '', 0, 1),
+        IFNULL(recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')) DESC
+    ) AS _rn
+  FROM ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "adr6")}
+  WHERE COALESCE(TRIM(persnumber), '') = ''
+),
+default_adr6 AS (
+  SELECT
+    client,
+    addrnumber,
+    IF(COALESCE(TRIM(flg_nouse), '') = '', smtp_addr, CAST(NULL AS STRING)) AS smtp_addr,
+    partition_recordstamp AS recordstamp
+  FROM ranked_adr6
+  WHERE _rn = 1
+),
+ranked_adrct AS (
+  SELECT
+    client,
+    addrnumber,
+    date_from,
+    langu,
+    remark,
+    recordstamp,
+    MAX(recordstamp) OVER (
+      PARTITION BY client, addrnumber, date_from, langu
+    ) AS partition_recordstamp,
+    ROW_NUMBER() OVER (
+      PARTITION BY client, addrnumber, date_from, langu
+      ORDER BY
+        IF(COALESCE(nation, '') = '', 0, 1),
+        IFNULL(recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')) DESC
+    ) AS _rn
+  FROM ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "adrct")}
+  WHERE COALESCE(TRIM(nation), '') = ''
+),
+default_adrct AS (
+  SELECT
+    client,
+    addrnumber,
+    date_from,
+    langu,
+    remark,
+    partition_recordstamp AS recordstamp
+  FROM ranked_adrct
+  WHERE _rn = 1
+)
 SELECT
   but020.client AS client_client,
   but020.partner AS business_partner_partner,
@@ -113,26 +317,20 @@ SELECT
   CURRENT_TIMESTAMP() AS bq_loaded_at
 FROM
   ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "but020")} AS but020
-LEFT JOIN 
-  ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 'adrc')} AS adrc
+LEFT JOIN
+  current_adrc AS adrc
   ON but020.client = adrc.client
   AND but020.addrnumber = adrc.addrnumber
-  AND adrc.date_to = CAST('9999-12-31' AS DATE)
-  AND COALESCE(adrc.nation, '') = ''
 LEFT JOIN
-  ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "adr6")} AS adr6
+  default_adr6 AS adr6
   ON but020.client = adr6.client
   AND but020.addrnumber = adr6.addrnumber
-  AND adrc.date_from = adr6.date_from
-  AND COALESCE(adr6.persnumber, '') = ''
-  AND adr6.flgdefault = 'X'
 LEFT JOIN
-  ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "adrct")} AS adrct
+  default_adrct AS adrct
   ON but020.client = adrct.client
   AND but020.addrnumber = adrct.addrnumber
   AND adrc.langu = adrct.langu
   AND adrc.date_from = adrct.date_from
-  AND COALESCE(adrct.nation, '') = ''
 ${sql_helper.buildDynamicWhere([
   incremental.getFilter(ctx, ["but020", "adrc", "adr6", "adrct"])
 ])}

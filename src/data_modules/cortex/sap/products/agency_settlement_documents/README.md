@@ -16,7 +16,9 @@ This data product exposes the following BigQuery data assets:
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
 | `agency_settlement_document_headers` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD), Materials Management (MM) module in the Sales, Supply Chain domain and provides header-level agency business and settlement document metadata from SAP WBRK (e.g., partner details, posting status, and currency keys) to support rebate tracking and commission settlement analytics. The data is captured at the granularity of Client (System) and Agency Document Number, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `agency_settlement_document_items` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD), Materials Management (MM) module in the Sales, Supply Chain domain and provides line-item agency business and settlement document details from SAP WBRP (e.g., material numbers, quantities, pricing conditions, and net values) to support financial reconciliation and third-party purchase/sales flow reporting. The data is captured at the granularity of Client (System), Agency Document Number, and Item Number Mposnr, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `agency_settlement_document_items` | This view is based on SAP S/4HANA or SAP ECC Sales and Distribution (SD), Materials Management (MM) module in the Sales, Supply Chain domain and provides line-item agency business and settlement document details from SAP WBRP (e.g., material numbers, quantities, pricing conditions, and net values) to support financial reconciliation and third-party purchase/sales flow reporting. The data is captured at the granularity of Client (System), Agency Document Number, and Item Number Mposnr, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram

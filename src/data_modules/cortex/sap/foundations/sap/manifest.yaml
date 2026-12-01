@@ -16,4 +16,4 @@ displayName: SAP Data Foundation
 description: This data product is the foundation for all SAP data products. It provides
   a unified view of SAP data across different SAP systems.
 category: foundation
-type: sap
+builder: sap_foundation

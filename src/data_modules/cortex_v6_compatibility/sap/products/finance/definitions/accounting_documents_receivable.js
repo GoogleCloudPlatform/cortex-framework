@@ -19,7 +19,15 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const date = require("includes/date.js");
+const receivables = require("includes/cortex_v6_compatibility_receivables.js");
+
+// Single target currency for the *InTargetCurrency key figures:
+// moduleSettings.receivablesTargetCurrency, else the first of
+// moduleSettings.targetCurrencies, else USD. The table keeps one row per line item.
+const targetCurrency = receivables.resolveTargetCurrency(moduleConfig.moduleSettings);
+const rateType = receivables.resolveRateType(moduleConfig.moduleSettings);
 
 const materializationType = tableConfig.materializationType || "table";
 const publishConfig = publish_config.getPublishConfig(
@@ -29,7 +37,22 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("accounting_documents_receivable", { ...publishConfig, name: "AccountingDocumentsReceivable" }).query(
+// Local currency (BKPF-HWAER with T001-WAERS fallback, see AccountingDocuments) to
+// the target currency; rate 1 when both are equal, NULL when no rate is valid.
+const exchangeRate = `IF(
+    AccountingDocuments.LocalCurrency_HWAER = '${targetCurrency}',
+    CAST(1 AS BIGNUMERIC),
+    ExchangeRates.ExchangeRate_UKURS
+  )`;
+
+// Converted key figure; a key figure of 0 stays 0 even when no rate is found.
+const inTargetCurrency = (column) => `IF(
+    AccountingDocuments.${column} = 0,
+    CAST(0 AS BIGNUMERIC),
+    AccountingDocuments.${column} * ${exchangeRate}
+  ) AS ${column}InTargetCurrency`;
+
+publisher.publish("accounting_documents_receivable", publishConfig).query(
   (ctx) => `
 WITH
   Customers_Inline AS (
@@ -53,6 +76,12 @@ WITH
       periv AS FiscalyearVariant_PERIV
     FROM
       ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 't001')}
+  ),
+
+  -- Exchange rate validity ranges (TCURR + TCURF ratios) to the target currency,
+  -- matched by posting date below without calendar-day expansion.
+  ExchangeRates AS (
+    ${receivables.getExchangeRateRangesSql(ctx, moduleConfig.sources.sapModule.datasetId, targetCurrency, rateType)}
   )
 
 SELECT
@@ -92,9 +121,31 @@ SELECT
   AccountingDocuments.DoubtfulReceivables,
   AccountingDocuments.DaysInArrear,
   AccountingDocuments.AccountsReceivable,
-  AccountingDocuments.Sales
+  AccountingDocuments.Sales,
+  AccountingDocuments.SpecialGLDoubtfulReceivables,
+  AccountingDocuments.SpecialGLIndividualValueAdjustment,
+  -- Key figures converted from local currency (already TCURX-shifted in
+  -- AccountingDocuments) to the target currency at the posting date.
+  '${targetCurrency}' AS TargetCurrency_TCURR,
+  ${exchangeRate} AS ExchangeRate_UKURS,
+  ${inTargetCurrency("OpenAndNotDue")},
+  ${inTargetCurrency("OpenAndOverDue")},
+  ${inTargetCurrency("DoubtfulReceivables")},
+  ${inTargetCurrency("AccountsReceivable")},
+  ${inTargetCurrency("Sales")},
+  ${inTargetCurrency("ClearedAfterDueDate")},
+  ${inTargetCurrency("ClearedOnOrBeforeDueDate")},
+  ${inTargetCurrency("SpecialGLDoubtfulReceivables")},
+  ${inTargetCurrency("SpecialGLIndividualValueAdjustment")}
 FROM
   ${ctx.ref('AccountingDocuments')} AS AccountingDocuments
+LEFT JOIN
+  ExchangeRates
+  ON
+    AccountingDocuments.Client_MANDT = ExchangeRates.Client_MANDT
+    AND AccountingDocuments.LocalCurrency_HWAER = ExchangeRates.FromCurrency_FCURR
+    AND AccountingDocuments.PostingDateInTheDocument_BUDAT
+      BETWEEN ExchangeRates.ValidFrom AND ExchangeRates.ValidTo
 LEFT JOIN
   Customers_Inline AS CustomersMD
   ON

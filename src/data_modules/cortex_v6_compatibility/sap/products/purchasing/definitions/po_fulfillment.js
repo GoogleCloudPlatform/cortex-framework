@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const materializationType = tableConfig.materializationType || "table";
 const publishConfig = publish_config.getPublishConfig(
@@ -28,7 +29,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("po_fulfillment", { ...publishConfig, name: "POFulfillment" }).query(
+publisher.publish("po_fulfillment", publishConfig).query(
   (ctx) => `
 WITH eket AS (
   SELECT

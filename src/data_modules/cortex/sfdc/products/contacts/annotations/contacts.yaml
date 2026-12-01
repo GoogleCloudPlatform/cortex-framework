@@ -1,0 +1,159 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales
+  domain and provides Contacts (`Contact`) master data, including individual customer,
+  partner, and prospect people, parent account linkage and resolved account name,
+  mailing and alternate physical addresses with geocodes, multi-channel communication
+  details and email bounce status, organizational role and seniority attributes,
+  resolved contact owner details, and audit metadata. The data is captured at the
+  granularity of Contact Identifier (`contact_id`), ensuring a unique audit trail
+  for every record.
+fields:
+  - name: contact_id
+    description: 'Unique 18-Character Salesforce Contact Record Identifier'
+  - name: is_deleted
+    description: 'Indicator: Contact Record Has Been Soft-Deleted'
+  - name: master_record_id
+    description: 'Identifier of the Winning Master Contact Record If This Record Was Merged'
+  - name: account_id
+    description: 'Identifier of the Parent Account Associated with the Contact'
+  - name: account_name
+    description: 'Name of the Parent Account Associated with the Contact'
+  - name: last_name
+    description: 'Last Name of the Contact'
+  - name: first_name
+    description: 'First Name of the Contact'
+  - name: salutation
+    description: 'Honorific Salutation Prefix for the Contact'
+  - name: name
+    description: 'Full Display Name of the Contact'
+  - name: record_type_id
+    description: 'Identifier of the Record Type Assigned to the Contact'
+  - name: other_street
+    description: 'Street Address for the Contact Alternate Address'
+  - name: other_city
+    description: 'City for the Contact Alternate Address'
+  - name: other_state
+    description: 'State or Province for the Contact Alternate Address'
+  - name: other_postal_code
+    description: 'Zip or Postal Code for the Contact Alternate Address'
+  - name: other_country
+    description: 'Country for the Contact Alternate Address'
+  - name: other_latitude
+    description: 'Geographic Latitude Coordinate of the Contact Alternate Address'
+  - name: other_longitude
+    description: 'Geographic Longitude Coordinate of the Contact Alternate Address'
+  - name: other_geocode_accuracy
+    description: 'Accuracy Level of the Geocode for the Contact Alternate Address'
+  - name: mailing_street
+    description: 'Street Address for the Contact Mailing Address'
+  - name: mailing_city
+    description: 'City for the Contact Mailing Address'
+  - name: mailing_state
+    description: 'State or Province for the Contact Mailing Address'
+  - name: mailing_postal_code
+    description: 'Zip or Postal Code for the Contact Mailing Address'
+  - name: mailing_country
+    description: 'Country for the Contact Mailing Address'
+  - name: mailing_latitude
+    description: 'Geographic Latitude Coordinate of the Contact Mailing Address'
+  - name: mailing_longitude
+    description: 'Geographic Longitude Coordinate of the Contact Mailing Address'
+  - name: mailing_geocode_accuracy
+    description: 'Accuracy Level of the Geocode for the Contact Mailing Address'
+  - name: phone
+    description: 'Business Telephone Number of the Contact'
+  - name: fax
+    description: 'Business Fax Number of the Contact'
+  - name: mobile_phone
+    description: 'Mobile Telephone Number of the Contact'
+  - name: home_phone
+    description: 'Home Telephone Number of the Contact'
+  - name: other_phone
+    description: 'Alternate Telephone Number of the Contact'
+  - name: assistant_phone
+    description: 'Telephone Number of the Contact Assistant'
+  - name: reports_to_id
+    description: 'Identifier of the Direct Manager Contact Record'
+  - name: email
+    description: 'Primary Email Address of the Contact'
+  - name: title
+    description: 'Business Job Title of the Contact'
+  - name: department
+    description: 'Organizational Department of the Contact'
+  - name: assistant_name
+    description: 'Full Name of the Contact Assistant'
+  - name: lead_source
+    description: 'Source Channel from Which the Contact Originated'
+  - name: birthdate
+    description: 'Date of Birth of the Contact'
+  - name: description
+    description: 'Text Description and Notes About the Contact'
+  - name: currency_iso_code
+    description: 'Three-Letter ISO 4217 Currency Code Associated with the Contact'
+  - name: owner_id
+    description: 'Identifier of the User Who Owns the Contact Record'
+  - name: owner_name
+    description: 'Full Display Name of the User Who Owns the Contact Record'
+  - name: owner_username
+    description: 'Login Username of the User Who Owns the Contact Record'
+  - name: created_date
+    description: 'Date and Time When the Contact Record Was Created'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Contact Record'
+  - name: last_modified_date
+    description: 'Date and Time When the Contact Record Was Last Modified'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified the Contact Record'
+  - name: last_activity_date
+    description: 'Due Date of the Most Recent Logged Event or Closed Task on the Contact'
+  - name: last_cu_request_date
+    description: 'Date and Time When Stay-in-Touch Contact Update Was Last Requested'
+  - name: last_cu_update_date
+    description: 'Date and Time When Stay-in-Touch Contact Update Was Last Completed'
+  - name: last_viewed_date
+    description: 'Date and Time When the Contact Record Was Last Viewed by the Current User'
+  - name: last_referenced_date
+    description: 'Date and Time When the Contact Record Was Last Referenced by the Current User'
+  - name: email_bounced_reason
+    description: 'Reason Why Email Delivery to the Contact Bounced'
+  - name: email_bounced_date
+    description: 'Date and Time When Email Delivery to the Contact Bounced'
+  - name: is_email_bounced
+    description: 'Indicator: Email Delivery to the Contact Has Bounced'
+  - name: photo_url
+    description: 'Path to the Profile Photo Image File Associated with the Contact'
+  - name: jigsaw
+    description: 'External Data Key Identifier Associated with the Contact'
+  - name: jigsaw_contact_id
+    description: 'External Contact Identifier Associated with the Contact'
+  - name: individual_id
+    description: 'Identifier of the Data Privacy Individual Record Linked to the Contact'
+  - name: has_privacy_hold
+    description: 'Indicator: Privacy Restrictions Apply to the Contact Record'
+  - name: is_priority_record
+    description: 'Indicator: Contact Record Is Flagged as High Priority'
+  - name: contact_source
+    description: 'Creation Channel Source of the Contact Record'
+  - name: title_type
+    description: 'Standardized Seniority Classification of the Contact Job Title'
+  - name: department_group
+    description: 'Standardized Functional Group of the Contact Department'
+  - name: buyer_attributes
+    description: 'Buying Role Attributes Assigned to the Contact'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

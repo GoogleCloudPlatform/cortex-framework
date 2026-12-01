@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -36,7 +37,7 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 SELECT
   stpo.mandt AS client_mandt,
@@ -165,11 +166,6 @@ SELECT
   stpo.ablad AS unloading_point_ablad,
   stpo.wempf AS goods_recipient_wempf,
   stpo.cufactor AS number_of_cu_instances_cufactor,
-  stpo.fsh_vmkz AS deviation_values_fsh_vmkz,
-  stpo.fsh_pgqr AS quantity_distribution_profile_fsh_pgqr,
-  stpo.fsh_pgqrrf AS quantity_distribution_profile_reference_fsh_pgqrrf,
-  stpo.fsh_critical_comp AS critical_component_fsh_critical_comp,
-  stpo.fsh_critical_level AS critical_level_fsh_critical_level,
   stpo.funcid AS function_identifier_funcid,
   IFNULL(stpo.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')) AS source_last_updated_at,
   CURRENT_TIMESTAMP() AS bq_loaded_at

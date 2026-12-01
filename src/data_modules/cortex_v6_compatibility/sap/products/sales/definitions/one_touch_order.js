@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const materializationType = tableConfig.materializationType || "table";
 const publishConfig = publish_config.getPublishConfig(
@@ -28,7 +29,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("one_touch_order", { ...publishConfig, name: "OneTouchOrder" }).query(
+publisher.publish("one_touch_order", publishConfig).query(
   (ctx) => `
 SELECT DISTINCT
   OneTouchOrder.VBAPClient_MANDT,

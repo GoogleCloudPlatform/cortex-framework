@@ -15,9 +15,9 @@
 description: "This view contains plants master data including name of plant, valuation area, location and other details. The granularity is Client(System) and Plant"
 fields:
   - name: "Client_MANDT"
-    description: "Client (Mandant), PK"
+    description: "Client (Mandant)"
   - name: "Plant_WERKS"
-    description: "Plant, PK"
+    description: "Plant"
   - name: "Name_NAME1"
     description: "Name"
   - name: "ValuationArea_BWKEY"

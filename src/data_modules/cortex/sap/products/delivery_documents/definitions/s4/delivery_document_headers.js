@@ -23,6 +23,7 @@ const currency = require("includes/currency.js");
 const date = require("includes/date.js");
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -35,7 +36,7 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 WITH date_dimension AS (
   ${date.getDateDimension()}
@@ -259,16 +260,16 @@ SELECT
   likp.uvwas AS items_goods_movement_incompletion_status_uvwas,
   likp.vestk AS handling_unit_in_stock_indicator_vestk,
   likp.wbstk AS goods_movement_status_wbstk,
-  likp.uvk01 AS header_customer_reserve_status1_suvk01,
-  likp.uvk02 AS header_customer_reserve_status2_suvk02,
-  likp.uvk03 AS header_customer_reserve_status3_suvk03,
-  likp.uvk04 AS header_customer_reserve_status4_suvk04,
-  likp.uvk05 AS header_customer_reserve_status5_suvk05,
-  likp.uvs01 AS item_customer_reserve_status1_suvs01,
-  likp.uvs02 AS item_customer_reserve_status2_suvs02,
-  likp.uvs03 AS item_customer_reserve_status3_suvs03,
-  likp.uvs04 AS item_customer_reserve_status4_suvs04,
-  likp.uvs05 AS item_customer_reserve_status5_suvs05,
+  likp.uvk01 AS header_customer_reserve_status1_uvk01,
+  likp.uvk02 AS header_customer_reserve_status2_uvk02,
+  likp.uvk03 AS header_customer_reserve_status3_uvk03,
+  likp.uvk04 AS header_customer_reserve_status4_uvk04,
+  likp.uvk05 AS header_customer_reserve_status5_uvk05,
+  likp.uvs01 AS item_customer_reserve_status1_uvs01,
+  likp.uvs02 AS item_customer_reserve_status2_uvs02,
+  likp.uvs03 AS item_customer_reserve_status3_uvs03,
+  likp.uvs04 AS item_customer_reserve_status4_uvs04,
+  likp.uvs05 AS item_customer_reserve_status5_uvs05,
   likp.total_pcsta AS total_product_marketability_check_status_total_pcsta,
   likp.total_dgsta AS total_dangerous_goods_check_status_total_dgsta,
   likp.total_sdssta AS total_safety_data_sheet_check_status_total_sdssta,

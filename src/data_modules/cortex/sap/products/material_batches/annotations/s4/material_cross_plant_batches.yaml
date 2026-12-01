@@ -19,13 +19,13 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   Batch Number, and Language Key, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: material_number_matnr
-    description: Material Number, PK
+    description: Material Number
   - name: batch_number_charg
-    description: Batch Number, PK
+    description: Batch Number
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: material_description_maktx
     description: Material Description
   - name: deletion_flag_for_all_data_in_a_batch_lvorm

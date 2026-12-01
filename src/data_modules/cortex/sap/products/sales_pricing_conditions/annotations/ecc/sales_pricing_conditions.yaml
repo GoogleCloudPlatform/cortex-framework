@@ -18,15 +18,15 @@ description: This view is based on SAP ECC Sales and Distribution (SD) module in
   Counter, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: document_condition_number_knumv
-    description: Document Condition Number, PK
+    description: Document Condition Number
   - name: item_kposn
-    description: Item, PK
+    description: Item
   - name: step_number_stunr
-    description: Step Number, PK
+    description: Step Number
   - name: counter_zaehk
-    description: Counter, PK
+    description: Counter
   - name: application_kappl
     description: Application
   - name: condition_type_kschl

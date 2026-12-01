@@ -1,165 +1,60 @@
 ---
 name: data_modeling_standards
-description: Reference guide for business rules, naming conventions, and data modeling standards enforced during data product development.
+description: Universal data modeling standards for unique keys and entity grain, column naming, currency decimal shifts, audit columns, and SAP, Salesforce and BDC source patterns. Use when writing or reviewing data product SQL, or when another skill asks you to apply the standards.
 ---
 
-# Data Modeling Standards and Business Rules
+# Cortex Data Modeling Standards
 
-This skill serves as the single source of truth for organizational standards, naming conventions, and repeating data modeling patterns within the Cortex Framework. All agents creating or modifying data products **MUST** consult this guide to ensure consistency, design integrity, and compliance across the workspace.
-
----
-
-## 1. Column Naming Conventions (Traceability)
-
-In Cortex, column names must provide both business readability and technical traceability back to the source system.
-
-*   **Rule:** Target columns **MUST** be named in lowercase `snake_case`.
-*   **Traceability Suffix:** Column names **MUST** end with the original SAP field name as a suffix (e.g., `_<sap_field_name>`).
-*   **Examples:**
-    *   `mandt` (Client) -> `client_mandt`
-    *   `bukrs` (Company Code) -> `company_code_bukrs`
-    *   `belnr` (Accounting Document Number) -> `document_number_belnr`
-    *   `waers` (Currency Key) -> `currency_key_waers`
+## Overview
+This skill provides universal data modeling conventions, unique key entity grain validation, column naming rules, currency shifts, audit timestamps, and source-specific patterns for designing and auditing Cortex Framework data products.
 
 ---
 
-## 2. Currency Decimal Shifts
+## Step 0: Check for Custom Organizational Overrides (MANDATORY)
 
-SAP stores currency amounts as integer/decimal values without decimals, shifting the actual values depending on the specific currency key (e.g., Japanese Yen JPY has 0 decimals, whereas USD has 2). We must adjust these amounts using the standard currency decimal shift configuration.
+Read every file in `.agents/skills/data_modeling_standards/custom/` except `.keep` and apply it (instruction files are merged into this workflow; custom scripts are used as they specify). **Custom instructions and scripts take precedence** over this skill. If the folder only holds `.keep`, continue with the steps below. See *Skill Customization & Extensibility* in `AGENTS.md`.
 
-### Implementation Checklist
-1.  **Require the Currency helper:**
-    ```javascript
-    const currency = require("includes/cortex/currency.js");
-    ```
-2.  **Define the `currency_decimal` CTE** at the top of the SQL query, passing the dataset reference for the replicated `tcurx` table:
-    ```javascript
-    WITH currency_decimal AS (
-      ${currency.currencyDecimalShift(ctx.ref(moduleConfig.sources.sapModule.datasetId, "tcurx"))}
-    )
-    ```
-3.  **Apply the decimal shift expression** to amount fields in the `SELECT` block:
-    ```javascript
-    ${currency.amountWithDecimalShift("bseg.dmbtr", "currency_decimal_hwaer")} AS amount_in_local_currency_dmbtr,
-    ${currency.amountWithDecimalShift("bseg.wrbtr", "currency_decimal_waers")} AS amount_in_document_currency_wrbtr,
-    ```
-4.  **Join the `currency_decimal` CTE** in the `FROM` / `JOIN` section for each currency key:
-    ```javascript
-    LEFT JOIN currency_decimal AS currency_decimal_waers
-      ON bkpf.waers = currency_decimal_waers.currkey
-    LEFT JOIN currency_decimal AS currency_decimal_hwaer
-      ON bkpf.hwaer = currency_decimal_hwaer.currkey
-    ```
 
 ---
 
-## 3. Date Dimension Joins and Attribute Breakdowns
+## Universal Core Standards
 
-To ensure consistent time-based reporting, every primary SAP date column (e.g., posting date, document date) is expanded into four additional temporal attributes: year, month, quarter, and week.
+All Cortex data products must adhere to the universal core standards:
+- **Column Naming & Traceability:** All columns in `snake_case` with underlying source names preserved as suffixes (e.g. `company_code_bukrs`, `opportunity_id`).
+- **Unique Keys & Business Entity Grain:** `uniqueKeys` in `publish_config.getPublishConfig` must strictly match the true business entity grain (Header vs. Line Item vs. Sub-Item), prevent 1:N join fanouts, and include tenant/client isolation keys (e.g. `client_mandt` for SAP).
+- **Layer Boundary & Type Invariants:** Raw string primitives vs strongly-typed foundation tables. Never apply `PARSE_DATE` or string comparisons (`col = '00000000'`) to strongly-typed `DATE`/`TIMESTAMP` fields.
+- **CTE Projection Alignment:** Strict scope isolation. Downstream CTEs must only reference exported column aliases, maintaining explicit attribute pass-through.
+- **Audit Columns:** Every model must project `source_last_updated_at` and `CURRENT_TIMESTAMP() AS bq_loaded_at`.
+- **SQL & Dataform Rules:** Uppercase SQL keywords, `snake_case` CTEs, direct `${ctx.ref(...)}` template literals without escaping `$`.
 
-### Implementation Checklist
-1.  **Require the Date helper:**
-    ```javascript
-    const date = require("includes/cortex/date.js");
-    ```
-2.  **Define the `date_dimension` CTE** at the top of the SQL query:
-    ```javascript
-    WITH date_dimension AS (
-      ${date.getDateDimension()}
-    )
-    ```
-3.  **Project the date breakdown fields** in the `SELECT` block for each relevant date:
-    ```javascript
-    // For posting_date_budat:
-    dimensional_date_budat.cal_year AS year_of_posting_date_budat,
-    dimensional_date_budat.cal_month AS month_of_posting_date_budat,
-    dimensional_date_budat.cal_quarter AS quarter_of_posting_date_budat,
-    dimensional_date_budat.cal_week AS week_of_posting_date_budat,
-    ```
-4.  **Join the `date_dimension` CTE** on the corresponding base date field:
-    ```javascript
-    LEFT JOIN date_dimension AS dimensional_date_budat
-      ON bkpf.budat = dimensional_date_budat.date
-    ```
+For complete details, refer to:
+- [Universal Core Standards](references/core_standards.md) (includes file naming, source column casing and partitioning)
+
+These standards are the single source of truth for modeling rules. The source guides in `create_data_product/references/sources/` cover only build mechanics (module IDs, builder, config) and link here.
 
 ---
 
-## 4. Standard Audit & Metadata Columns
+## Modular Source System Patterns
 
-Every materialized data product table **MUST** contain standard audit fields to track data updates and synchronization.
-
-*   `source_last_updated_at`: Calculated using `GREATEST` and `IFNULL` across the `recordstamp` columns of all source tables joined in the model. Use `TIMESTAMP('1900-01-01 00:00:00+00')` as the fallback default.
-*   `bq_loaded_at`: Standard `CURRENT_TIMESTAMP()`.
-
-### Implementation Checklist
-1.  **Select the audit fields** at the end of the `SELECT` list:
-    ```javascript
-    GREATEST(
-      IFNULL(bseg.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')),
-      IFNULL(bkpf.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00'))
-    ) AS source_last_updated_at,
-    CURRENT_TIMESTAMP() AS bq_loaded_at
-    ```
-2.  **Annotate the audit columns** in the companion `.yaml` annotations files:
-    ```yaml
-    - name: source_last_updated_at
-      description: Source Last Updated At
-    - name: bq_loaded_at
-      description: BigQuery Loaded At
-    ```
+When building or auditing models for specific source systems, refer to the dedicated source pattern guides:
+* [SAP S/4HANA & ECC Patterns](references/source_patterns/sap_patterns.md): Unique key grain composition, mandatory `client_mandt` isolation, contract-first schema discovery (e.g. `rclnt`/`rbukrs` on `acdoca`), text table language join qualifiers (`SPRAS = 'E'`), `tcurx` currency decimal shifts, 14-digit validity timestamps, native BigQuery `DATE` types and `NULL` handling (never compare `DATE` to `'00000000'`), and mandatory `_dataaging` exclusion.
+* [Salesforce CRM Patterns](references/source_patterns/salesforce_patterns.md): SObject unique key grain, strict 1:1 `snake_case` naming, 1:1 foreign-key display name lookups, corporate currency conversion (`includes/sfdc_currency.js`), polymorphic `WhoId`/`WhatId` resolution (`includes/polymorphic_helper.js`), `SystemModstamp` (or `<alias>.CreatedDate` on append-only SObjects lacking `SystemModstamp`) audit tracking, `IsDeleted` architectural boundary (unfiltered `IsDeleted AS is_deleted` pass-through in source-aligned products vs. conditional `is_deleted` exclusion in 1:N child rollups and `*_overview` cohorts in consumption products), consumption SQL/YAML patterns, and `__c` custom field mapping.
+* [Google Cloud BigLake / SAP BDC Patterns](references/source_patterns/bdc_patterns.md): `materializationType: view` constraint, zero-copy Delta Share querying, semantic unique keys, and catalog schemas.
 
 ---
 
-## 5. Dynamic Filtering and Incremental Materialization
+## Quality Gate Checklist
 
-To optimize query execution and BigQuery costs, tables are materialized incrementally using dynamic filtering.
-
-### Implementation Checklist
-1.  **Require the helpers:**
-    ```javascript
-    const incremental = require("includes/cortex/incremental.js");
-    const sql_helper = require("includes/cortex/sql_helper.js");
-    ```
-2.  **Apply `buildDynamicWhere` and `getFilter`** at the end of the query:
-    ```javascript
-    ${sql_helper.buildDynamicWhere([
-      incremental.getFilter(ctx, ["bseg", "bkpf"])
-    ])}
-    ```
-    *Note: Pass the source table aliases to `getFilter()`. If a specific timestamp column is needed instead of `recordstamp`, include it explicitly.*
-
----
-
-## 6. Parsing SAP Validity Timestamps
-
-SAP uses 14-digit numeric values (YYYYMMDDHHMMSS) to represent validity start and end timestamps. These must be parsed into proper BigQuery `TIMESTAMP` types with standard fallbacks for missing or infinity dates.
-
-### Implementation Checklist
-1.  **Require the SQL helper:**
-    ```javascript
-    const sql_helper = require("includes/cortex/sql_helper.js");
-    ```
-2.  **Call the validity parser helpers** in the `SELECT` list:
-    ```javascript
-    ${sql_helper.parseValidityFromTimestamp("but0bk.bk_valid_from")} AS valid_from,
-    ${sql_helper.parseValidityToTimestamp("but0bk.bk_valid_to")} AS valid_to,
-    ```
-    *Note:*
-    *   `parseValidityFromTimestamp` defaults `0` or null values to `TIMESTAMP('1900-01-01 00:00:00+00')`.
-    *   `parseValidityToTimestamp` defaults `0`, null, or `99991231235959` values to `TIMESTAMP('9999-12-31 23:59:59+00')`.
-
----
-
-## 7. SAP Specific Data Handling and Exclusions
-
-### 1. Custom SAP Fields (Z-fields, ZZ-fields, YY-fields)
-Custom fields prefixed with `ZZ` or `YY` (e.g., `ZZ_REG_CD`, `YY_LOCTN`) **MUST** be mapped and preserved if they exist in the replication raw schema or are specified in user requirements. They must follow the standard naming convention: `snake_case_description_originalfieldname` (e.g., `custom_region_code_zz_reg_cd`, `custom_location_yy_loctn`).
-
-### 2. Special Characters in SAP Field Names
-If a source field contains SAP namespaces or special characters like `/` (e.g., `/BEV1/LULEINH`), you **MUST** replace `/` with `_` when mapping it, while preserving the standard naming suffix rule (e.g., `description__bev1_luleinh`).
-
-### 3. SAP Dummy Dates & Date Nullability
-SAP uses dummy date strings (like `'00000000'`) to represent blank/missing dates. When querying or filtering date columns, always compare against standard SQL `NULL` or map to `NULL` (e.g., `NULLIF(field, '00000000')`). Never use raw `'00000000'` comparisons as it causes runtime casting errors when fields are mapped as BigQuery `DATE` type. Use standard SQL `IS [NOT] NULL` for checking date values.
-
-### 4. Excluded System Fields (`_dataaging`)
-Most SAP S/4HANA raw tables contain an internal system field called `_dataaging` (not present in ECC). This field is used internally by SAP S/4HANA for data aging partitions and is explicitly **out of scope for Cortex**. You **MUST EXCLUDE** `_dataaging` (or `_DATAAGING`) from all `.js` definitions and `.yaml` annotations.
+When reviewing or authoring any Dataform model:
+1. [ ] **Contract-First Schema Verification:** All referenced columns and primary keys verified against physical metadata or DDIC (no assumed naming or header/item field locations).
+2. [ ] **Entity Grain & Unique Keys:** `uniqueKeys` array accurately reflects the true business grain (header, item, sub-item) and includes tenant isolation (`client_mandt` for SAP; org/tenant ID or primary business keys for Salesforce/custom).
+3. [ ] **CTE Projection Alignment:** Downstream CTEs strictly reference exported aliases from upstream CTEs with no unprojected raw column leakage.
+4. [ ] **Layer & Type Invariants:** Foundation `DATE`/`TIMESTAMP` fields are treated as native types (no `PARSE_DATE`, no `'00000000'` comparisons).
+5. [ ] **Fanout Prevention:** All 1:N joins are guarded by aggregation/filtering or `uniqueKeys` expanded to item level. Text table joins include language qualifier (`SPRAS = 'E'`).
+6. [ ] **Incremental Invariant:** For incremental models, `uniqueKeys` is non-empty with valid non-null identifying columns; key columns from `LEFT JOIN`ed tables are `COALESCE(..., '')`-guarded and cleaned up with `sql_helper.buildSentinelCleanupPostOp` (see [core standards](references/core_standards.md)).
+7. [ ] **Column Naming:** All columns are `snake_case` with source traceability suffixes.
+8. [ ] **Audit Columns:** Mandatory audit columns (`source_last_updated_at`, `bq_loaded_at`) are present.
+9. [ ] **If SAP:** Currency shifts applied via `currencyDecimalShift()`, `_dataaging` strictly excluded.
+10. [ ] **If Salesforce:** `SystemModstamp` (or a qualified `"<alias>.CreatedDate"` on append-only SObjects lacking `SystemModstamp`, e.g. `CaseHistory`) feeds `source_last_updated_at` across all joined lookup tables; corporate currency conversion uses `const currency = require("includes/sfdc_currency.js");` with a top-level `WITH source_currency AS (...)` deduplication CTE; and the `IsDeleted` architectural boundary is respected (source-aligned products project `<alias>.IsDeleted AS is_deleted` unfiltered without `WHERE <alias>.IsDeleted IS FALSE`, while consumption products exclude `is_deleted = TRUE` conditionally inside 1:N child rollups and filter `WHERE NOT COALESCE(<detail>.is_deleted, FALSE)` in `*_overview` cohorts).
+11. [ ] **If BDC:** `materializationType: view` is configured.
+12. [ ] **Unit Tests:** the product's tests (`tests/unit/<custom_namespace>/test_<data_product_name>.py`) assert column presence, calculation accuracy, and unique key grain.

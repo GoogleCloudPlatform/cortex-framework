@@ -19,11 +19,11 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: purchasing_document_number_ebeln
-    description: Purchasing Document Number, PK
+    description: Purchasing Document Number
   - name: item_number_of_purchasing_document_ebelp
-    description: Item Number of Purchasing Document, PK
+    description: Item Number of Purchasing Document
   - name: deletion_flag_loekz
     description: Deletion Indicator in Purchasing Document
   - name: rfq_status_statu
@@ -352,9 +352,9 @@ fields:
     description: Valuation of Special Stock
   - name: flag_item_relevant_to_jit_delivery_schedules_fabkz
     description: 'Indicator: Item Relevant to Jit Delivery Schedules'
-  - name: inflation_index_j_1_aindxp
+  - name: inflation_index_j_1aindxp
     description: Inflation Index
-  - name: inflation_index_date_j_1_aidatep
+  - name: inflation_index_date_j_1aidatep
     description: Inflation Index Date
   - name: manufacturer_part_profile_mprof
     description: Manufacturer Part Profile

@@ -19,15 +19,18 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
+
+const materializationType = tableConfig.materializationType || "view";
 
 const publishConfig = publish_config.getPublishConfig(
-  "view",
+  materializationType,
   tableConfig,
   moduleConfig,
   []
 );
 
-publish("materials_batch_md", { ...publishConfig, name: "MaterialsBatchMD" }).query(
+publisher.publish("materials_batch_md", publishConfig).query(
   (ctx) => `
 SELECT
   mch1.MANDT AS Client_MANDT,

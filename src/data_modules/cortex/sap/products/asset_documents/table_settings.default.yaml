@@ -21,8 +21,8 @@ ecc:
     - key: sap_module
       value: sap_fi
     - key: data_class
-      value: transactional
-    dataformTags: [sap, finance, sap_fi, source_aligned_product, transactional, 
+      value: masterdata
+    dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata,
         daily]
   asset_document_headers:
     materializationType: incremental
@@ -66,8 +66,8 @@ s4:
     - key: sap_module
       value: sap_fi
     - key: data_class
-      value: transactional
-    dataformTags: [sap, finance, sap_fi, source_aligned_product, transactional, 
+      value: masterdata
+    dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata,
         daily]
   asset_documents:
     materializationType: incremental

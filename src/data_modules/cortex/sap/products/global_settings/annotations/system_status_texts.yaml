@@ -19,9 +19,9 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   and Language Key, ensuring a unique audit trail for every record.
 fields:
   - name: status_key_istat
-    description: System Status Key, PK
+    description: System Status Key
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: status_code_txt04
     description: Individual Status Short Description
   - name: status_name_txt30

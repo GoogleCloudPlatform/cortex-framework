@@ -1,0 +1,47 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+displayName: Salesforce Activities
+description: This data product includes information about Salesforce activities (`Task`
+  and `Event`) from the Sales Cloud and Service Cloud modules in the Sales and Service
+  domains in Salesforce. It provides a standardized catalog of assigned to-do items,
+  sales and service follow-up tasks, logged calls and emails, scheduled calendar appointments,
+  customer meetings, start and end timestamps, durations, polymorphic contact/lead
+  (`who_id`) and related record (`what_id`) references with resolved object types,
+  display names, and typed foreign keys (`contact_id`, `lead_id`, `opportunity_id`,
+  `case_id`, `campaign_id`), rolled-up parent account relationships and resolved account
+  names, resolved activity owner attributes, call center disposition telemetry, and
+  classic and Lightning recurrence schedules for enterprise CRM activity analytics.
+category: source_aligned_product
+dependencies:
+  sfdcModule:
+    modulePath: cortex.sfdc.foundations.sfdc
+    tables:
+    - account
+    - campaign
+    - case
+    - contact
+    - event
+    - lead
+    - opportunity
+    - task
+    - user
+builder: sfdc_product
+labels:
+  line_of_business:
+  - sales
+  - service
+  salesforce_module:
+  - sales_cloud
+  - service_cloud

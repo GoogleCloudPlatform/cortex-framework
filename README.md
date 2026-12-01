@@ -1,43 +1,51 @@
 # Google Cloud Cortex Framework
 
-[**Cortex Framework v7**](https://docs.cloud.google.com/cortex/docs/overview) introduces a modular deployment architecture, simple data orchestration via [Dataform](https://cloud.google.com/dataform), and AI-ready data products with [BigQuery](https://cloud.google.com/bigquery) and [Knowledge Catalog](https://docs.cloud.google.com/dataplex/docs/introduction) integration \- enabling enterprises to quickly build, extend, and deploy data assets and pipelines for advanced analytics and agentic use cases with less risk, complexity, and cost.
+## Overview
 
+Google Cloud Cortex Framework provides packaged developer tooling, an enterprise orchestration framework, and ready-to-deploy solution content to help you build, validate, and govern your [Agentic Data Cloud](https://cloud.google.com/data-cloud) with best practices when working with [BigQuery](https://docs.cloud.google.com/bigquery/docs), [Knowledge Catalog](https://docs.cloud.google.com/dataplex/docs), and [Gemini](https://docs.cloud.google.com/gemini/enterprise/docs).
 
-## Key features
+The framework executes and deploys inside your own Google Cloud environment as customizable modules, letting your engineering teams standardize, extend, and combine data across enterprise sources without building pipelines and foundations from scratch. It provides deployable [data products](https://docs.cloud.google.com/cortex/docs/data-product), [skills to build and customize data products](https://docs.cloud.google.com/cortex/docs/agentic-skills-for-data-product-building), and pre-built [data agent templates](https://docs.cloud.google.com/cortex/docs/conversational-analytics).
 
-* **Modular deployment and smart dependency resolution**: Deploy exactly what you need. Simply select the desired data products, and the framework will automatically identify, retrieve, and transform the necessary tables to the data foundation layer, ensuring no unnecessary data is processed. Easily add custom fields or logic without breaking standard models.
+Please refer to the [public documentation](https://docs.cloud.google.com/cortex/docs/overview) for more information.
 
-* **Native runtime dependency graph generation:** Automatically orchestrates the runtime execution order for complex data models using Dataform, ensuring prerequisite tables are processed before downstream data foundations and data products.
+## Key solution features
 
-* **Knowledge Catalog integration:** Provides an option to automatically synchronize deployed Cortex Framework data products, complete with enriched business descriptions and metadata, directly into Knowledge Catalog for discovery and governance.
+Cortex Framework provides both an orchestration framework for managing build, deployment, and extensions as well as deployable solution content.
 
-* **Skills for an agentic data product builder:** Accelerate development by creating new data products simply via natural language. Cortex Framework provides packaged agentic skills to translate your business needs into tangible data assets.
+- **Orchestration framework:**
+  - **Build and deployment:** The build and deployment framework translates declarative YAML configurations (`config.yaml` and `table_settings.yaml`) into executable Dataform pipelines and active BigQuery datasets through Python [CLI tools](https://docs.cloud.google.com/cortex/docs/deployment#command-line-options) managed with `uv`. You can run these CLI tools from local development environments or automated CI/CD pipelines. During compilation, the framework validates source schemas and module metadata, generates Dataform JavaScript and SQLX models alongside declarative [data quality assertions](https://docs.cloud.google.com/cortex/docs/data-quality-assertions) and [security policies](https://docs.cloud.google.com/cortex/docs/row-and-column-security), and deploys the compiled workspace to one or more targets:
+    - [**Dataform workspaces**](https://docs.cloud.google.com/dataform/docs/create-repository): Syncs compiled assets directly to Dataform for immediate execution.
+    - [**Git repositories**](https://docs.cloud.google.com/cortex/docs/deployment#deployment-targets): Commits and pushes compiled Dataform workspaces over SSH, HTTPS, or local protocols so GitOps and enterprise CI/CD pipelines control downstream promotion.
+  - **Extensions:** The extensibility framework is the structured architecture for customizing Cortex Framework's data foundation and building your own BigQuery/Dataform analytical data products while keeping custom code cleanly isolated from the core `cortex` namespace so upstream framework updates don't overwrite or break your work.
 
-* **Extensibility framework:** Maintain a clean separation between your custom data products and Cortex Framework delivered data products using namespaces. This ensures you can benefit from the latest updates without impacting your custom work.
+  Refer to the [public documentation](https://docs.cloud.google.com/cortex/docs/extensibility-guide) for more information.
 
-* **Bring your own CDC (External data foundation):** A flexible architecture allows you to bypass built-in change data capture processing and connect your own existing CDC pipelines directly to the foundation layer.
+- **Solution content:**
+  - **Data products:** Data products in Cortex Framework represent the curated, logical packaging of data assets engineered to solve specific business problems. They serve as the business-facing layer that powers business intelligence (BI) dashboards, reporting tools, machine learning models, and autonomous agents. Dataform pipelines transform data from the standardized [data foundation layer](https://docs.cloud.google.com/cortex/docs/overview#data-foundation-layer), external zero-copy catalogs, and upstream models into [available data products](https://docs.cloud.google.com/cortex/docs/data-product#available-data-products) that can be registered directly in Knowledge Catalog.
+  - **Agentic skills and templates:** To help developers and business analysts extend the framework, Cortex Framework provides [packaged skills](https://docs.cloud.google.com/cortex/docs/agentic-skills-for-data-product-building#agent-skills) to guide AI coding assistants (such as [Antigravity](https://antigravity.dev/) paired with Gemini) to:
+    - **Inspect schemas and lineage:** Retrieve accurate column names, types, descriptions and relationships across data and deployed data products without hallucination.
+    - **Generate custom data products:** Automatically scaffold namespaces, manifests, table settings, SQLX/JS models, and annotations.
+    - **Validate changes:** Run linting rules, metadata checks, and offline Dataform compilation checks before deployment.
+    - **Deploy conversational agents:** Provision pre-built and custom BigQuery [data agent templates](https://docs.cloud.google.com/cortex/docs/conversational-analytics#prebuilt-agent-templates) and publish them to Gemini.
 
-* **Multi-system SAP support:** Built-in dynamic dependency resolution and logic differentiation allows for parallel deployment of SAP ECC and SAP S/4HANA source systems. Bring in data from multiple SAP ERP systems.
+  Refer to the [public documentation](https://docs.cloud.google.com/cortex/docs/agentic-skills-for-data-product-building) for more information.
 
-* **High data fidelity & semantics:** Features core platform capabilities like dynamic discovery of custom fields, AI-ready metadata generation, and robust semantic mapping. In SAP-specific data products, this framework handles advanced logic, such as translating complex SAP terminology into business-friendly terms and integrating the SAP TCURX table for exact currency decimal shifts.
+---
 
-* **Serverless BigQuery-native execution:** Orchestration relies entirely on Google Cloud Dataform, which natively executes the version-controlled SQL generated by Cortex Framework for seamless data transformation and processing.
+## Accelerated data sources
 
-* **Incremental loading:** Cortex Framework data products are built with native incremental loading configurations to ensure highly efficient processing of large enterprise datasets in BigQuery. This reduces processing time and costs by processing only new or changed data since the last execution.
+Cortex Framework provides pre-configured content and/or native integration for the following data sources:
 
-* **Environment management and operations:** Gain deeper control over deployments with the option to provide [compilation overrides](https://docs.cloud.google.com/dataform/docs/manage-repository#create-compilation-variables) that integrate cleanly with Dataform release configurations.
+- [SAP ECC](https://docs.cloud.google.com/cortex/docs/source-system-integration/sap-erp)
+- [SAP S/4HANA](https://docs.cloud.google.com/cortex/docs/source-system-integration/sap-erp)
+- [SAP Business Data Cloud](https://docs.cloud.google.com/cortex/docs/source-system-integration/sap-bdc)
+- [Salesforce Sales Cloud and Service Cloud](https://docs.cloud.google.com/cortex/docs/source-system-integration/salesforce)
+- [Salesforce Data 360](https://docs.cloud.google.com/cortex/docs/source-system-integration/salesforce-data-cloud)
+- [BigQuery sharing](https://docs.cloud.google.com/cortex/docs/source-system-integration/analytics-hub)
 
-Please refer to the [public documentation](https://docs.cloud.google.com/cortex/docs/overview) for more information. 
+Find all available [data products](https://docs.cloud.google.com/cortex/docs/data-product), [solution samples](https://docs.cloud.google.com/cortex/docs/solution-samples/overview), [data agents](https://docs.cloud.google.com/cortex/docs/conversational-analytics#prebuilt-agent-templates) and [skills](https://docs.cloud.google.com/cortex/docs/agentic-skills-for-data-product-building#agent-skills) on the public documentation site.
 
-## Supported data sources
-
-Cortex Framework v7 supports the following data sources:
-
-* [SAP ECC](https://docs.cloud.google.com/cortex/docs/source-system-integration/sap-erp)  
-* [SAP S/4HANA](https://docs.cloud.google.com/cortex/docs/source-system-integration/sap-erp)  
-* [SAP Business Data Cloud](https://docs.cloud.google.com/cortex/docs/source-system-integration/sap-bdc)
-
-Find all available data products on the [public documentation](https://docs.cloud.google.com/cortex/docs/data-product) site.
+---
 
 ## Getting started
 
@@ -45,49 +53,37 @@ Find all available data products on the [public documentation](https://docs.clou
 
 To quickly spin up a demo deployment with raw sample data for evaluations:
 
-`uv run cortex-demo --project_id=<PROJECT_ID> --region=<REGION> --location=<LOCATION>`
+```bash
+uv run cortex-demo --project-id=<PROJECT_ID> --dataform-region=<REGION> --bigquery-location=<LOCATION>
+```
 
-For detailed instructions on deployment and configuration, please refer to our [public documentation](https://docs.cloud.google.com/cortex/docs/overview). 
-
-## Agentic data product builder
-
-Cortex Framework provides modular developer skills located in `.agents/skills/` that AI coding agents follow to scaffold, update, validate, and deploy data products.
-Invoke these workflows directly in your AI assistant or agent chat.
-
-### Customizing skills
-
-Each agentic data product builder skill directory under `.agents/skills/<skill_name>/` contains a `custom/` subdirectory designed to extend or override default instructions without modifying core skill files. If custom instructions or files are added to this folder, the AI agent automatically reads, merges, and adheres to them; if the `custom/` directory contains only a `.keep` placeholder, the agent follows the standard base skill instructions.
-
-### Adding new skills
-
-To add a new skill, create a dedicated directory under `.agents/skills/<new_skill_name>/` containing a `SKILL.md` file with YAML frontmatter (`name`, `description`), workflow guidelines, and verification quality gates. You can also include supporting directories like `assets/`, `references/`, `scripts/`, and `custom/` (with a `.keep` file), and register any associated slash commands in `.agents/AGENTS.md`.
+For detailed instructions on deployment and configuration, please refer to our [public documentation](https://docs.cloud.google.com/cortex/docs/overview).
 
 ## Telemetry
 
 Cortex Framework gathers anonymized usage statistics during deployment to help us analyze and improve the overall framework experience.
 
-When telemetry is active, a specialized metadata usage header is transmitted with [Dataform](https://cloud.google.com/dataform) and [BigQuery](https://cloud.google.com/bigquery?e=48754805) API requests. This metadata is managed within Google Cloud’s internal analytics platform in strict accordance with established data privacy and governance standards, and contains the following information:
+When telemetry is active, a specialized metadata usage header is transmitted with [Dataform](https://cloud.google.com/dataform) and [BigQuery](https://cloud.google.com/bigquery) API requests. This metadata is managed within Google Cloud's internal analytics platform in strict accordance with established data privacy and governance standards, and contains the following information:
 
-* Cloud project number  
-* Deployment region  
-* Framework version  
-* Specific module configurations
+- Cloud project number
+- Deployment region
+- Framework version
+- Specific module configurations
 
 For more information on how data is handled, please consult the [Google Privacy Policy](https://policies.google.com/privacy).
 
-#### Opting Out
+### Opting out
 
-Telemetry is \*\*active by default\*\*. You can disable this feature by including the \`--disable-telemetry\` flag when running the framework's command-line tools. Applying this setting prevents the framework from including usage headers in any API communication.   
-\*\*Example:\*\*
+Telemetry is **active by default**. You can disable this feature per invocation by passing `--disable-telemetry` when running any Cortex CLI tool:
 
-```shell
-bash
-uv run cortex-build-and-deploy --config "config/sample.config.yaml" --disable-telemetry
+```bash
+uv run cortex-build-and-deploy --config "config/config.yaml" --disable-telemetry
+```
 
 To opt out globally, run:
 
-bash
+```bash
 uv run cortex-config telemetry disable
 ```
 
-For detailed information on Telemetry, please refer to our [public documentation](https://docs.cloud.google.com/cortex/docs/overview).
+For detailed information on Telemetry, please refer to our [public documentation](https://docs.cloud.google.com/cortex/docs/telemetry).

@@ -44,7 +44,7 @@ ecc:
       value: sap_sd
     - key: data_class
       value: masterdata
-    dataformTags: [sap, sales, sap_sd, source_aligned_product, masterdata, daily]
+    dataformTags: [sap, sales, sap_sd, source_aligned_product, masterdata, monthly]
 s4:
   delivery_document_headers:
     materializationType: incremental
@@ -77,5 +77,5 @@ s4:
       value: sap_sd
     - key: data_class
       value: masterdata
-    dataformTags: [sap, sales, sap_sd, source_aligned_product, masterdata, daily]
+    dataformTags: [sap, sales, sap_sd, source_aligned_product, masterdata, monthly]
 

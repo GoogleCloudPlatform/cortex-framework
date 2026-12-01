@@ -12,14 +12,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-description: Supplier Spend Analysis reporting view providing instant visibility into supplier spend position across materials, vendors, and purchasing organizations to maximize procurement value.
+description: This view is based on SAP S/4HANA or SAP ECC Materials Management (MM)
+  module in the Supply Chain domain and provides instant visibility into the supplier
+  spend position across materials, vendors, and purchasing organizations to maximize
+  procurement value. The data is captured at the granularity of Client (System), Purchasing
+  Document Number, and Item Number Of Purchasing Document, ensuring a unique audit
+  trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: purchasing_document_number_ebeln
-    description: Purchasing Document Number, PK
+    description: Purchasing Document Number
   - name: item_number_of_purchasing_document_ebelp
-    description: Purchasing Document Item Number, PK
+    description: Purchasing Document Item Number
   - name: vendor_account_number_lifnr
     description: Vendor Account Number
   - name: vendor_name_name1

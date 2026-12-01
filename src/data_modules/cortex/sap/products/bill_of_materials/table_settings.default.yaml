@@ -22,7 +22,7 @@ ecc:
     - key: data_class
       value: masterdata
     dataformTags: [sap, manufacturing, sap_pp, source_aligned_product, 
-        masterdata, daily]
+        masterdata, monthly]
     materializationType: incremental
   bill_of_materials_items:
     bigQueryLabels:
@@ -33,7 +33,7 @@ ecc:
     - key: data_class
       value: masterdata
     dataformTags: [sap, manufacturing, sap_pp, source_aligned_product, 
-        masterdata, daily]
+        masterdata, monthly]
     materializationType: incremental
   bill_of_materials_item_selections:
     bigQueryLabels:
@@ -44,7 +44,7 @@ ecc:
     - key: data_class
       value: masterdata
     dataformTags: [sap, manufacturing, sap_pp, source_aligned_product, 
-        masterdata, daily]
+        masterdata, monthly]
     materializationType: incremental
 s4:
   bill_of_materials_headers:
@@ -56,7 +56,7 @@ s4:
     - key: data_class
       value: masterdata
     dataformTags: [sap, manufacturing, sap_pp, source_aligned_product, 
-        masterdata, daily]
+        masterdata, monthly]
     materializationType: incremental
   bill_of_materials_items:
     bigQueryLabels:
@@ -67,7 +67,7 @@ s4:
     - key: data_class
       value: masterdata
     dataformTags: [sap, manufacturing, sap_pp, source_aligned_product, 
-        masterdata, daily]
+        masterdata, monthly]
     materializationType: incremental
   bill_of_materials_item_selections:
     bigQueryLabels:
@@ -78,5 +78,5 @@ s4:
     - key: data_class
       value: masterdata
     dataformTags: [sap, manufacturing, sap_pp, source_aligned_product, 
-        masterdata, daily]
+        masterdata, monthly]
     materializationType: incremental

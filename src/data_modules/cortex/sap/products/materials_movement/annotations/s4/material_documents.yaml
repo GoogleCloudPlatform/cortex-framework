@@ -19,13 +19,13 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   Item, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: document_number_mblnr
-    description: Number of Material Document, PK
+    description: Number of Material Document
   - name: document_year_mjahr
-    description: Material Document Year, PK
+    description: Material Document Year
   - name: document_item_zeile
-    description: Item in Material Document, PK
+    description: Item in Material Document
   - name: material_number_matnr
     description: Material Number
   - name: batch_number_charg
@@ -110,6 +110,32 @@ fields:
     description: Valuation Type
   - name: receipt_indicator_kzzug
     description: Receipt Indicator
+  - name: material_document_record_type
+    description: Record Type
+  - name: stock_material_matbf
+    description: Material in Respect of Which Stock Is Managed
+  - name: storage_location_stock_identifier_lgort_sid
+    description: Storage Location (Stock Identifier)
+  - name: batch_stock_identifier_charg_sid
+    description: Batch Number (Stock Identifier)
+  - name: supplier_for_special_stock_lifnr_sid
+    description: Supplier for Special Stock
+  - name: customer_for_special_stock_kunnr_sid
+    description: Customer for Special Stock
+  - name: valuated_sales_order_stock_sales_order_mat_kdauf
+    description: Sales Order Number of Valuated Sales Order Stock
+  - name: valuated_sales_order_stock_sales_order_item_mat_kdpos
+    description: Sales Order Item of Valuated Sales Order Stock
+  - name: stock_characteristics_bstaus_sg
+    description: Stock Characteristics
+  - name: stock_category_bsttyp_sg
+    description: Stock Category
+  - name: stock_type_stock_identifier_lbbsa_sid
+    description: Stock Type of Goods Movement (Stock Identifier)
+  - name: stock_quantity_stock_qty
+    description: Stock Quantity
+  - name: amount_in_local_currency_with_sign_of_stock_quantity_dmbtr_stock
+    description: Amount in Local Currency with Sign of Stock Quantity
   - name: posting_date_budat
     description: Posting Date
   - name: year_of_posting_date_budat

@@ -19,7 +19,6 @@ description: This data product includes information about SAP controlling areas 
   area assignments, and cost elements to enable corporate overhead allocation, profitability
   tracking, and cost accounting.
 category: source_aligned_product
-type: controlling_areas_and_cost_elements
 dependencies:
   sapModule:
     supportedVersions:
@@ -33,3 +32,6 @@ dependencies:
       - csku
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module: sap_co

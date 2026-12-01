@@ -12,13 +12,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Combines build and deploy in one step using the orchestrator classes."""
+"""Combines build and deploy using ``DataformWorkspaceBuilder`` and ``DeploymentOrchestrator``."""
+
+from __future__ import annotations
 
 import argparse
 import logging
 import pathlib
 import sys
+from collections.abc import Sequence
 
+from common.deployers.factories import build_deployer_factories
 from common.errors import (
     CortexBuildError,
     CortexConfigError,
@@ -26,20 +30,30 @@ from common.errors import (
     CortexError,
 )
 from common.services.config_loader import ConfigLoader
+from common.services.dataform_workspace_builder import DataformWorkspaceBuilder
+from common.services.deployment_orchestrator import DeploymentOrchestrator
 from common.services.gcp_environment_checker import GcpEnvironmentChecker
 from common.services.telemetry.consent_manager import TelemetryConsentManager
 from common.services.telemetry.telemetry_logger import EventLogger
 from common.utils.logging import setup_logging
-from tools.build import DataformBuilder
-from tools.deploy import DeploymentOrchestrator
 
 logger = logging.getLogger(__name__)
 
 
-def main(args=None):
+def main(args: Sequence[str] | None = None) -> None:
+    """Parses CLI flags, resolves ``ResolvedWorkspace``, builds ``dist/``, and deploys.
+
+    Args:
+        args: Optional command-line argument sequence (defaults to ``sys.argv[1:]``).
+
+    Raises:
+        SystemExit: Exits with status code 1 if configuration validation, preflight checks,
+            Dataform compilation, or target deployment fails.
+    """
     setup_logging()
     parser = argparse.ArgumentParser(description="Build and Deploy Cortex Data Foundation")
     parser.add_argument(
+        "-c",
         "--config",
         type=pathlib.Path,
         default=pathlib.Path.cwd() / "config" / "config.yaml",
@@ -72,11 +86,19 @@ def main(args=None):
         type=pathlib.Path,
         help="Path to a Dataform assertions file (assertions.sqlx)",
     )
-    args = parser.parse_args(args)
+    parser.add_argument(
+        "-y",
+        "--yes",
+        dest="auto_approve",
+        action="store_true",
+        default=False,
+        help="Automatically approve interactive prompts (e.g., file deletion confirmations)",
+    )
+    parsed_args = parser.parse_args(args)
 
     try:
-        config_file = args.config
-        TelemetryConsentManager.setup(args.disable_telemetry)
+        config_file: pathlib.Path = parsed_args.config
+        TelemetryConsentManager.setup(parsed_args.disable_telemetry)
 
         if not config_file.exists():
             raise CortexConfigError(
@@ -84,32 +106,54 @@ def main(args=None):
                 hint="Please check that the file path is correct and that the file exists.",
             )
 
-        global_config, validation_errors = ConfigLoader.load_and_validate(config_file)
-        if not global_config:
+        workspace, validation_errors = ConfigLoader.load_and_resolve(config_file)
+        if workspace is None:
             errors_str = "\n".join(f"  - {err}" for err in validation_errors)
             raise CortexConfigError(
                 f"Configuration validation failed with the following errors:\n{errors_str}",
                 hint="Correct the issues in config.yaml according to the validation rules.",
             )
 
+        # One checker serves the build-input checks here and the target checks of the Dataform
+        # deployer, so an API that passed here is not checked again.
         checker = GcpEnvironmentChecker(
-            global_config,
-            enable_apis=args.enable_apis,
-            create_datasets=args.create_datasets,
+            workspace.global_config,
+            enable_apis=parsed_args.enable_apis,
+            create_datasets=parsed_args.create_datasets,
+            workspace=workspace,
         )
-        checker.validate_all()
+        checker.validate_build_inputs()
 
-        output_dir = args.output_dir
+        output_dir: pathlib.Path = parsed_args.output_dir
         if not output_dir.is_absolute():
             output_dir = pathlib.Path.cwd() / output_dir
 
-        # Build Dataform
-        logger.info("Running Dataform build...")
-        builder = DataformBuilder(
-            global_config=global_config,
+        orchestrator = DeploymentOrchestrator(
+            workspace=workspace,
             output_dir=output_dir,
-            config_dir=config_file.parent,
-            assertions_path=args.assertions,
+            deployer_factories=build_deployer_factories(
+                env_checker=checker,
+                auto_approve=parsed_args.auto_approve,
+            ),
+        )
+        orchestrator.preflight_deployments()
+        # A provisioning flag applies only to the checks it governs; warn when none of them ran.
+        # The build-input checks above always check APIs, so only --create-datasets can go unused.
+        for flag, is_set, was_applicable in (
+            ("--enable-apis", parsed_args.enable_apis, checker.apis_checked),
+            ("--create-datasets", parsed_args.create_datasets, checker.creatable_datasets_checked),
+        ):
+            if is_set and not was_applicable:
+                logger.warning(
+                    "CLI flag '%s' had no effect because no enabled deployment target uses it.",
+                    flag,
+                )
+
+        logger.info("Running Dataform build...")
+        builder = DataformWorkspaceBuilder(
+            workspace=workspace,
+            output_dir=output_dir,
+            assertions_path=parsed_args.assertions,
         )
         if not builder.build():
             raise CortexBuildError(
@@ -120,14 +164,8 @@ def main(args=None):
                 ),
             )
 
-        # Deploy
         logger.info("Running deployment...")
-        orchestrator = DeploymentOrchestrator(
-            global_config=global_config,
-            output_dir=output_dir,
-            enable_apis=args.enable_apis,
-            create_datasets=args.create_datasets,
-        )
+
         if not orchestrator.execute_deployments():
             raise CortexDeployError(
                 "Deployment failed.",
@@ -138,13 +176,15 @@ def main(args=None):
             )
 
         logger.info("All workflow steps completed successfully.")
-        EventLogger.wait_for_telemetry()
-    except CortexError as e:
-        logger.error(str(e))
+    except CortexError as exc:
+        logger.error(str(exc))
         sys.exit(1)
     except Exception:
+        # Top-level CLI boundary: log unexpected unhandled exceptions with traceback and exit 1.
         logger.exception("An unexpected error occurred:")
         sys.exit(1)
+    finally:
+        EventLogger.wait_for_telemetry()
 
 
 if __name__ == "__main__":

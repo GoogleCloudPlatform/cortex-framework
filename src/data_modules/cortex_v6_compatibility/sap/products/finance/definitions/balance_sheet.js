@@ -18,13 +18,15 @@
 // ___TABLE_CONFIG___
 
 const moduleConfig = config.product[moduleContext.moduleId];
+const clientHelper = require("includes/cortex_v6_compatibility_client.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 
 const targetCurrencies = moduleConfig.moduleSettings?.targetCurrencies || ['USD'];
 const rateType = moduleConfig.moduleSettings?.rateType || 'M';
 const languages = moduleConfig.moduleSettings?.languages || ['E'];
 
-const mandt = moduleConfig.sources.sapModule.mandt || '100';
+const mandt = clientHelper.getSapClient(moduleConfig);
 
 const materializationType = tableConfig.materializationType || "table";
 const publishConfig = publish_config.getPublishConfig(
@@ -34,7 +36,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("balance_sheet", { ...publishConfig, name: "BalanceSheet" }).query(
+publisher.publish("balance_sheet", publishConfig).query(
   (ctx) => `
 --The granularity of this query is Client,Company,ChartOfAccounts,HierarchyName,BusinessArea,
 --LedgerInGeneralLedgerAccounting,FiscalYear,FiscalPeriod,Hierarchy Node,Language,TargetCurrency.
@@ -85,27 +87,6 @@ WITH
       FiscalDateDimension.FiscalPeriod,
       Currency.FromCurrency_FCURR,
       Currency.ToCurrency_TCURR
-  ),
-
-  ParentId AS (
-    SELECT DISTINCT
-      fsv_parent.Client,
-      fsv_parent.CompanyCode,
-      fsv_parent.Parent,
-      fsv_child.FinancialStatementItem
-    FROM
-      (
-        SELECT Client, CompanyCode, Parent
-        FROM ${ctx.ref('FinancialStatement')}
-        -- BalanceSheetAccountIndicator = 'X'represents GLAccount for BalanceSheet
-        WHERE BalanceSheetAccountIndicator = 'X'
-      ) AS fsv_parent
-    INNER JOIN
-      ${ctx.ref('FinancialStatement')} AS fsv_child
-      ON
-        fsv_parent.Client = fsv_child.Client
-        AND fsv_parent.Parent = fsv_child.Node
-        AND fsv_parent.CompanyCode = fsv_child.CompanyCode
   )
 
 SELECT
@@ -122,40 +103,30 @@ SELECT
   MAX(FSV.Parent) AS Parent,
   --The following text columns are language dependent.
   MAX(
-    COALESCE(NodeText.HierarchyNodeDescription_NODETXT, GLText.GlAccountLongText_TXT50)
+    -- FSV root nodes have no FAGL_011QT text; the hierarchy name is printed instead.
+    COALESCE(NodeText.HierarchyNodeDescription_NODETXT, IF(FSV.Level = 1, FSV.HierarchyName, NULL))
   ) AS NodeText,
   --For parent as root node, hierarchy name is printed as parent text.
-  MAX(ParentText.HierarchyNodeDescription_NODETXT) AS ParentText,
+  MAX(
+    COALESCE(ParentText.HierarchyNodeDescription_NODETXT, IF(FSV.Level = 2, FSV.HierarchyName, NULL))
+  ) AS ParentText,
   MAX(FSV.Level) AS Level,
   MAX(FSV.FiscalQuarter) AS FiscalQuarter,
   MAX(FSV.IsLeafNode) AS IsLeafNode,
   --The following text column is language independent.
   MAX(FSV.CompanyText) AS CompanyText,
   SUM(FSV.AmountInLocalCurrency) AS AmountInLocalCurrency,
-  SUM(SUM(FSV.AmountInLocalCurrency))
-    OVER ( --noqa: disable=L003
-      PARTITION BY
-        FSV.Client, FSV.CompanyCode, FSV.BusinessArea, FSV.LedgerInGeneralLedgerAccounting,
-        FSV.Node, LanguageKey.LanguageKey_SPRAS, CurrencyConversion.ToCurrency_TCURR
-      ORDER BY
-        FSV.FiscalYear ASC, FSV.FiscalPeriod ASC
-      ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-  ) AS CumulativeAmountInLocalCurrency,
+  -- Balance from FinancialStatement (side-aware for contra items), not re-accumulated here.
+  SUM(FSV.CumulativeAmountInLocalCurrency) AS CumulativeAmountInLocalCurrency,
   MAX(FSV.CurrencyKey) AS CurrencyKey,
   -- The following columns are having amount/prices in target currency.
   MAX(CurrencyConversion.ExchangeRate) AS ExchangeRate,
   MAX(CurrencyConversion.MaxExchangeRate) AS MaxExchangeRate,
   AVG(CurrencyConversion.AvgExchangeRate) AS AvgExchangeRate,
   SUM(FSV.AmountInLocalCurrency * CurrencyConversion.ExchangeRate) AS AmountInTargetCurrency,
-  SUM(SUM(FSV.AmountInLocalCurrency * CurrencyConversion.ExchangeRate))
-    OVER (
-      PARTITION BY
-        FSV.Client, FSV.CompanyCode, FSV.BusinessArea, FSV.LedgerInGeneralLedgerAccounting,
-        FSV.Node, LanguageKey.LanguageKey_SPRAS, CurrencyConversion.ToCurrency_TCURR
-      ORDER BY
-        FSV.FiscalYear ASC, FSV.FiscalPeriod ASC
-      ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-    ) AS CumulativeAmountInTargetCurrency, --noqa: enable=all
+  -- Balance translated at the period's closing rate.
+  SUM(FSV.CumulativeAmountInLocalCurrency * CurrencyConversion.ExchangeRate)
+    AS CumulativeAmountInTargetCurrency,
   CurrencyConversion.ToCurrency_TCURR AS TargetCurrency_TCURR
 
 FROM
@@ -178,17 +149,13 @@ FROM
       IsLeafNode,
       CompanyText,
       AmountInLocalCurrency,
+      CumulativeAmountInLocalCurrency,
       CurrencyKey
     FROM ${ctx.ref('FinancialStatement')}
     -- BalanceSheetAccountIndicator = 'X'represents GLAccount for BalanceSheet
     WHERE BalanceSheetAccountIndicator = 'X'
   ) AS FSV
 
-LEFT JOIN ParentId
-  ON
-    FSV.Client = ParentId.Client
-    AND FSV.Parent = ParentId.Parent
-    AND FSV.CompanyCode = ParentId.CompanyCode
 LEFT JOIN CurrencyConversion
   ON
     FSV.Client = CurrencyConversion.Client_MANDT
@@ -202,22 +169,15 @@ LEFT JOIN
   ON
     FSV.Client = NodeText.Client_MANDT
     AND FSV.HierarchyName = NodeText.HierarchyID_HRYID
-    AND FSV.HierarchyVersion = NodeText.HierarchyVersion_HRYVER
+    AND FSV.HierarchyVersion IS NOT DISTINCT FROM NodeText.HierarchyVersion_HRYVER
     AND FSV.Node = NodeText.HierarchyNode_HRYNODE
     AND NodeText.LanguageKey_SPRAS = LanguageKey.LanguageKey_SPRAS
-LEFT JOIN
-  ${ctx.ref(moduleConfig.sources.sapMasterData.datasetId, 'GLAccountsMD')} AS GLText
-  ON
-    FSV.Client = GLText.Client_MANDT
-    AND FSV.ChartOfAccounts = GLText.ChartOfAccounts_KTOPL
-    AND FSV.FinancialStatementItem = GLText.GlAccountNumber_SAKNR
-    AND GLText.Language_SPRAS = LanguageKey.LanguageKey_SPRAS
 LEFT JOIN
   ${ctx.ref('FSVTextsMD')} AS ParentText
   ON
     FSV.Client = ParentText.Client_MANDT
     AND FSV.HierarchyName = ParentText.HierarchyID_HRYID
-    AND FSV.HierarchyVersion = ParentText.HierarchyVersion_HRYVER
+    AND FSV.HierarchyVersion IS NOT DISTINCT FROM ParentText.HierarchyVersion_HRYVER
     AND FSV.Parent = ParentText.HierarchyNode_HRYNODE
     AND ParentText.LanguageKey_SPRAS = LanguageKey.LanguageKey_SPRAS
 GROUP BY

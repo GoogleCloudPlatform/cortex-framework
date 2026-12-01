@@ -14,7 +14,6 @@
 
 displayName: Cortex V6 Compatibility Master Data
 description: Backward-compatible Master Data data product from Cortex V6.
-type: master_data
 category: source_aligned_product
 dependencies:
   sapModule:
@@ -78,4 +77,12 @@ dependencies:
         - ckmlcr
         - ckmlhd
 builder: sap_product
-
+labels:
+  line_of_business:
+  - finance
+  - sales
+  - supply_chain
+  sap_module:
+  - sap_fi
+  - sap_mm
+  - sap_sd

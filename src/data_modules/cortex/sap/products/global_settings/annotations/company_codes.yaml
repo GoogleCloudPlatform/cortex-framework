@@ -20,9 +20,9 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   Code, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: company_code_bukrs
-    description: Company Code, PK
+    description: Company Code
   - name: currency_code_waers
     description: Currency Key
   - name: company_text_butxt

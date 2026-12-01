@@ -9,23 +9,16 @@ This data product includes information about SAP budget allocations from the Fin
     *   **Budget Availability Control:** Track budget balances against actual commitments and postings.
     *   **Budget Auditing:** Trace budget changes and document flows via posting line items.
 
-## 2. Data Asset Catalog
+## 2. Data Assets Catalog
 
 This data product exposes the following BigQuery data assets:
 
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
 | `budget_balances` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI), Project System (PS), Controlling (CO) module in the Finance domain and provides Annual and overall budget allocations and balances per budget object. The data is captured at the granularity of Client, Ledger, Object Number, Commitment, Object Indicator, Value, Fiscal, Fund, Version, Budget, Transaction Currency, Budget Subtype, Year Of Cash Effectivity, and Functional, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `budget_documents` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI), Project System (PS), Controlling (CO) module in the Finance domain and provides Budget allocation document line items representing budget postings. The data is captured at the granularity of Client, Document Number, and Posting, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |## 3. Data Foundation & Source Tables
+| `budget_documents` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI), Project System (PS), Controlling (CO) module in the Finance domain and provides Budget allocation document line items representing budget postings. The data is captured at the granularity of Client, Document Number, and Posting, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 
-To build these assets, the following source tables must be available in the data foundation layer:
-
-| Source Table | Name / Description | System Source | Used by Asset(s) |
-| :--- | :--- | :--- | :--- |
-| `bpja` | Budget Values (Annual) | `Common` | `budget_balances` |
-| `bpge` | Budget Values (Overall) | `Common` | `budget_balances` |
-| `bpvg` | Document Line Items | `Common` | `budget_documents` |
-
+### Entity Relationship Diagram (ERD)
 
 <!-- ERD_START -->
 ```mermaid
@@ -93,6 +86,17 @@ erDiagram
 ```
 <!-- ERD_END -->
 
+## 3. Data Foundation & Source Tables
+
+To build these assets, the following source tables must be available in the data foundation layer:
+
+| Source Table | Name / Description | System Source | Used by Asset(s) |
+| :--- | :--- | :--- | :--- |
+| `bpja` | Budget Values (Annual) | `Common` | `budget_balances` |
+| `bpge` | Budget Values (Overall) | `Common` | `budget_balances` |
+| `bpvg` | Document Line Items | `Common` | `budget_documents` |
+| `tcurx` | Decimal Places for Currencies | `Common` | `budget_balances`, `budget_documents` |
+
 ## 4. Transformations & Design Decisions
 
 ### A. Granularity & Primary Keys
@@ -117,6 +121,11 @@ erDiagram
 
 *   **`budget_balances` & `budget_documents`**:
     *   *Comparison:* No schema or structural differences exist between SAP ECC and S/4HANA for these tables.
+
+### E. Field Conversions & Calculations
+
+*   **Decimal Shifts (Currency):** Both `budget_balances` and `budget_documents` use `currency.amountWithDecimalShift` joined to `tcurx` (`bpja.twaer` / `bpvg.twaer`) to scale transaction-currency amounts (`wtjhr`, `wtjhv`, `wtges`, `wtgev`).
+*   **Fallbacks:** `budget_balances` applies `COALESCE` across `bpja` and `bpge` for shared cost-estimate and debit-type attributes (`kalnr`, `klvar`, `beltp`).
 
 ## 5. Change Log
 

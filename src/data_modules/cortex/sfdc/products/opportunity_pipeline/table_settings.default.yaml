@@ -1,0 +1,59 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+opportunity_pipeline:
+  materializationType: incremental
+  partitionDetails:
+    column: opportunity_created_date
+    partitionType: time
+    dataType: DATE
+    timeGrain: MONTH
+  clusterDetails:
+    columns:
+      - is_opportunity_closed
+      - forecast_category_name
+      - opportunity_owner_id
+  bigQueryLabels:
+    - key: line_of_business
+      value: sales
+    - key: data_class
+      value: reporting
+  dataformTags: [salesforce, sales, sales_cloud, consumption_product, reporting, daily]
+  filters:
+    decision_maker_roles:
+      - Decision Maker
+      - Economic Buyer
+      - Executive Sponsor
+      - Economic Decision Maker
+    single_threaded_contact_threshold: 1
+    stalled_opportunity_days_threshold: 14
+
+opportunity_pipeline_overview:
+  materializationType: table
+  partitionDetails:
+    column: opportunity_created_date
+    partitionType: time
+    dataType: DATE
+    timeGrain: MONTH
+  clusterDetails:
+    columns:
+      - opportunity_type
+      - account_industry
+      - primary_product_family
+  bigQueryLabels:
+    - key: line_of_business
+      value: sales
+    - key: data_class
+      value: reporting
+  dataformTags: [salesforce, sales, sales_cloud, consumption_product, reporting, daily]

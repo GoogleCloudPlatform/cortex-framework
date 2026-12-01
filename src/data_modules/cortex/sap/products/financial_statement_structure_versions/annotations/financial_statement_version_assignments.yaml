@@ -19,15 +19,15 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   Of Accounts, and Gl Account From, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: financial_statement_version_versn
-    description: Fs Version, PK
+    description: Fs Version
   - name: financial_statement_item_ergsl
-    description: Financial Statement Item, PK
+    description: Financial Statement Item
   - name: chart_of_accounts_ktopl
-    description: Chart of Accounts, PK
+    description: Chart of Accounts
   - name: gl_account_from_vonkt
-    description: Account From, PK
+    description: Account From
   - name: gl_account_to_biskt
     description: Account to
   - name: debit_balance_indicator_xsoll

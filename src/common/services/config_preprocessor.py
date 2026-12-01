@@ -13,10 +13,15 @@
 # limitations under the License.
 
 import os
+import re
 from string import Template
-from typing import Any
+from typing import Any, Final
 
 from common.errors import CortexConfigError
+
+# Deferred security DSL token (${ref(...)}) is resolved per-module
+# by security_resolver rather than from OS environment variables at YAML load time.
+_DEFERRED_DSL_TOKEN_RE: Final[re.Pattern[str]] = re.compile(r"(?<!\$)(\$\{\s*ref(?=\s*\())")
 
 
 class ConfigPreprocessor:
@@ -26,10 +31,11 @@ class ConfigPreprocessor:
         self.context = context_overrides or {}
 
     def _resolve_string(self, value: str) -> str:
-        """Interpolates variables inside a string."""
+        """Interpolates variables inside a string while preserving deferred security tokens."""
         combined = {**os.environ, **self.context}
+        escaped_value = _DEFERRED_DSL_TOKEN_RE.sub(r"$\1", value)
         try:
-            return Template(value).substitute(combined)
+            return Template(escaped_value).substitute(combined)
         except KeyError as e:
             missing_var = e.args[0]
             raise CortexConfigError(

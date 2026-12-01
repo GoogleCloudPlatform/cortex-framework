@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const currencyHelper = require("includes/cortex_v6_compatibility_currency.js");
 const master_data = require("includes/master_data.js");
 
@@ -33,7 +34,7 @@ const publishConfig = publish_config.getPublishConfig(
   []
 );
 
-publish("stock_monthly_snapshots_legacy", { ...publishConfig, name: "StockMonthlySnapshots" }).query(
+publisher.publish("stock_monthly_snapshots_legacy", publishConfig).query(
   (ctx) => `
 WITH
   LanguageKey AS (
@@ -156,7 +157,13 @@ SELECT
       0
     )
   )) AS TotalConsumptionQuantity
-FROM ${ctx.ref('stock_monthly_snapshots')} AS StockMonthlySnapshots
+-- Normalize stock_characteristic once at the source ('' for unmapped/NULL), so
+-- the GROUP BY, window partitions and filters below all use the same value and
+-- NULL and '' rows from older snapshot runs do not split cumulative partitions.
+FROM (
+  SELECT * REPLACE (COALESCE(stock_characteristic, '') AS stock_characteristic)
+  FROM ${ctx.ref('stock_monthly_snapshots')}
+) AS StockMonthlySnapshots
 LEFT JOIN currency_decimal AS currency_decimal
   ON StockMonthlySnapshots.waers = currency_decimal.CURRKEY
 LEFT JOIN StorageLocationsMD AS StorageLocationsMD

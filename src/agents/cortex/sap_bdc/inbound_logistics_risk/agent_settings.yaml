@@ -1,0 +1,177 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+displayName: "SAP Inbound Logistics Risk Agent"
+description: >
+  Enables supply chain, procurement, and plant operations leaders to monitor inbound
+  delivery execution, critical material schedule exposure, supplier On-Time In-Full
+  (OTIF) performance, and multi-tier route weather and port disruption risks across
+  SAP S/4HANA (or SAP BDC), Google WeatherNext 3 ensemble forecasts, and optional
+  Dun & Bradstreet (D&B) Global Shipping Insights.
+
+labels:
+  line_of_business: "supply_chain"
+  sap_module: "sap_mm"
+  source_system: "dnb-sap_bdc-weathernext"
+
+dataProducts:
+  - id: supplier_plant_weather_risk_insights
+    includeTables:
+      - inbound_delivery_insights
+      - supplier_plant_weather_risk_insights
+      - world_city_directory
+  - id: supplier_inbound_delivery_weather_risk_insights
+    includeTables:
+      - supplier_inbound_delivery_weather_risk_insights
+      - world_port_index_directory
+
+systemInstruction: "system_instruction.md"
+
+schemaRelationships:
+  # 1. Base Intra-Product 1:1 Delivery Item Join
+  - leftTable:
+      dataProduct: supplier_plant_weather_risk_insights
+      table: supplier_plant_weather_risk_insights
+      columns: ["delivery_document", "delivery_document_item"]
+    rightTable:
+      dataProduct: supplier_plant_weather_risk_insights
+      table: inbound_delivery_insights
+      columns: ["delivery_document", "delivery_document_item"]
+    confidenceScore: 1.0
+
+  # 2. Cross-Product 1:1 Base-to-Extension Delivery Item Join (Extension <-> Pure-SAP Spine)
+  - leftTable:
+      dataProduct: supplier_inbound_delivery_weather_risk_insights
+      table: supplier_inbound_delivery_weather_risk_insights
+      columns: ["delivery_document", "delivery_document_item"]
+    rightTable:
+      dataProduct: supplier_plant_weather_risk_insights
+      table: inbound_delivery_insights
+      columns: ["delivery_document", "delivery_document_item"]
+    confidenceScore: 1.0
+
+  # 3. Cross-Product 1:1 Base-to-Extension Delivery Item Join (Extension <-> 2-Point Facility View)
+  - leftTable:
+      dataProduct: supplier_inbound_delivery_weather_risk_insights
+      table: supplier_inbound_delivery_weather_risk_insights
+      columns: ["delivery_document", "delivery_document_item"]
+    rightTable:
+      dataProduct: supplier_plant_weather_risk_insights
+      table: supplier_plant_weather_risk_insights
+      columns: ["delivery_document", "delivery_document_item"]
+    confidenceScore: 1.0
+
+  # 4. Extension Intra-Product Departure Port Directory Join (UN/LOCODE)
+  - leftTable:
+      dataProduct: supplier_inbound_delivery_weather_risk_insights
+      table: supplier_inbound_delivery_weather_risk_insights
+      columns: ["departure_port_unlocode"]
+    rightTable:
+      dataProduct: supplier_inbound_delivery_weather_risk_insights
+      table: world_port_index_directory
+      columns: ["unlocode"]
+    confidenceScore: 1.0
+
+  # 5. Extension Intra-Product Destination Port Directory Join (UN/LOCODE)
+  - leftTable:
+      dataProduct: supplier_inbound_delivery_weather_risk_insights
+      table: supplier_inbound_delivery_weather_risk_insights
+      columns: ["destination_port_unlocode"]
+    rightTable:
+      dataProduct: supplier_inbound_delivery_weather_risk_insights
+      table: world_port_index_directory
+      columns: ["unlocode"]
+    confidenceScore: 1.0
+
+glossaryTerms:
+  - displayName: "Prorated Inbound Delivery Net Amount (Split-Delivery Safe)"
+    description: >
+      `delivery_proportional_net_amount` prorates the parent PO item net value by
+      `delivery_quantity / po_total_ordered_quantity`. Always sum `delivery_proportional_net_amount`
+      or `open_delivery_spend_past_scheduled_date` grouped by `document_currency` across delivery items,
+      and deduplicate `open_po_net_amount` / `po_open_quantity` / `schedule_line_open_quantity` via `MAX(...)`
+      per `(purchase_order, purchase_order_item)` before summing across POs so split deliveries never double-count PO backlog.
+      Note: `po_open_quantity` (`po_total_ordered_quantity - po_cumulative_delivered_quantity`) measures unshipped PO quantity
+      not yet assigned to an inbound delivery (so it equals `0` when 100% of the PO is actively in transit), whereas
+      `schedule_line_open_quantity` (on `inbound_delivery_insights`) and `open_po_net_amount` measure open PO schedule-line
+      backlog still awaiting Goods Receipt.
+    labels: ["sap_bdc", "spend", "proration", "purchase_order"]
+
+  - displayName: "Open Delivery Spend at Risk (Past Scheduled Date)"
+    description: >
+      `open_delivery_spend_past_scheduled_date` captures `delivery_proportional_net_amount` for open inbound
+      deliveries (`NOT COALESCE(is_po_completely_delivered, FALSE)`) whose conservative arrival projection
+      slips past `committed_schedule_line_date` (`route_delay_variance_days_p90 > 0`).
+    labels: ["risk", "spend", "eta", "schedule_variance"]
+
+  - displayName: "4-Step Physical Origin Waterfall"
+    description: >
+      `origin_location_type` classifies how the physical dispatch location (`supplier`, `supplier_location_name` / `supplier_name`,
+      `supplier_city` / `origin_city`, `supplier_country` / `origin_country`) was resolved relative to the commercial ordering vendor (`ordering_supplier`):
+      `'MANUAL_PO_ADDRESS_OVERRIDE'`, `'GOODS_SUPPLIER_PARTNER_LLIEF'`, `'INTERNAL_SUPPLYING_PLANT_STO'`, or `'ORDERING_SUPPLIER_MASTER'`.
+    labels: ["origin", "supplier", "sto", "sap_mm"]
+
+  - displayName: "Dispatch-Anchored Dynamic ETA Window (P50 to P90)"
+    description: >
+      Probabilistic arrival projection anchored to `shipment_dispatch_base_date`, bounded by Expected Arrival (`dynamic_arrival_expected_p50`,
+      variance `route_delay_variance_days_p50`) and Conservative Arrival (`dynamic_arrival_conservative_p90`, variance `route_delay_variance_days_p90`)
+      versus `committed_schedule_line_date`, paired with `weather_forecast_confidence_level` (`HIGH_CONFIDENCE`, `MODERATE_UNCERTAINTY`, `HIGH_VOLATILITY`, `NO_FORECAST_DATA`).
+    labels: ["eta", "weathernext", "p50", "p90"]
+
+  - displayName: "Composite Weather Exposure & Inbound Delay Tiers"
+    description: >
+      `composite_weather_exposure_tier` summarizes route/corridor meteorological risk (`POTENTIAL_ELEVATED_EXPOSURE`,
+      `MODERATE_WEATHER_ADVISORY`, `LOW_EXPOSURE`) alongside `primary_weather_disruption_driver`, while `inbound_delivery_delay_tier`
+      classifies P90 schedule slippage into `CRITICAL_VARIANCE`, `MODERATE_VARIANCE`, `MINOR_VARIANCE`, or `ON_TIME`.
+    labels: ["weathernext", "delay_tier", "risk"]
+
+  - displayName: "D&B Bill of Lading Match Tier"
+    description: >
+      In `supplier_inbound_delivery_weather_risk_insights`, `dnb_join_method` distinguishes direct maritime shipment matches
+      (`BOL_DIRECT_MATCH` on `bill_of_lading_bolnr`) from historical supplier/lane benchmarks
+      (`SUPPLIER_HISTORICAL_FALLBACK`, `TRADE_LANE_CORRIDOR_BENCHMARK`, `SAP_HISTORICAL_FALLBACK`).
+    labels: ["dnb", "bol", "maritime", "telemetry"]
+
+  - displayName: "Cortex Supplier OTIF (On-Time In-Full)"
+    description: >
+      Evaluated on completed deliveries (`is_po_completely_delivered = TRUE`) using `is_on_time_delivery`
+      (`actual_delivery_date <= committed_schedule_line_date`), `is_in_full_delivery`, and `is_otif_delivery`
+      (`is_on_time_delivery AND is_in_full_delivery`), alongside `lead_time_variance_days` and `delivery_schedule_variance_days`.
+    labels: ["otif", "supplier_performance", "lead_time"]
+
+goldenQueries:
+  - question: "Which manufacturing plants have active inbound deliveries at risk of critical material shortages, what is the projected schedule delay, and how much open purchase order quantity and spend is in transit vs. remaining on the PO?"
+    sql: "golden_queries/plant_critical_material_shortage_exposure.sql"
+
+  - question: "Which plants have aged past-due open inbound deliveries that have missed their committed schedule line dates, and what is the total tied-up open PO backlog and past-due delivery value?"
+    sql: "golden_queries/aged_past_due_open_inbound_deliveries.sql"
+
+  - question: "Which open inbound deliveries are exposed to severe supplier or receiving plant weather along their terrestrial corridor, what is their dispatch-anchored arrival window, and what is our open delivery spend at risk?"
+    sql: "golden_queries/terrestrial_corridor_weather_exposure.sql"
+
+  - question: "Which suppliers have the lowest On-Time In-Full (OTIF) delivery performance and longest lead-time variance over the past 90 days, and what is our current open PO backlog with them?"
+    sql: "golden_queries/supplier_otif_and_lead_time_variance_90d.sql"
+
+  - question: "Which in-transit ocean inbound deliveries will miss their committed schedule line dates due to port dwell or route weather delays, what is their dispatch-anchored arrival window, and what is our total open delivery spend at risk?"
+    sql: "golden_queries/ocean_inbound_port_dwell_and_weather_delays.sql"
+
+  - question: "What is the live D&B milestone status, carrier reliability score, port dwell time, weather forecast confidence, and dynamic ETA for Bill of Lading BOL-HAM-SAV-001 or Inbound Delivery 0180000001?"
+    sql: "golden_queries/shipment_milestone_and_eta_lookup.sql"
+
+  - question: "Audit all open inbound shipments by D&B Bill of Lading match tier versus historical fallback estimates, showing destination port NGA swell or shelter restrictions, WeatherNext 3 exposure tiers, and recommended operational review actions."
+    sql: "golden_queries/bol_match_tier_and_port_vulnerability_actions.sql"
+
+options:
+  enablePythonAnalysis: true
+  maxBilledBytes: 10737418240

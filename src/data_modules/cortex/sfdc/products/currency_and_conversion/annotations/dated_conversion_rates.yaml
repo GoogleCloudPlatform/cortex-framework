@@ -1,0 +1,43 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales
+  domain and provides Dated Conversion Rates (`DatedConversionRate`) master data for
+  Advanced Currency Management, including ISO 4217 currency codes, effective start
+  dates, next effective start dates, and conversion rates against the corporate currency.
+  The data is captured at the granularity of Dated Conversion Rate Identifier (`dated_conversion_rate_id`),
+  ensuring a unique audit trail for every record.
+fields:
+  - name: dated_conversion_rate_id
+    description: 'Unique 18-Character Salesforce Dated Conversion Rate Record Identifier'
+  - name: iso_code
+    description: 'Three-Letter ISO 4217 Currency Code'
+  - name: start_date
+    description: 'Inclusive Start Date When the Conversion Rate Takes Effect'
+  - name: next_start_date
+    description: 'Exclusive End Date When the Next Conversion Rate Takes Effect (9999-12-31 for the Currently Active Rate Window)'
+  - name: conversion_rate
+    description: 'Conversion Rate of the Currency Against the Corporate Currency for the Effective Date Range'
+  - name: created_date
+    description: 'Date and Time When the Dated Conversion Rate Record Was Created'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Dated Conversion Rate Record'
+  - name: last_modified_date
+    description: 'Date and Time When the Dated Conversion Rate Record Was Last Modified'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified the Dated Conversion Rate Record'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

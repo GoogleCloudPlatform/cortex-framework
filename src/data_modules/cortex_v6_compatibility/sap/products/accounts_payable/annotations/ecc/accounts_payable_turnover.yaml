@@ -1,0 +1,62 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: "Calculates Accounts Payable Turnover metrics per accounting document line item, company code, document fiscal period, and target currency in source and target currencies."
+fields:
+  - name: "Client_MANDT"
+    description: "Client (Mandant)"
+  - name: "CompanyCode_BUKRS"
+    description: "Company Code"
+  - name: "CompanyText_BUTXT"
+    description: "Company Name"
+  - name: "AccountNumberOfVendorOrCreditor_LIFNR"
+    description: "Account Number of Vendor or Creditor"
+  - name: "NAME1"
+    description: "Vendor Name"
+  - name: "AccountingDocumentNumber_BELNR"
+    description: "Accounting Document Number"
+  - name: "NumberOfLineItemWithinAccountingDocument_BUZEI"
+    description: "Number of Line Item Within Accounting Document"
+  - name: "PostingDateInTheDocument_BUDAT"
+    description: "Posting Date in the Document"
+  - name: "AccountingDocumenttype_BLART"
+    description: "Accounting Document Type"
+  - name: "AmountInLocalCurrency_DMBTR"
+    description: "Amount in Local Currency"
+  - name: "AmountInTargetCurrency_DMBTR"
+    description: "Amount in Target Currency"
+  - name: "CurrencyKey_WAERS"
+    description: "Currency Key"
+  - name: "TargetCurrency_TCURR"
+    description: "To-currency"
+  - name: "DocFiscPeriod"
+    description: "Document Fiscal Year Period"
+  - name: "TotalPurchasesInSourceCurrency"
+    description: "Total net goods receipt purchases for the fiscal period in source currency"
+  - name: "TotalPurchasesInTargetCurrency"
+    description: "Total net goods receipt purchases for the fiscal period in target currency"
+  - name: "PeriodAPInSourceCurrency"
+    description: "Open vendor invoice Accounts Payable amount for the fiscal period in source currency"
+  - name: "PeriodAPInTargetCurrency"
+    description: "Open vendor invoice Accounts Payable amount for the fiscal period in target currency"
+  - name: "ClosingAPInSourceCurrency"
+    description: "Closing cumulative open Accounts Payable balance through the fiscal period in source currency"
+  - name: "ClosingAPInTargetCurrency"
+    description: "Closing cumulative open Accounts Payable balance through the fiscal period in target currency"
+  - name: "OpeningAPInSourceCurrency"
+    description: "Opening Accounts Payable balance for the fiscal period in source currency"
+  - name: "AccountsPayableTurnoverInSourceCurrency"
+    description: "Accounts Payable Turnover ratio in source currency"
+  - name: "AccountsPayableTurnoverInTargetCurrency"
+    description: "Accounts Payable Turnover ratio in target currency"

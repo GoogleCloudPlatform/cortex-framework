@@ -19,7 +19,6 @@ description: This data product includes information about SAP treasury market da
   (master data) and their corresponding daily market prices. Serves as the foundation
   for treasury management, portfolio valuation, risk analysis, and financial reporting.
 category: source_aligned_product
-type: treasury_market_data
 dependencies:
   sapModule:
     supportedVersions:
@@ -31,3 +30,6 @@ dependencies:
       - atras
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module: sap_trm

@@ -15,4 +15,11 @@
 supplier_spend_analysis:
   # incremental and table not supported (BDC delta share)
   materializationType: view
-  dataformTags: [sap_bdc, dataproduct, supplier_spend_analysis]
+  bigQueryLabels:
+    - key: line_of_business
+      value: supply_chain
+    - key: sap_module
+      value: sap_mm
+    - key: data_class
+      value: reporting
+  dataformTags: [sap, sap_bdc, cortex_samples, consumption_product, supply_chain, sap_mm, reporting, supplier_spend_analysis, dataproduct]

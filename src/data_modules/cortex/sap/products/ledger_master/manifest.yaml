@@ -18,8 +18,7 @@ description: This data product includes information about SAP ledger master from
   The `ledger_master` data product provides a unified view of SAP Ledgers (from table
   `t881`) and their corresponding language-specific descriptions (from table `t881t`).
   It serves as a master data catalog for financial and general ledger reporting.
-category: consumption_product
-type: ledger_master
+category: source_aligned_product
 dependencies:
   sapModule:
     supportedVersions:
@@ -31,3 +30,6 @@ dependencies:
       - t881t
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business: finance
+  sap_module: sap_fi

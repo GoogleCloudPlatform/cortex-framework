@@ -237,7 +237,7 @@ fields:
 - name: "acc_principle"
   description: "Account Principle"
 - name: "dataaging"
-  description: "Dataaging"
+  description: "Data Filter Value for Data Aging"
 - name: "trava_pn"
   description: "Trava Pn"
 - name: "ldgrpspec_pn"

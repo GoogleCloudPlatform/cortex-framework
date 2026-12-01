@@ -1,0 +1,159 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales
+  domain and provides Leads (`Lead`) transactional data, including prospective customers
+  and unverified sales leads, company and firmographic attributes in both transaction
+  and corporate currencies, physical address and geocode coordinates, qualification
+  status and conversion linkages (`ConvertedAccountId`, `ConvertedContactId`,
+  `ConvertedOpportunityId`), resolved lead owner details, and audit metadata. The
+  data is captured at the granularity of Lead Identifier (`lead_id`), ensuring a
+  unique audit trail for every record.
+fields:
+  - name: lead_id
+    description: 'Unique 18-Character Salesforce Lead Record Identifier'
+  - name: is_deleted
+    description: 'Indicator: Lead Record Has Been Soft-Deleted'
+  - name: master_record_id
+    description: 'Identifier of the Winning Master Lead Record If This Record Was Merged'
+  - name: last_name
+    description: 'Last Name of the Lead'
+  - name: first_name
+    description: 'First Name of the Lead'
+  - name: salutation
+    description: 'Honorific Salutation Prefix for the Lead'
+  - name: name
+    description: 'Full Display Name of the Lead'
+  - name: record_type_id
+    description: 'Identifier of the Record Type Assigned to the Lead'
+  - name: title
+    description: 'Business Job Title of the Lead'
+  - name: company
+    description: 'Company or Organization Name of the Lead'
+  - name: street
+    description: 'Street Address for the Lead Primary Address'
+  - name: city
+    description: 'City for the Lead Primary Address'
+  - name: state
+    description: 'State or Province for the Lead Primary Address'
+  - name: postal_code
+    description: 'Zip or Postal Code for the Lead Primary Address'
+  - name: country
+    description: 'Country for the Lead Primary Address'
+  - name: latitude
+    description: 'Geographic Latitude Coordinate of the Lead Primary Address'
+  - name: longitude
+    description: 'Geographic Longitude Coordinate of the Lead Primary Address'
+  - name: geocode_accuracy
+    description: 'Accuracy Level of the Geocode for the Lead Primary Address'
+  - name: phone
+    description: 'Primary Telephone Number of the Lead'
+  - name: email
+    description: 'Primary Email Address of the Lead'
+  - name: website
+    description: 'Primary Website URL of the Lead Company'
+  - name: photo_url
+    description: 'Path to the Profile Photo Image File Associated with the Lead'
+  - name: description
+    description: 'Text Description and Notes About the Lead'
+  - name: lead_source
+    description: 'Source Channel from Which the Lead Record Originated'
+  - name: status
+    description: 'Lifecycle Qualification Status of the Lead'
+  - name: industry
+    description: 'Primary Industry Classification of the Lead Company'
+  - name: rating
+    description: 'Qualification Rating Warmth Assigned to the Lead'
+  - name: currency_iso_code
+    description: 'Three-Letter ISO 4217 Currency Code Associated with the Lead'
+  - name: annual_revenue
+    description: 'Estimated Annual Revenue of the Lead Company in Transaction Currency'
+  - name: annual_revenue_corporate_currency
+    description: 'Estimated Annual Revenue of the Lead Company Converted to Corporate Currency'
+  - name: corporate_currency_code
+    description: 'Three-Letter ISO 4217 Corporate Currency Code Configured in Salesforce'
+  - name: number_of_employees
+    description: 'Number of Employees Working at the Lead Company'
+  - name: owner_id
+    description: 'Identifier of the User or Queue That Owns the Lead Record'
+  - name: owner_name
+    description: 'Full Display Name of the User Who Owns the Lead Record'
+  - name: owner_username
+    description: 'Login Username of the User Who Owns the Lead Record'
+  - name: is_converted
+    description: 'Indicator: Lead Record Has Been Converted Into an Account, Contact, or Opportunity'
+  - name: converted_date
+    description: 'Date When the Lead Record Was Converted'
+  - name: converted_account_id
+    description: 'Identifier of the Account Record Created or Linked Upon Lead Conversion'
+  - name: converted_account_name
+    description: 'Name of the Account Record Created or Linked Upon Lead Conversion'
+  - name: converted_contact_id
+    description: 'Identifier of the Contact Record Created or Linked Upon Lead Conversion'
+  - name: converted_contact_name
+    description: 'Full Display Name of the Contact Record Created or Linked Upon Lead Conversion'
+  - name: converted_opportunity_id
+    description: 'Identifier of the Opportunity Record Created Upon Lead Conversion'
+  - name: converted_opportunity_name
+    description: 'Name of the Opportunity Record Created Upon Lead Conversion'
+  - name: is_unread_by_owner
+    description: 'Indicator: Lead Record Has Not Yet Been Viewed by Its Assigned Owner'
+  - name: created_date
+    description: 'Date and Time When the Lead Record Was Created'
+  - name: created_by_id
+    description: 'Identifier of the User Who Created the Lead Record'
+  - name: last_modified_date
+    description: 'Date and Time When the Lead Record Was Last Modified'
+  - name: last_modified_by_id
+    description: 'Identifier of the User Who Last Modified the Lead Record'
+  - name: last_activity_date
+    description: 'Due Date of the Most Recent Logged Event or Closed Task on the Lead'
+  - name: last_viewed_date
+    description: 'Date and Time When the Lead Record Was Last Viewed by the Current User'
+  - name: last_referenced_date
+    description: 'Date and Time When the Lead Record Was Last Referenced by the Current User'
+  - name: jigsaw
+    description: 'External Data Key Identifier Associated with the Lead'
+  - name: jigsaw_contact_id
+    description: 'External Contact Identifier Associated with the Lead'
+  - name: email_bounced_reason
+    description: 'Reason Why Email Delivery to the Lead Bounced'
+  - name: email_bounced_date
+    description: 'Date and Time When Email Delivery to the Lead Bounced'
+  - name: individual_id
+    description: 'Identifier of the Data Privacy Individual Record Linked to the Lead'
+  - name: has_privacy_hold
+    description: 'Indicator: Privacy Restrictions Apply to the Lead Record'
+  - name: is_priority_record
+    description: 'Indicator: Lead Record Is Flagged as High Priority'
+  - name: year_of_created_date
+    description: 'Year of Lead Creation Date'
+  - name: month_of_created_date
+    description: 'Month of Lead Creation Date'
+  - name: quarter_of_created_date
+    description: 'Quarter of Lead Creation Date'
+  - name: week_of_created_date
+    description: 'Week of Lead Creation Date'
+  - name: year_of_converted_date
+    description: 'Year of Lead Conversion Date'
+  - name: month_of_converted_date
+    description: 'Month of Lead Conversion Date'
+  - name: quarter_of_converted_date
+    description: 'Quarter of Lead Conversion Date'
+  - name: week_of_converted_date
+    description: 'Week of Lead Conversion Date'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

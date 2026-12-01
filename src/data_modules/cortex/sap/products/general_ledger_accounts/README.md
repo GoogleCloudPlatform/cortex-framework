@@ -16,14 +16,16 @@ This data product exposes the following BigQuery data assets:
 
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
-| `general_ledger_accounts` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides a comprehensive and unified view of General Ledger (G/L) accounts at the Chart of Accounts level. By joining general account details (such as account category, group, deletion/block indicators) with their corresponding multi-language descriptions, it supports financial reporting, GL reconciliation, compliance auditing, and general ledger consolidation. The data is captured at the granularity of Client (System), Chart Of Accounts, G L Account Number, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `general_ledger_accounts` | This view is based on SAP S/4HANA or SAP ECC Financial Accounting (FI) module in the Finance domain and provides a comprehensive and unified view of General Ledger (G/L) accounts at the Chart of Accounts level. By joining general account details (such as account category, group, deletion/block indicators) with their corresponding multi-language descriptions, it supports financial reporting, GL reconciliation, compliance auditing, and general ledger consolidation. The data is captured at the granularity of Client (System), Chart Of Accounts, G L Account Number, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
     general_ledger_accounts {
         string client_mandt PK
         string chart_of_accounts_ktopl PK
-        string g_l_account_number_saknr PK
+        string gl_account_number_saknr PK
         string language_key_spras PK
     }
 ```
@@ -77,3 +79,4 @@ This section details the critical engineering and design decisions behind the tr
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 24.06.2026 | Release | Release candidate validation completed. |
+| 17.11.2026 | Bug Fix | Guarded nullable `LEFT JOIN` unique key `language_key_spras` with `COALESCE(skat.spras, '')` and added incremental empty-sentinel cleanup; existing incremental deployments should run a one-time `--full-refresh` to purge legacy NULL-key rows. |

@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "incremental";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -30,14 +31,148 @@ const publishConfig = publish_config.getPublishConfig(
   [
     "client_mandt",
     "customer_number_kunnr",
-    "address_adrnr",
-    "valid_from_date_date_from",
-    "version_id_for_international_addresses_nation",
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
+WITH ranked_adrc AS (
+  SELECT
+    client,
+    addrnumber,
+    date_from,
+    TRIM(COALESCE(nation, '')) AS nation,
+    date_to,
+    title,
+    name1,
+    name2,
+    name3,
+    name4,
+    city1,
+    city2,
+    city_code,
+    cityp_code,
+    home_city,
+    cityh_code,
+    regiogroup,
+    post_code1,
+    post_code2,
+    post_code3,
+    po_box,
+    dont_use_p,
+    po_box_num,
+    po_box_loc,
+    city_code2,
+    po_box_reg,
+    po_box_cty,
+    transpzone,
+    street,
+    dont_use_s,
+    streetcode,
+    house_num1,
+    house_num2,
+    str_suppl1,
+    str_suppl2,
+    str_suppl3,
+    location,
+    building,
+    floor,
+    roomnumber,
+    country,
+    langu,
+    region,
+    addr_group,
+    flaggroups,
+    pers_addr,
+    sort1,
+    sort2,
+    tel_number,
+    tel_extens,
+    county_code,
+    county,
+    township_code,
+    township,
+    mc_county,
+    mc_township,
+    xpcpt,
+    MAX(recordstamp) OVER (
+      PARTITION BY client, addrnumber
+    ) AS partition_recordstamp,
+    ROW_NUMBER() OVER (
+      PARTITION BY client, addrnumber
+      ORDER BY
+        IF(date_to = CAST('9999-12-31' AS DATE), 0, 1),
+        date_to DESC,
+        date_from DESC,
+        IF(COALESCE(nation, '') = '', 0, 1),
+        IFNULL(recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')) DESC
+    ) AS _rn
+  FROM ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "adrc")}
+  WHERE COALESCE(TRIM(nation), '') = ''
+),
+current_adrc AS (
+  SELECT
+    client,
+    addrnumber,
+    date_from,
+    nation,
+    date_to,
+    title,
+    name1,
+    name2,
+    name3,
+    name4,
+    city1,
+    city2,
+    city_code,
+    cityp_code,
+    home_city,
+    cityh_code,
+    regiogroup,
+    post_code1,
+    post_code2,
+    post_code3,
+    po_box,
+    dont_use_p,
+    po_box_num,
+    po_box_loc,
+    city_code2,
+    po_box_reg,
+    po_box_cty,
+    transpzone,
+    street,
+    dont_use_s,
+    streetcode,
+    house_num1,
+    house_num2,
+    str_suppl1,
+    str_suppl2,
+    str_suppl3,
+    location,
+    building,
+    floor,
+    roomnumber,
+    country,
+    langu,
+    region,
+    addr_group,
+    flaggroups,
+    pers_addr,
+    sort1,
+    sort2,
+    tel_number,
+    tel_extens,
+    county_code,
+    county,
+    township_code,
+    township,
+    mc_county,
+    mc_township,
+    xpcpt,
+    partition_recordstamp AS recordstamp
+  FROM ranked_adrc
+  WHERE _rn = 1
+)
 SELECT
   kna1.mandt AS client_mandt,
   kna1.kunnr AS customer_number_kunnr,
@@ -171,9 +306,9 @@ SELECT
   kna1.ccc04 AS indicator_for_missile_technology_ccc04,
   kna1.cassd AS central_sales_block_cassd,
   kna1.knurl AS uniform_resource_locator_knurl,
-  kna1.j_1kfrepre AS name_of_representative_j_1_kfrepre,
-  kna1.j_1kftbus AS type_of_business_j_1_kftbus,
-  kna1.j_1kftind AS type_of_industry_j_1_kftind,
+  kna1.j_1kfrepre AS name_of_representative_j_1kfrepre,
+  kna1.j_1kftbus AS type_of_business_j_1kftbus,
+  kna1.j_1kftind AS type_of_industry_j_1kftind,
   kna1.confs AS status_of_change_authorization_confs,
   kna1.updat AS date_on_which_the_changes_were_confirmed_updat,
   kna1.uptim AS time_of_last_change_confirmation_uptim,
@@ -278,12 +413,10 @@ SELECT
 FROM 
   ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "kna1")} AS kna1
 LEFT JOIN 
-  ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "adrc")} AS adrc
+  current_adrc AS adrc
   ON 
     kna1.adrnr = adrc.addrnumber
     AND kna1.mandt = adrc.client
-    AND adrc.date_to = CAST('9999-12-31' AS DATE)
-    AND COALESCE(adrc.nation, '') = ''
 ${sql_helper.buildDynamicWhere([
   incremental.getFilter(ctx, ["kna1", "adrc"])
 ])}

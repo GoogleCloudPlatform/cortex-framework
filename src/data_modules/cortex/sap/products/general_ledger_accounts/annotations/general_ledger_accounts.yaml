@@ -21,13 +21,13 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: chart_of_accounts_ktopl
-    description: Chart of Accounts, PK
+    description: Chart of Accounts
   - name: gl_account_number_saknr
-    description: G/L Account Number, PK
+    description: G/L Account Number
   - name: language_key_spras
-    description: Language Key, PK
+    description: Language Key
   - name: balance_sheet_account_xbilk
     description: 'Indicator: Account Is a Balance Sheet Account?'
   - name: gl_account_sakan

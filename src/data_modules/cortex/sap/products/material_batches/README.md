@@ -14,7 +14,9 @@ This data product exposes the following BigQuery data assets:
 | :--- | :--- | :--- |
 | `material_cross_plant_batches` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM) module in the Supply Chain domain and provides Central cross-plant registry for SAP material batches from MCH1, tracking universal batch details such as manufacturing and expiration dates, shelf life properties, supplier references, and batch status. The data is captured at the granularity of Client (System), Material Number, Batch Number, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `material_plant_batches` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM) module in the Supply Chain domain and provides plant-level batch definitions and valuation settings from SAP MCHA, tracking plant-specific batch assignments, status keys, and manufacturing parameters. The data is captured at the granularity of Client (System), Material Number, Plant, Batch Number, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `material_batch_stocks` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM) module in the Supply Chain domain and provides physical batch stock quantities per plant and storage location from SAP MCHB, including unrestricted, blocked, in-transit, restricted, and returns stock volumes. The data is captured at the granularity of Client (System), Material Number, Plant, Storage Location, Batch Number, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `material_batch_stocks` | This view is based on SAP S/4HANA or SAP ECC Materials Management (MM) module in the Supply Chain domain and provides physical batch stock quantities per plant and storage location from SAP MCHB, including unrestricted, blocked, in-transit, restricted, and returns stock volumes. The data is captured at the granularity of Client (System), Material Number, Plant, Storage Location, Batch Number, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
@@ -103,17 +105,17 @@ This section details the critical engineering and design decisions behind the tr
 
 ### B. Joins & Relationship Logic
 
-* **material_cross_plant_batches:** Joins left with `makt` on `mandt`, `matnr`, and `spras` to resolve material descriptions.
-* **material_plant_batches:** Joins left with `makt` on `mandt`, `matnr`, and `spras` to resolve material descriptions, and left with `t001w` on `mandt` and `werks` to resolve plant name.
-* **material_batch_stocks:** Joins left with `makt` on `mandt`, `matnr`, and `spras` to resolve material descriptions, and left with `t001w` on `mandt` and `werks` to resolve plant name.
+* **material_cross_plant_batches:** Joins left with `makt` on `mandt` and `matnr` to resolve material descriptions across available languages (defaulting missing language keys via `COALESCE(makt.spras, '')`).
+* **material_plant_batches:** Joins left with `makt` on `mandt` and `matnr` to resolve material descriptions (defaulting missing language keys via `COALESCE(makt.spras, '')`), and left with `t001w` on `mandt` and `werks` to resolve plant name.
+* **material_batch_stocks:** Joins left with `makt` on `mandt` and `matnr` to resolve material descriptions (defaulting missing language keys via `COALESCE(makt.spras, '')`), and left with `t001w` on `mandt` and `werks` to resolve plant name.
 
 ### C. Incremental Load Strategy
 
 *   **Supported Materialization Types:** `incremental`
 *   **Incremental Logic:**
-* **material_cross_plant_batches:** Incremental updates are tracked using `mch1.recordstamp`.
-* **material_plant_batches:** Incremental updates are tracked using `mcha.recordstamp`.
-* **material_batch_stocks:** Incremental updates are tracked using `mchb.recordstamp`.
+* **material_cross_plant_batches:** Incremental updates are tracked using the `GREATEST` recordstamp across `mch1` and `makt`.
+* **material_plant_batches:** Incremental updates are tracked using the `GREATEST` recordstamp across `mcha`, `makt`, and `t001w`.
+* **material_batch_stocks:** Incremental updates are tracked using the `GREATEST` recordstamp across `mchb`, `makt`, and `t001w`.
 
 ### D. ERP Source System Differences (ECC vs. S/4HANA)
 
@@ -131,3 +133,4 @@ This section details the critical engineering and design decisions behind the tr
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 24.06.2026 | Release | Release candidate validation completed. |
+| 17.11.2026 | Bug Fix | Guarded nullable `LEFT JOIN` unique key `language_key_spras` with `COALESCE(makt.spras, '')` and added incremental empty-sentinel cleanup across `material_cross_plant_batches`, `material_plant_batches`, and `material_batch_stocks`; existing incremental deployments should run a one-time `--full-refresh` to purge legacy NULL-key rows. |

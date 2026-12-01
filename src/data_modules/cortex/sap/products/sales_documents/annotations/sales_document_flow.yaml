@@ -19,19 +19,19 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: sales_order_vbelv
-    description: Preceding Sales Order Document Number, PK, PK
+    description: Preceding Sales Order Document Number
   - name: sales_order_item_posnv
-    description: Preceding Sales Order Item Number, PK, PK
+    description: Preceding Sales Order Item Number
   - name: delivery_vbelv
-    description: Delivery Document Number, PK, PK
+    description: Delivery Document Number
   - name: delivery_item_posnv
-    description: Delivery Document Item Number, PK, PK
+    description: Delivery Document Item Number
   - name: billing_vbeln
-    description: Subsequent Billing Document Number, PK, PK
+    description: Subsequent Billing Document Number
   - name: billing_item_posnn
-    description: Subsequent Billing Document Item Number, PK, PK
+    description: Subsequent Billing Document Item Number
   - name: delivered_qty_rfmng
     description: Delivered Quantity in Sales Units
   - name: delivered_uom_meins

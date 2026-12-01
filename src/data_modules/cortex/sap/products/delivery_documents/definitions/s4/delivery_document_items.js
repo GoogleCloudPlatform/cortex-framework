@@ -23,6 +23,7 @@ const currency = require("includes/currency.js");
 const date = require("includes/date.js");
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -36,7 +37,7 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 WITH date_dimension AS (
   ${date.getDateDimension()}
@@ -221,10 +222,10 @@ SELECT
   lips.mbuhr AS material_staging_time_mbuhr,
   lips.wktnr AS value_contract_no_wktnr,
   lips.wktps AS value_contract_item_wktps,
-  lips.j_1bcfop AS cfop_code_and_extension_j_1_bcfop,
-  lips.j_1btaxlw1 AS tax_law_icms_j_1_btaxlw1,
-  lips.j_1btaxlw2 AS tax_law_ipi_j_1_btaxlw2,
-  lips.j_1btxsdc AS sd_tax_code_j_1_btxsdc,
+  lips.j_1bcfop AS cfop_code_and_extension_j_1bcfop,
+  lips.j_1btaxlw1 AS tax_law_icms_j_1btaxlw1,
+  lips.j_1btaxlw2 AS tax_law_ipi_j_1btaxlw2,
+  lips.j_1btxsdc AS sd_tax_code_j_1btxsdc,
   lips.situa AS indicator_for_situation_situa,
   lips.rsnum AS number_of_reservationdependent_requirements_rsnum,
   lips.rspos AS item_number_of_reservation_dependent_requirements_rspos,
@@ -320,9 +321,9 @@ SELECT
   lips.spe_bxp_date_ext AS begin_date_of_validity_period_of_returns_delivery_spe_bxp_date_ext,
   lips.spe_version AS delivery_version_at_confirmation_spe_version,
   lips.spe_compl_mvt AS completion_of_goods_movements_after_difference_postings_spe_compl_mvt,
-  lips.j_1btaxlw4 AS cofins_tax_law_j_1_btaxlw4,
-  lips.j_1btaxlw5 AS pis_tax_law_j_1_btaxlw5,
-  lips.j_1btaxlw3 AS iss_tax_law_j_1_btaxlw3,
+  lips.j_1btaxlw4 AS cofins_tax_law_j_1btaxlw4,
+  lips.j_1btaxlw5 AS pis_tax_law_j_1btaxlw5,
+  lips.j_1btaxlw3 AS iss_tax_law_j_1btaxlw3,
   lips.budget_pd AS fm_budget_period_budget_pd,
   lips.kbnkz AS kanban_indicator_kbnkz,
   lips.sitkz AS specification_for_issuing_valuated_stock_in_transit_sitkz,

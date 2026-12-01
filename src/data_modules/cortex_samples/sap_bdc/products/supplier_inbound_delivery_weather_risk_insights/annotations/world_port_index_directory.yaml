@@ -1,0 +1,48 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: Global maritime seaport directory derived from the U.S. National Geospatial-Intelligence Agency (NGA) World Port Index (Publication 150, https://msi.nga.mil/Publications/WPI; U.S. Government Public Domain work under 17 U.S.C. § 105), deduplicated to a strict 1:1 UNECE UN/LOCODE grain with WGS84 coordinates, harbor classifications, shelter ratings, entrance restrictions, and controlling channel/pier depths. Provided strictly for supply chain analytical modeling and NOT for marine navigation; inclusion does not imply endorsement by NGA or the U.S. Department of Defense.
+fields:
+  - name: unlocode
+    description: 5-character United Nations Code for Trade and Transport Locations (UN/LOCODE) uniquely identifying the maritime port (e.g., NLRTM, DEHAM, USSAV, CNSHA).
+  - name: wpi_number
+    description: Official unique World Port Index identification number from NGA Publication 150.
+  - name: port_name
+    description: Standardized main seaport name from the NGA World Port Index.
+  - name: country_iso
+    description: Two-letter ISO 3166-1 alpha-2 country code of the seaport.
+  - name: latitude
+    description: WGS84 decimal latitude coordinate of the seaport in degrees.
+  - name: longitude
+    description: WGS84 decimal longitude coordinate of the seaport in degrees.
+  - name: port_geom
+    description: BigQuery GEOGRAPHY point geometry (ST_GEOGPOINT) representing the WGS84 coordinates of the seaport.
+  - name: harbor_size
+    description: NGA World Port Index harbor size classification based on area, facilities, and wharfage (Large, Medium, Small, Very Small, Unknown).
+  - name: harbor_type
+    description: Physical configuration and natural/artificial protection type of the harbor (Coastal (Natural), Coastal (Breakwater), River (Natural), Open Roadstead, River (Basins), Canal or Lake, River (Tide Gates), Coastal (Tide Gates), Typhoon Harbor, Unknown).
+  - name: shelter_afforded
+    description: Protection afforded by the harbor from wind, sea, and swell in the main berth/anchorage area (Excellent, Good, Fair, Poor, None, Unknown).
+  - name: entrance_restriction_tide
+    description: Three-valued boolean indicator specifying whether tidal range or tidal currents restrict vessel entry into the port (true = restricted, false = unrestricted, NULL = unknown/unreported in NGA Publication 150).
+  - name: entrance_restriction_swell
+    description: Three-valued boolean indicator specifying whether heavy ocean swell or wave action restricts vessel entry into the port (true = restricted, false = unrestricted, NULL = unknown/unreported in NGA Publication 150).
+  - name: entrance_restriction_ice
+    description: Three-valued boolean indicator specifying whether seasonal or year-round sea/harbor ice restricts vessel entry into the port (true = restricted, false = unrestricted, NULL = unknown/unreported in NGA Publication 150).
+  - name: channel_depth_m
+    description: Controlling depth of the main approach channel in meters at chart datum (NULL when unreported in NGA Publication 150).
+  - name: cargo_pier_depth_m
+    description: Maximum depth at the principal cargo pier or wharf in meters at chart datum (NULL when unreported in NGA Publication 150 or when an offshore buoy terminal has no cargo pier).
+  - name: tidal_range_m
+    description: Mean tidal range in meters at the port as published in NGA Publication 150 (0 represents either non-tidal/micro-tidal water bodies or unreported tidal range).

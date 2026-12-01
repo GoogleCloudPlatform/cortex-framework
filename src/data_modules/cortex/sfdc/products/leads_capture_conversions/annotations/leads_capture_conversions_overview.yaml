@@ -1,0 +1,189 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This table is based on the Salesforce Sales Cloud module in the Sales
+  domain and provides the aggregated Leads Capture & Conversions Overview consumption
+  model, delivering lead funnel counts, conversion and win rates, speed-to-lead SLA
+  compliance and response velocity measures, sales development and account executive
+  performer ranking metrics, multi-channel outreach activity counts and durations,
+  buying-committee handoff coverage, and corporate-currency converted pipeline and
+  revenue measures (including additive numerators alongside averages) across cohorts
+  keyed by deterministic cohort identifier (`overview_id`).
+fields:
+  - name: overview_id
+    description: 'Deterministic Cohort Surrogate Key Derived from the 12 Lead Capture and Conversion Overview Grouping Dimensions'
+  - name: lead_country
+    description: 'Country Name for the Primary Address of the Lead'
+  - name: lead_state
+    description: 'State or Province for the Primary Address of the Lead'
+  - name: lead_industry
+    description: 'Primary Industry Classification of the Lead Company'
+  - name: lead_source
+    description: 'Originating Acquisition Channel of the Lead'
+  - name: lead_rating
+    description: 'Warmth Qualification Rating Assigned to the Lead (Hot, Warm, Cold)'
+  - name: lead_record_type_name
+    description: 'Display Name of the Salesforce RecordType Assigned to the Lead'
+  - name: lead_created_date
+    description: 'First Day of the Calendar Month When the Lead Cohort Was Created'
+  - name: lead_created_year
+    description: 'Calendar Year of the Lead Creation Date'
+  - name: lead_created_quarter
+    description: 'Calendar Quarter Number of the Lead Creation Date'
+  - name: lead_created_month
+    description: 'Calendar Month Number of the Lead Creation Date'
+  - name: currency_iso_code
+    description: 'Three-Letter ISO 4217 Transaction Currency Code'
+  - name: corporate_currency_code
+    description: 'Three-Letter ISO 4217 Corporate Currency Code'
+  - name: num_of_leads
+    description: 'Total Count of Active Leads in the Cohort'
+  - name: num_of_converted_leads
+    description: 'Total Count of Converted Leads in the Cohort'
+  - name: num_of_open_leads
+    description: 'Count of Unconverted Leads in the Cohort'
+  - name: num_of_unread_leads
+    description: 'Count of Leads Not Yet Viewed by Their Assigned Owner'
+  - name: num_of_hot_leads
+    description: 'Count of Leads Rated as Hot Matching the Configured Hot Lead Ratings'
+  - name: num_of_unworked_hot_leads
+    description: 'Count of Hot Leads with Zero Completed Outreach Activities'
+  - name: num_of_unqualified_leads
+    description: 'Count of Leads Disqualified Under the Configured Unqualified Lead Statuses'
+  - name: num_of_neglected_leads
+    description: 'Count of Active Open Leads Exceeding the Configured Neglect Threshold Days Without Outreach Activity'
+  - name: num_of_leads_with_activities
+    description: 'Count of Leads with at Least One Logged Outreach Activity'
+  - name: num_of_converted_leads_with_activities
+    description: 'Count of Converted Leads with at Least One Logged Outreach Activity'
+  - name: num_of_leads_without_activities
+    description: 'Count of Unworked Leads with Zero Logged Outreach Activities'
+  - name: num_of_leads_with_overdue_tasks
+    description: 'Count of Leads Carrying at Least One Overdue Open Task'
+  - name: num_of_leads_within_response_sla
+    description: 'Count of Leads Whose First Completed Outreach Activity Occurred Within the Configured Response SLA Hours Threshold'
+  - name: num_of_leads_breaching_response_sla
+    description: 'Count of Leads Whose First Completed Outreach Activity or Open Uncontacted Age Exceeded the Configured Response SLA Hours Threshold'
+  - name: lead_sla_compliance_percentage
+    description: 'Percentage of SLA-Eligible Leads Responded to Within the Configured Response SLA Hours Threshold'
+  - name: total_lead_response_hours
+    description: 'Additive Sum of Elapsed Speed-to-Lead Hours Across Contacted Leads'
+  - name: avg_lead_response_hours
+    description: 'Average Elapsed Hours from Lead Creation to First Outreach Activity'
+  - name: total_lead_response_days
+    description: 'Additive Sum of Elapsed Speed-to-Lead Calendar Days Across Contacted Leads'
+  - name: avg_lead_response_days
+    description: 'Average Elapsed Calendar Days from Lead Creation to First Outreach Activity'
+  - name: total_lead_conversion_cycle_days
+    description: 'Additive Sum of Elapsed Calendar Days from Lead Creation to Conversion Across Converted Leads'
+  - name: avg_lead_conversion_cycle_days
+    description: 'Average Elapsed Calendar Days from Lead Creation to Conversion for Converted Leads'
+  - name: total_open_lead_age_days
+    description: 'Additive Sum of Open Lead Age in Calendar Days Across Unconverted Leads'
+  - name: avg_open_lead_age_days
+    description: 'Average Age in Calendar Days of Unconverted Open Leads'
+  - name: total_days_since_lead_last_activity
+    description: 'Additive Sum of Elapsed Calendar Days Since the Last Outreach Activity Across Active Open Leads'
+  - name: avg_days_since_lead_last_activity
+    description: 'Average Elapsed Calendar Days Since the Most Recent Outreach Activity Across Active Open Leads'
+  - name: lead_conversion_rate_percentage
+    description: 'Percentage of Leads in the Cohort That Were Converted'
+  - name: lead_to_opportunity_rate_percentage
+    description: 'Percentage of Leads in the Cohort That Generated a Converted Opportunity'
+  - name: lead_to_won_rate_percentage
+    description: 'Percentage of Leads in the Cohort That Resulted in a Closed-Won Opportunity'
+  - name: converted_opportunity_win_rate_percentage
+    description: 'Win Rate Percentage Among Closed Converted Opportunities'
+  - name: lead_activity_coverage_percentage
+    description: 'Percentage of Leads in the Cohort Touched by at Least One Outreach Activity'
+  - name: total_lead_activities
+    description: 'Total Count of Active Outreach Activities Logged Across Leads in the Cohort'
+  - name: avg_activities_per_lead
+    description: 'Average Number of Outreach Activities Logged per Lead'
+  - name: total_converted_lead_activities
+    description: 'Additive Sum of Outreach Activities Logged Across Converted Leads'
+  - name: avg_activities_per_converted_lead
+    description: 'Average Number of Outreach Activities Logged per Converted Lead'
+  - name: total_completed_lead_activities
+    description: 'Total Count of Completed Outreach Activities Across Leads in the Cohort'
+  - name: total_open_lead_activities
+    description: 'Total Count of Open or Scheduled Outreach Activities Across Leads in the Cohort'
+  - name: total_overdue_lead_activities
+    description: 'Total Count of Overdue Open Tasks Across Leads in the Cohort'
+  - name: total_high_priority_lead_activities
+    description: 'Total Count of High-Priority Tasks Across Leads in the Cohort'
+  - name: num_of_owner_performed_lead_activities
+    description: 'Total Count of Outreach Activities Performed Directly by the Assigned Lead Owner'
+  - name: num_of_activities_for_unqualified_leads
+    description: 'Total Count of Outreach Activities Expended on Leads with an Unqualified Status'
+  - name: total_completed_events
+    description: 'Total Count of Completed Calendar Meetings Across Leads in the Cohort'
+  - name: total_completed_tasks
+    description: 'Total Count of Completed Tasks Across Leads in the Cohort'
+  - name: total_completed_calls
+    description: 'Total Count of Completed Call Tasks Across Leads in the Cohort'
+  - name: total_completed_emails
+    description: 'Total Count of Completed Email Tasks Across Leads in the Cohort'
+  - name: total_event_duration_minutes
+    description: 'Cumulative Duration in Minutes of Completed Calendar Meetings Logged Across Leads in the Cohort'
+  - name: total_call_duration_seconds
+    description: 'Cumulative CTI Dialer Call Duration in Seconds Logged Across Leads in the Cohort'
+  - name: total_lead_task_days_to_complete
+    description: 'Additive Sum of Task Completion Calendar Days Across Completed Tasks on Leads in the Cohort'
+  - name: avg_lead_task_days_to_complete
+    description: 'Task-Weighted Average Elapsed Calendar Days to Complete Tasks Across Leads in the Cohort'
+  - name: num_of_converted_opportunities
+    description: 'Count of Distinct Converted Opportunities Linked to Leads in the Cohort'
+  - name: num_of_open_converted_opportunities
+    description: 'Count of Distinct Open Converted Opportunities Linked to Leads in the Cohort'
+  - name: num_of_won_converted_opportunities
+    description: 'Count of Distinct Closed-Won Converted Opportunities Linked to Leads in the Cohort'
+  - name: num_of_lost_converted_opportunities
+    description: 'Count of Distinct Closed-Lost Converted Opportunities Linked to Leads in the Cohort'
+  - name: num_of_converted_contacts_in_buying_committee
+    description: 'Count of Converted Leads Whose Converted Contact Is Attached to the Buying Committee of the Converted Opportunity'
+  - name: num_of_converted_opportunities_with_decision_maker
+    description: 'Count of Distinct Converted Opportunities That Have an Identified Decision Maker or Economic Buyer Contact Role'
+  - name: num_of_converted_opportunities_missing_decision_maker
+    description: 'Count of Distinct Open Converted Opportunities Lacking a Decision Maker or Economic Buyer Contact Role'
+  - name: num_of_single_threaded_converted_opportunities
+    description: 'Count of Distinct Open Converted Opportunities with Engaged Contacts at or Below the Configured Single-Threaded Contact Threshold'
+  - name: total_converted_opportunity_contact_roles
+    description: 'Additive Sum of Buying-Committee Contact Roles Across Converted Opportunities'
+  - name: avg_contact_roles_per_converted_opportunity
+    description: 'Average Number of Buying-Committee Contact Roles on Converted Opportunities'
+  - name: total_converted_opportunities_value
+    description: 'Total Corporate-Currency Pipeline Value of Converted Opportunities'
+  - name: total_open_converted_opportunities_value
+    description: 'Total Corporate-Currency Value of Open Converted Opportunities'
+  - name: total_won_converted_opportunities_value
+    description: 'Total Corporate-Currency Value of Closed-Won Converted Opportunities'
+  - name: total_lost_converted_opportunities_value
+    description: 'Total Corporate-Currency Value of Closed-Lost Converted Opportunities'
+  - name: total_converted_expected_value
+    description: 'Total Probability-Weighted Expected Revenue of Converted Opportunities in Corporate Currency'
+  - name: avg_converted_opportunity_value
+    description: 'Average Corporate-Currency Deal Size Across Converted Opportunities'
+  - name: avg_won_converted_opportunity_value
+    description: 'Average Corporate-Currency Deal Size Across Closed-Won Converted Opportunities'
+  - name: won_revenue_per_lead
+    description: 'Closed-Won Corporate-Currency Revenue Generated per Captured Lead in the Cohort'
+  - name: won_revenue_per_converted_lead
+    description: 'Closed-Won Corporate-Currency Revenue Generated per Converted Lead in the Cohort'
+  - name: won_revenue_per_completed_activity
+    description: 'Closed-Won Corporate-Currency Revenue Generated per Completed Lead Outreach Activity'
+  - name: source_last_updated_at
+    description: 'Source Last Updated At'
+  - name: bq_loaded_at
+    description: 'BigQuery Loaded At'

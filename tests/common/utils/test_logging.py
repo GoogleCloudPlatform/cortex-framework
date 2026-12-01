@@ -16,6 +16,7 @@ import contextlib
 import logging
 import os
 import re
+import sys
 import tempfile
 
 from common.utils.logging import setup_logging
@@ -72,5 +73,36 @@ def test_setup_logging(capsys):
         root_logger.setLevel(old_level)
         # Clean up the generated file if it exists
         if "log_filepath" in locals() and os.path.exists(log_filepath):
+            with contextlib.suppress(OSError):
+                os.remove(log_filepath)
+
+
+def test_setup_logging_custom_stream_stderr(capsys):
+    """Verify setup_logging(stream=sys.stderr) routes banner and logs to stderr only."""
+    root_logger = logging.getLogger()
+    old_handlers = list(root_logger.handlers)
+    old_level = root_logger.level
+    log_filepath: str | None = None
+
+    try:
+        setup_logging(level=logging.INFO, stream=sys.stderr)
+        logger = logging.getLogger("test_stderr_logger")
+        logger.info("stderr only message")
+
+        for handler in root_logger.handlers:
+            handler.flush()
+
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "Tools log are also stored" in captured.err
+        assert "stderr only message" in captured.err
+
+        match = re.search(r"purposes:\s*(.*)", captured.err)
+        assert match is not None
+        log_filepath = match.group(1).strip()
+    finally:
+        root_logger.handlers = old_handlers
+        root_logger.setLevel(old_level)
+        if log_filepath and os.path.exists(log_filepath):
             with contextlib.suppress(OSError):
                 os.remove(log_filepath)

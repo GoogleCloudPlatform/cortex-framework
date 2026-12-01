@@ -231,7 +231,7 @@ fields:
 - name: "fbuda"
   description: "Services Rendered Date"
 - name: "dataaging"
-  description: "Dataaging"
+  description: "Data Filter Value for Data Aging"
 - name: "entity_tag_item"
   description: "Item Entity Tag"
 - name: "dummy_wbrp_incl_eew_ps"

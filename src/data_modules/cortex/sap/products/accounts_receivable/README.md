@@ -17,8 +17,10 @@ This data product exposes the following BigQuery data assets:
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
 | `accounts_receivable` | This view is based on SAP S/4HANA Financial Accounting (FI) module in the Finance domain and provides a unified view of accounts receivable from the SAP S/4HANA universal ledger journal entries (ACDOCA, BKPF, BSEG), filtered by Customer account type to support DSO (Days Sales Outstanding) analysis, aging reporting, and credit-risk modeling. The data is captured at the granularity of Client (System), Company Code, Accounting Document Number, Fiscal Year, and Ledger G L Line Item, ensuring a unique audit trail for every record. | `SAP S/4HANA` |
-| `customer_open_items` | This view is based on SAP ECC Financial Accounting (FI) module in the Finance domain and provides a detailed view of open customer transaction line items from SAP ECC (BSID) to support operational tracking and outstanding invoice analysis. The data is captured at the granularity of Client (System), Company Code, Customer Number, Accounting Document Number, Fiscal Year, and Document Line Item, ensuring a unique audit trail for every record. | `SAP ECC` |
-| `customer_cleared_items` | This view is based on SAP ECC Financial Accounting (FI) module in the Finance domain and provides a detailed view of cleared customer transaction line items from SAP ECC (BSAD) to support historical reconciliation and customer payment auditing. The data is captured at the granularity of Client (System), Company Code, Customer Number, Accounting Document Number, Fiscal Year, and Document Line Item, ensuring a unique audit trail for every record. | `SAP ECC` |### Entity Relationship Diagram (ERD)
+| `customer_open_items` | This view is based on SAP ECC Financial Accounting (FI) module in the Finance domain and provides a detailed view of open customer transaction line items from SAP ECC (BSID) to support operational tracking and outstanding invoice analysis. The data is captured at the granularity of Client (System), Company Code, Fiscal Year, Accounting Document Number, and Document Line Item, ensuring a unique audit trail for every record. | `SAP ECC` |
+| `customer_cleared_items` | This view is based on SAP ECC Financial Accounting (FI) module in the Finance domain and provides a detailed view of cleared customer transaction line items from SAP ECC (BSAD) to support historical reconciliation and customer payment auditing. The data is captured at the granularity of Client (System), Company Code, Fiscal Year, Accounting Document Number, and Document Line Item, ensuring a unique audit trail for every record. | `SAP ECC` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
@@ -32,18 +34,16 @@ erDiagram
     customer_cleared_items {
         string client_mandt PK
         string company_code_bukrs PK
-        string customer_number_kunnr PK
-        string accounting_document_number_belnr PK
-        integer fiscal_year_gjahr PK
-        string document_line_item_buzei PK
+        string fiscal_year_gjahr PK
+        string document_number_belnr PK
+        string line_item_buzei PK
     }
     customer_open_items {
         string client_mandt PK
         string company_code_bukrs PK
-        string customer_number_kunnr PK
-        string accounting_document_number_belnr PK
-        integer fiscal_year_gjahr PK
-        string document_line_item_buzei PK
+        string fiscal_year_gjahr PK
+        string document_number_belnr PK
+        string line_item_buzei PK
     }
 ```
 
@@ -65,12 +65,9 @@ This section details the critical engineering and design decisions behind the tr
 
 ### A. Granularity & Primary Keys
 
-* `customer_open_items` (ECC): One record per customer transaction line item (defined by BSID primary keys).
-* `customer_cleared_items` (ECC): One record per cleared customer transaction line item (defined by BSAD primary keys).
-* `accounts_receivable` (S4): One record per customer accounting entry line item (filtered by KOART = 'D' from ACDOCA joined to BKPF).
-* `customer_open_items` (ECC): `client_mandt`, `company_code_bukrs`, `customer_kunnr`, `sp_g_l_trans_type_umsks`, `special_g_l_ind_umskz`, `clearing_date_augdt`, `clearing_document_augbl`, `assignment_zuonr`, `fiscal_year_gjahr`, `document_number_belnr`, `line_item_buzei`.
-* `customer_cleared_items` (ECC): Same as `customer_open_items`.
-* `accounts_receivable` (S4): `client_rclnt`, `ledger_rldnr`, `company_code_rbukrs`, `fiscal_year_gjahr`, `document_number_belnr`, `line_item_docln`.
+* `customer_open_items` (ECC): One record per open customer accounting document line item (`client_mandt`, `company_code_bukrs`, `fiscal_year_gjahr`, `document_number_belnr`, `line_item_buzei`). Nullable `BSID` secondary-index columns (`umsks`, `umskz`, `augdt`, `augbl`, `zuonr`) and the redundant `customer_kunnr` key are excluded from `uniqueKey` to align with the `BSEG` document key and prevent duplicate inserts on incremental merges.
+* `customer_cleared_items` (ECC): One record per cleared customer accounting document line item (`client_mandt`, `company_code_bukrs`, `fiscal_year_gjahr`, `document_number_belnr`, `line_item_buzei`). Nullable `BSAD` secondary-index columns (`umsks`, `umskz`, `augdt`, `augbl`, `zuonr`) and the redundant `customer_kunnr` key are excluded from `uniqueKey` to align with the `BSEG` document key and prevent duplicate inserts on incremental merges.
+* `accounts_receivable` (S4): One record per customer accounting entry line item (filtered by KOART = 'D' from ACDOCA joined to BKPF): `client_rclnt`, `ledger_rldnr`, `company_code_rbukrs`, `fiscal_year_gjahr`, `document_number_belnr`, `line_item_docln`.
 
 ### B. Joins & Relationship Logic
 
@@ -104,4 +101,5 @@ This section details the critical engineering and design decisions behind the tr
 
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
-| 24.06.2026 | Release | Release candidate validation completed. |
+| 24.06.2026 | Release 7.0 | Release candidate validation completed. |
+| 27.11.2026 | Release 7.1 | - Added `TCURX` currency decimal-shift support for ECC `customer_open_items`, `customer_cleared_items` (joining `BKPF`), and S/4HANA `accounts_receivable`.<br>- Restricted ECC `customer_open_items` and `customer_cleared_items` `uniqueKey` to the 5 non-null SAP FI keys (`client_mandt`, `company_code_bukrs`, `fiscal_year_gjahr`, `document_number_belnr`, `line_item_buzei`).<br>- Renamed 10 S/4HANA columns on `accounts_receivable` (`bus_transac_type_bttype`, `..._bdgt_account_company_code`, `..._coco_number`, `..._invoice_mov_categ`, and 6 `..._service_document_*` columns).<br>- **IMPORTANT:** Existing 7.0.x deployments require a one-time targeted `--full-refresh` on S/4HANA `accounts_receivable`, and on ECC `customer_open_items`/`customer_cleared_items` (mandatory when non-2-decimal currencies are posted, recommended otherwise; use `--vars='cortex_full_refresh=...'` if `data.security` is enabled). |

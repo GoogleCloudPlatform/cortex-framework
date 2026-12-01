@@ -1,0 +1,252 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+inbound_delivery_insights:
+  materializationType: table
+  bigQueryLabels:
+    - key: line_of_business
+      value: supply_chain
+    - key: sap_module
+      value: sap_mm
+    - key: data_class
+      value: reporting
+  dataformTags: [sap, sap_bdc, cortex_samples, consumption_product, supply_chain, sap_mm, reporting, delivery]
+  clusterDetails:
+    columns:
+      - delivery_status
+      - target_location
+      - supplier
+      - delivery_document
+  filters:
+    # Set sap_client to null or "" only for single-client or pre-filtered BDC views (not multi-client consolidation)
+    sap_client: '100'
+    inbound_delivery_categories_vbtyp: ['7', 'E', 'V']
+    ocean_incoterms: ['FAS', 'FOB', 'CFR', 'CIF']
+    critical_material_types: ['ROH', 'RAW', 'HALB']
+    schedule_variance_thresholds:
+      minor_variance_days: 1
+      moderate_variance_days: 3
+      critical_variance_days: 7
+  assertions:
+    enabled: true
+    standardRules:
+      - ruleType: unique_key
+        columns:
+          - delivery_document
+          - delivery_document_item
+        blocking: true
+      - ruleType: non_null
+        columns:
+          - delivery_document
+          - delivery_document_item
+          - origin_location_type
+          - delivery_status
+          - sap_execution_milestone_status
+          - mode_of_transport
+        blocking: true
+      - ruleType: accepted_values
+        columns:
+          - origin_location_type
+        allowedValues:
+          - MANUAL_PO_ADDRESS_OVERRIDE
+          - GOODS_SUPPLIER_PARTNER_LLIEF
+          - INTERNAL_SUPPLYING_PLANT_STO
+          - ORDERING_SUPPLIER_MASTER
+        blocking: false
+      - ruleType: accepted_values
+        columns:
+          - delivery_status
+        allowedValues:
+          - DELAYED
+          - DELIVERED
+          - IN_TRANSIT
+        blocking: false
+      - ruleType: accepted_values
+        columns:
+          - sap_execution_milestone_status
+        allowedValues:
+          - GOODS_RECEIPT_POSTED
+          - DISPATCHED_IN_TRANSIT
+          - SCHEDULED_PRE_DISPATCH
+        blocking: false
+      - ruleType: accepted_values
+        columns:
+          - mode_of_transport
+        allowedValues:
+          - Air
+          - Rail
+          - Road
+          - Ocean
+          - Intermodal
+        blocking: false
+      - ruleType: range
+        columns:
+          - sap_supplier_reliability_score
+        minValue: 0
+        maxValue: 100
+        blocking: false
+      - ruleType: range
+        columns:
+          - sap_lead_time_volatility_index
+        minValue: 5
+        maxValue: 100
+        blocking: false
+    customRules:
+      - name: split_delivery_net_amount_reconciliation
+        enabled: true
+        blocking: false
+        templateFile: split_delivery_net_amount_reconciliation.sql
+
+supplier_plant_weather_risk_insights:
+  materializationType: view
+  bigQueryLabels:
+    - key: line_of_business
+      value: supply_chain
+    - key: sap_module
+      value: sap_mm
+    - key: data_class
+      value: reporting
+  dataformTags: [sap, sap_bdc, cortex_samples, consumption_product, supply_chain, sap_mm, reporting, supplier_plant, weather, spatial, risk, quick_start]
+  filters:
+    critical_material_types: ['ROH', 'RAW', 'HALB']
+    schedule_variance_thresholds:
+      minor_variance_days: 1
+      moderate_variance_days: 3
+      critical_variance_days: 7
+      moderate_weather_p90_buffer_days: 2.0
+      elevated_weather_p90_buffer_days: 4.0
+    weather_thresholds:
+      forecast_horizon_hours: 72
+      forecast_init_lookback_days: 7
+      spatial_radius_meters: 25000
+      gale_shutdown_wind_mps: 18.0
+      high_wind_cutoff_mps: 14.0
+      moderate_wind_cutoff_mps: 10.5
+      moderate_breeze_wind_mps: 5.5
+      severe_1hr_precip_mm: 5.0
+      moderate_1hr_precip_mm: 2.0
+      severe_3day_precip_mm: 60.0
+      moderate_3day_precip_mm: 25.0
+      freezing_precip_min_mm: 2.0
+      seasonal_rain_min_mm: 3.0
+      freezing_temp_c: 0.0
+      high_wind_spread_mps: 3.0
+      moderate_wind_spread_mps: 2.0
+      high_temp_spread_c: 3.0
+      moderate_temp_spread_c: 2.2
+      high_precip_spread_mm: 5.0
+      moderate_precip_spread_mm: 2.0
+  assertions:
+    enabled: true
+    standardRules:
+      - ruleType: unique_key
+        columns:
+          - delivery_document
+          - delivery_document_item
+        blocking: false
+      - ruleType: non_null
+        columns:
+          - delivery_document
+          - delivery_document_item
+          - origin_location_type
+          - composite_weather_exposure_tier
+          - primary_weather_disruption_driver
+          - weather_forecast_confidence_level
+          - inbound_delivery_delay_tier
+          - suggested_review_action
+        blocking: false
+      - ruleType: accepted_values
+        columns:
+          - composite_weather_exposure_tier
+        allowedValues:
+          - POTENTIAL_ELEVATED_EXPOSURE
+          - MODERATE_WEATHER_ADVISORY
+          - LOW_EXPOSURE
+        blocking: false
+      - ruleType: accepted_values
+        columns:
+          - weather_forecast_confidence_level
+        allowedValues:
+          - NO_FORECAST_DATA
+          - HIGH_VOLATILITY
+          - MODERATE_UNCERTAINTY
+          - HIGH_CONFIDENCE
+        blocking: false
+      - ruleType: accepted_values
+        columns:
+          - inbound_delivery_delay_tier
+        allowedValues:
+          - CRITICAL_VARIANCE
+          - MODERATE_VARIANCE
+          - MINOR_VARIANCE
+          - ON_TIME
+        blocking: false
+      - ruleType: accepted_values
+        columns:
+          - suggested_review_action
+        allowedValues:
+          - STANDARD_MONITORING
+          - MONITOR_SUPPLIER_DISPATCH_CONDITIONS
+          - ASSESS_PLANT_RECEIVING_CONDITIONS
+          - MONITOR_SUPPLIER_CORRIDOR_WEATHER
+          - REVIEW_CRITICAL_MATERIAL_SCHEDULE
+        blocking: false
+    customRules:
+      - name: eta_and_spend_at_risk_consistency
+        enabled: true
+        blocking: false
+        templateFile: eta_and_spend_at_risk_consistency.sql
+
+world_city_directory:
+  materializationType: table
+  bigQueryLabels:
+    - key: line_of_business
+      value: supply_chain
+    - key: sap_module
+      value: sap_mm
+    - key: data_class
+      value: masterdata
+  dataformTags: [sap, sap_bdc, cortex_samples, consumption_product, supply_chain, sap_mm, masterdata, city_directory, public_domain, geospatial]
+  clusterDetails:
+    columns:
+      - country_iso
+      - region_code
+  assertions:
+    enabled: true
+    standardRules:
+      - ruleType: unique_key
+        columns:
+          - city_id
+        blocking: true
+      - ruleType: non_null
+        columns:
+          - city_id
+          - country_iso
+          - city_name
+          - latitude
+          - longitude
+          - city_geom
+        blocking: true
+      - ruleType: range
+        columns:
+          - latitude
+        minValue: -90
+        maxValue: 90
+        blocking: false
+      - ruleType: range
+        columns:
+          - longitude
+        minValue: -180
+        maxValue: 180
+        blocking: false

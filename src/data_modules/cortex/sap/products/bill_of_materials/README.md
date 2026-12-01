@@ -19,6 +19,40 @@ This data product exposes the following BigQuery data assets:
 | `bill_of_materials_headers` | This view is based on SAP S/4HANA or SAP ECC Production Planning (PP) module in the Manufacturing domain and provides BOM header details including validity dates, base quantities, and BOM status. The data is captured at the granularity of system default keys, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `bill_of_materials_items` | This view is based on SAP S/4HANA or SAP ECC Production Planning (PP) module in the Manufacturing domain and provides BOM item/component details, including component quantities, scrap percentages, and item categories. The data is captured at the granularity of system default keys, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `bill_of_materials_item_selections` | This view is based on SAP S/4HANA or SAP ECC Production Planning (PP) module in the Manufacturing domain and provides BOM item selection details mapping item nodes to alternative BOMs. The data is captured at the granularity of system default keys, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
+
+```mermaid
+erDiagram
+    bill_of_materials_headers ||--o{ bill_of_materials_item_selections : "has selections for alternatives"
+    bill_of_materials_items ||--o{ bill_of_materials_item_selections : "mapped to alternatives by"
+
+    bill_of_materials_headers {
+        string client_mandt PK
+        string bill_of_material_category_stlty PK
+        string bill_of_material_stlnr PK
+        string alternative_bill_of_material_stlal PK
+        string counter_stkoz PK
+    }
+
+    bill_of_materials_items {
+        string client_mandt PK
+        string bill_of_material_category_stlty PK
+        string bill_of_material_stlnr PK
+        string item_node_stlkn PK
+        string counter_stpoz PK
+    }
+
+    bill_of_materials_item_selections {
+        string client_mandt PK
+        string bill_of_material_category_stlty PK
+        string bill_of_material_stlnr PK
+        string alternative_bill_of_material_stlal PK
+        string item_node_stlkn PK
+        string counter_stasz PK
+    }
+```
+
 ## 3. Data Foundation & Source Tables
 
 To build these assets, the following source tables must be available in the data foundation layer:
@@ -66,3 +100,5 @@ This section details the critical engineering and design decisions behind the tr
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 30.06.2026 | Feature | Initial creation of the `bill_of_materials` data product with three assets: `bill_of_materials_headers`, `bill_of_materials_items`, and `bill_of_materials_item_selections`. |
+| 11.09.2026 | Bugfix | Relocate ERD diagram from standalone file into Section 2 of README.md. |
+| 12.11.2026 | Bugfix | Removed non-core SAP add-on (`fsh_*`) fields from `bill_of_materials_items` (`stpo`) definition and annotation. Existing 7.0 incremental deployments should run a one-time full refresh (`--full-refresh`) to drop the removed columns from the target schema. |

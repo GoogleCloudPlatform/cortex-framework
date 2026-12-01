@@ -15,9 +15,9 @@
 description: "This view provides vendor configuration variable details. The granularity is Client(System) and variable name."
 fields:
   - name: "Client_MANDT"
-    description: "Client (Mandant), PK"
+    description: "Client (Mandant)"
   - name: "NameOfVariantVariable_NAME"
-    description: "Variable Name, PK"
+    description: "Variable Name"
   - name: "LowField_LOW"
     description: "Low Field Value"
   - name: "HighField_HIGH"

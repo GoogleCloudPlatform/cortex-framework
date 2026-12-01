@@ -15,14 +15,13 @@
 description: This view is based on SAP S/4HANA or SAP ECC Materials Management (MM), Financial Accounting
   (FI) module in the Supply Chain, Finance domain and provides a comprehensive view of vendor master records
   by merging base supplier information (LFA1) with detailed physical address details (ADRC). The data
-  is captured at the granularity of Client (System), Account Number Of Vendor Or Creditor, Address, Valid
-  From Date Date, and Version Id For International Addresses Nation, ensuring a unique audit trail for
-  every record.
+  is captured at the granularity of Client (System) and Account Number Of Vendor Or Creditor, ensuring a
+  single current-state master record for every vendor.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: account_number_of_vendor_or_creditor_lifnr
-    description: Account Number of Vendor Or Creditor, PK
+    description: Account Number of Vendor Or Creditor
   - name: country_key_land1
     description: Country Key
   - name: name1_name1
@@ -50,7 +49,7 @@ fields:
   - name: street_and_house_number_stras
     description: Street and House Number
   - name: address_adrnr
-    description: Address, PK
+    description: Address
   - name: search_term_for_matchcode_search_mcod1
     description: Search Term for Matchcode Search
   - name: search_term_for_matchcode_search_mcod2
@@ -199,11 +198,11 @@ fields:
     description: External Manufacturer Code Name Or Number
   - name: uniform_resource_locator_lfurl
     description: Uniform Resource Locator
-  - name: name_of_representative_j_1_kfrepre
+  - name: name_of_representative_j_1kfrepre
     description: Name of Representative
-  - name: type_of_business_j_1_kftbus
+  - name: type_of_business_j_1kftbus
     description: Type of Business
-  - name: type_of_industry_j_1_kftind
+  - name: type_of_industry_j_1kftind
     description: Type of Industry
   - name: status_of_change_authorization_central_confs
     description: Status of Change Authorization (Central)
@@ -296,9 +295,9 @@ fields:
   - name: lfa1_recordstamp
     description: Recordstamp for Lfa1 Table
   - name: valid_from_date_date_from
-    description: Valid-From Date, PK
+    description: Valid-From Date
   - name: version_id_for_international_addresses_nation
-    description: Version Id for International Addresses, PK
+    description: Version Id for International Addresses
   - name: valid_to_date_date_to
     description: Valid-To Date in Current Release Only 99991231 Possible
   - name: form_of_address_key_title

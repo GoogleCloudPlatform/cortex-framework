@@ -19,33 +19,33 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   Year Of Cash Effectivity, and Functional, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: ledger_lednr
-    description: Ledger, PK
+    description: Ledger
   - name: object_number_objnr
-    description: Object Number, PK
+    description: Object Number
   - name: commitment_item_posit
-    description: Internal Commitment Item (8), PK
+    description: Internal Commitment Item (8)
   - name: object_indicator_trgkz
-    description: Object Indicator, PK
+    description: Object Indicator
   - name: value_type_wrttp
-    description: Value Type, PK
+    description: Value Type
   - name: fiscal_year_gjahr
-    description: Fiscal Year, PK
+    description: Fiscal Year
   - name: fund_geber
-    description: Fund, PK
+    description: Fund
   - name: version_versn
-    description: Version, PK
+    description: Version
   - name: budget_type_vorga
-    description: Budget Type, PK
+    description: Budget Type
   - name: transaction_currency_twaer
-    description: Transaction Currency, PK
+    description: Transaction Currency
   - name: budget_subtype_subvo
-    description: Budget Subtype, PK
+    description: Budget Subtype
   - name: year_of_cash_effectivity_gnjhr
-    description: Year of Cash Effectivity, PK
+    description: Year of Cash Effectivity
   - name: functional_area_farea
-    description: Functional Area, PK
+    description: Functional Area
   - name: annual_value_transaction_currency_wtjhr
     description: Annual Value in Transaction Currency
   - name: annual_value_local_currency_wljhr

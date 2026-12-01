@@ -20,8 +20,7 @@ description: This data product includes information about SAP global settings fr
   foundational standards, incorporating countries, currencies, and languages. It provides
   the essential cross-domain reference layers needed for accurate localized operations,
   global tax calculation, and transaction mapping.
-category: consumption_product
-type: global_settings
+category: source_aligned_product
 dependencies:
   sapModule:
     supportedVersions:
@@ -40,3 +39,15 @@ dependencies:
       - tj02t
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business:
+  - finance
+  - sales
+  - supply_chain
+  sap_module:
+  - sap_co
+  - sap_fi
+  - sap_mm
+  - sap_pp
+  - sap_ps
+  - sap_sd

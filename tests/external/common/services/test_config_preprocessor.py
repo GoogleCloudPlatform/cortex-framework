@@ -54,3 +54,24 @@ def test_config_preprocessor_unresolved_error():
     preprocessor = ConfigPreprocessor({})
     with pytest.raises(CortexConfigError, match="Unresolved configuration variable"):
         preprocessor.process({"key": "${UNRESOLVED_VAR}"})
+
+
+def test_config_preprocessor_preserves_deferred_security_tokens():
+    """Test ${ref(...)} (with optional space) passes through while ${ref_date} still resolves."""
+    preprocessor = ConfigPreprocessor(
+        {"ALLOWED_ORG": "1000", "ref": "SHOULD_NOT_HIJACK", "ref_date": "2026-01-01"}
+    )
+    predicate = (
+        'vkorg = "${ALLOWED_ORG}" AND dt = "${ref_date}" '
+        'AND EXISTS (SELECT 1 FROM ${ref("erp_s4", "usr02")} u WHERE u.bname = SESSION_USER()) '
+        'AND EXISTS (SELECT 1 FROM ${ref ("erp_s4", "t001")})'
+    )
+    resolved = preprocessor.process({"filterPredicate": predicate})
+    assert resolved["filterPredicate"] == (
+        'vkorg = "1000" AND dt = "2026-01-01" '
+        'AND EXISTS (SELECT 1 FROM ${ref("erp_s4", "usr02")} u WHERE u.bname = SESSION_USER()) '
+        'AND EXISTS (SELECT 1 FROM ${ref ("erp_s4", "t001")})'
+    )
+
+    with pytest.raises(CortexConfigError, match="Unresolved configuration variable: ref_missing"):
+        ConfigPreprocessor({}).process({"key": "${ref_missing}"})

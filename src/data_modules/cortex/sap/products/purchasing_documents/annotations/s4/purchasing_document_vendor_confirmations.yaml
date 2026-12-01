@@ -18,13 +18,13 @@ description: This view is based on SAP S/4HANA or SAP ECC Materials Management (
   audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: purchasing_document_ebeln
-    description: Purchasing Document, PK
+    description: Purchasing Document
   - name: item_ebelp
-    description: Item, PK
+    description: Item
   - name: sequential_number_etens
-    description: Sequential Number, PK
+    description: Sequential Number
   - name: confirm_category_ebtyp
     description: Confirmation Category
   - name: delivery_date_eindt
@@ -89,8 +89,6 @@ fields:
     description: End Date for Period of Performance
   - name: service_performer_serviceperformer
     description: Service Performer
-  - name: allocated_stock_quantity_fsh_salloc_qty
-    description: Allocated Stock Quantity
   - name: original_quantity_ormng
     description: Original Quantity
   - name: reference_uuid_of_transportation_mgmt_tms_reference_uuid

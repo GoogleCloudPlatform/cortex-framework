@@ -21,6 +21,7 @@ const moduleConfig = config.product[moduleContext.moduleId];
 
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const materializationType = tableConfig.materializationType || "incremental";
@@ -32,7 +33,7 @@ const publishConfig = publish_config.getPublishConfig(
   ["client_mandt", "project_internal_id_pspnr", "wbs_element_internal_id_pspnr"]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
     SELECT
       proj.mandt AS client_mandt,
@@ -62,7 +63,7 @@ publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).que
       proj.vkorg AS sales_organization_vkorg,
       proj.vtweg AS distribution_channel_vtweg,
       proj.spart AS division_spart,
-      prps.pspnr AS wbs_element_internal_id_pspnr,
+      COALESCE(prps.pspnr, '') AS wbs_element_internal_id_pspnr,
       prps.posid AS wbs_element_id_posid,
       prps.post1 AS wbs_description_post1,
       prps.ernam AS wbs_created_by_ernam,
@@ -124,4 +125,14 @@ publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).que
       incremental.getFilter(ctx, ["proj", "prps", "prte", "prhi"])
     ])}
   `
+).postOps((ctx) =>
+  materializationType === "incremental" && ctx.incremental()
+    ? [
+        sql_helper.buildSentinelCleanupPostOp(
+          ctx.self(),
+          ["client_mandt", "project_internal_id_pspnr"],
+          ["wbs_element_internal_id_pspnr"]
+        ),
+      ]
+    : []
 );

@@ -18,24 +18,17 @@
 // ___TABLE_CONFIG___
 
 const moduleConfig = config.product[moduleContext.moduleId];
-const materializationType = tableConfig.materializationType || "incremental";
+const materializationType = tableConfig.materializationType || "table";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
   materializationType,
   tableConfig,
   moduleConfig,
-  [
-    "client_mandt",
-    "sales_order_vbelv",
-    "sales_order_item_posnv",
-    "delivery_vbelv",
-    "delivery_item_posnv",
-    "billing_vbeln",
-    "billing_item_posnn"
-  ]
+  []
 );
 
 const filters = tableConfig.filters || {};
@@ -43,14 +36,14 @@ const precedingCats = filters.preceding_document_categories || ['C'];
 const deliveryCats = filters.delivery_document_categories || ['J', 'T'];
 const billingCats = filters.billing_document_categories || ['M'];
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 SELECT
   SO.mandt AS client_mandt,
   SO.vbelv AS sales_order_vbelv,
   SO.posnv AS sales_order_item_posnv,
-  Deliveries.vbelv AS delivery_vbelv,
-  Deliveries.posnv AS delivery_item_posnv,
+  SO.vbeln AS delivery_vbelv,
+  SO.posnn AS delivery_item_posnv,
   Deliveries.vbeln AS billing_vbeln,
   Deliveries.posnn AS billing_item_posnn,
   SO.rfmng AS delivered_qty_rfmng,
@@ -72,10 +65,10 @@ LEFT OUTER JOIN
     SO.vbeln = Deliveries.vbelv
     AND SO.mandt = Deliveries.mandt
     AND SO.posnn = Deliveries.posnv
+    AND Deliveries.vbtyp_n IN (${sql_helper.formatFilterArray(billingCats)})
 ${sql_helper.buildDynamicWhere([
   `SO.vbtyp_v IN (${sql_helper.formatFilterArray(precedingCats)})`,
   `SO.vbtyp_n IN (${sql_helper.formatFilterArray(deliveryCats)})`,
-  `Deliveries.vbtyp_n IN (${sql_helper.formatFilterArray(billingCats)})`,
   incremental.getFilter(ctx, ["SO", "Deliveries"])
 ])}
 `,

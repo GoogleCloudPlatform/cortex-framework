@@ -1,0 +1,65 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Custom Conversational Analytics agent settings.
+# Reference it from <config_path>:
+#   conversationalAnalytics.agents[].agentSettings: "agents/<agent_name>/agent_settings.yaml"  # relative to config/
+# Keys, constraints and defaults: references/agent_settings_reference.md
+# Replace every <...> value. Remove optional blocks you do not need.
+
+displayName: "<Agent display name>"            # optional if displayName is set on the config entry
+description: >                                  # required, 1-1024 characters
+  <What the agent answers, for whom, and on which data products.>
+
+labels:                                         # optional; lowercase keys and values
+  line_of_business: "<lob>"
+
+dataProducts:                                   # required, at least one enabled product
+  - id: <product_module_id>                     # moduleId (or an unambiguous module name)
+    includeTables:                              # optional; enabled tables of that product only
+      - <table_name>
+
+systemInstruction: "system_instruction.md"      # path relative to this file (or use inlineSystemInstruction)
+
+schemaRelationships:                            # optional; keys from cached primary keys / compiled SQL only
+  - leftTable:
+      dataProduct: <product_module_id>
+      table: <left_table>
+      columns: ["<key_column_1>", "<key_column_2>"]
+    rightTable:
+      dataProduct: <product_module_id>
+      table: <right_table>
+      columns: ["<key_column_1>", "<key_column_2>"]
+    confidenceScore: 1.0
+
+glossaryTerms:                                  # optional
+  - displayName: "<Business term or KPI>"
+    description: >
+      <Definition, including the table and columns that implement it.>
+    labels: ["<tag>"]
+
+goldenQueries:                                  # optional; questions become starter prompts in Gemini
+  - question: "<Natural-language question>"
+    sql: "golden_queries/<query_name>.sql"      # path relative to this file (or use inlineSql)
+    # In the SQL file, reference tables as
+    #   `{<product_module_id>.project_id}.{<product_module_id>.dataset_id}.<table_name>`
+    # and parameters as @<parameter_name>.
+    parameters:
+      - name: <parameter_name>
+        dataType: STRING
+        description: "<What the parameter means and an example value.>"
+
+options:
+  enablePythonAnalysis: false                   # default false
+  maxBilledBytes: 10737418240                   # default 10 GiB; max 500000000000

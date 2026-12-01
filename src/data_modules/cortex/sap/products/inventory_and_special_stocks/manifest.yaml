@@ -17,21 +17,31 @@ description: This data product includes information about SAP inventory and spec
   (MM), Sales and Distribution (SD) module in the Supply Chain, Sales domain in SAP
   ECC. The Inventory & Special Stocks data product provides detailed
   insights into specialized stock types and customer/vendor allocations within the
-  supply chain. It consolidates sales order stock, customer-consigned/special stocks,
-  and vendor-managed special stocks.
+  supply chain. It consolidates storage location stock, sales order stock, customer-consigned/special
+  stocks, and vendor-managed special stocks.
 category: source_aligned_product
-type: inventory_and_special_stocks
 dependencies:
   sapModule:
     supportedVersions:
     - ecc
     tables:
       ecc:
-      - mska
-      - msfd
+      - makt
+      - mard
       - mkol
-      - mslb
-      - t148t
+      - msfd
+      - mska
       - msku
+      - mslb
+      - t001l
+      - t001w
+      - t148t
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business:
+  - sales
+  - supply_chain
+  sap_module:
+  - sap_mm
+  - sap_sd

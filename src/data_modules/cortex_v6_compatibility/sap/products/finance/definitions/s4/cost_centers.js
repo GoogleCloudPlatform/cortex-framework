@@ -18,31 +18,39 @@
 // ___TABLE_CONFIG___
 
 const moduleConfig = config.product[moduleContext.moduleId];
+const clientHelper = require("includes/cortex_v6_compatibility_client.js");
+const mandt = clientHelper.getSapClient(moduleConfig);
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const costCenterHierarchySubclass = moduleConfig.moduleSettings?.costCenterHierarchySubclass || 'A000';
 
+const materializationType = tableConfig.materializationType || "view";
+
 const publishConfig = publish_config.getPublishConfig(
-  "view",
+  materializationType,
   tableConfig,
   moduleConfig,
   []
 );
 
-publish("cost_centers", { ...publishConfig, name: "cost_centers" }).query(
+publisher.publish("cost_centers", publishConfig).query(
   (ctx) => `
-WITH RECURSIVE sethanahier AS (
+-- SETHANAHIER0101 (S/4HANA), key MANDT, SETCLASS, SUBCLASS, HIERBASE, SUCC, stores hierarchy
+-- nodes with SUCC < 0, SETNAME and HLEVEL = depth (root: SUCC = -1, HLEVEL = 0) and value rows with
+-- SUCC > 0, HLEVEL = 0, an empty SETNAME and VALUE_FROM/VALUE_TO. PRED is the SUCC of the parent
+-- node. The root node is not output: its children (nodes and centers) have parent = NULL.
+-- A center gets level = parent node level + 1; the ancestor walk follows PRED -> SUCC.
+WITH RECURSIVE hierarchy_nodes AS (
   SELECT
     child.mandt,
     child.setclass,
     child.subclass,
     child.hierbase AS hiername,
+    child.succ,
+    parent.succ AS parent_succ,
     child.setname AS node,
     parent.setname AS parent,
-    child.hlevel AS level,
-    child.succ,
-    FALSE AS isleafnode,
-    CAST(NULL AS STRING) AS value_from,
-    CAST(NULL AS STRING) AS value_to
+    child.hlevel AS level
   FROM
     ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 'sethanahier0101')} AS child
   LEFT JOIN
@@ -54,39 +62,46 @@ WITH RECURSIVE sethanahier AS (
     AND child.pred = parent.succ
     AND parent.hlevel != 0
   WHERE
-    child.mandt = '${moduleConfig.sources.sapModule.mandt}'
+    child.mandt = '${mandt}'
     AND child.setclass = '0101'
     AND child.subclass = '${costCenterHierarchySubclass}'
     AND child.hlevel != 0
+),
 
-  UNION ALL
-
-  SELECT
-    h.mandt,
-    h.setclass,
-    h.subclass,
-    h.hiername,
+hierarchy_leaves AS (
+  SELECT DISTINCT
+    value_row.mandt,
+    value_row.setclass,
+    value_row.subclass,
+    value_row.hierbase AS hiername,
+    IF(parent.hlevel = 0, CAST(NULL AS INT64), parent.succ) AS parent_succ,
     c.kostl AS node,
-    h.node AS parent,
-    h.level,
-    CAST(NULL AS INT64) AS succ,
-    TRUE AS isleafnode,
-    h.value_from,
-    h.value_to
+    IF(parent.hlevel = 0, CAST(NULL AS STRING), parent.setname) AS parent,
+    parent.hlevel + 1 AS level
   FROM
-    sethanahier AS h
-  CROSS JOIN
+    ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 'sethanahier0101')} AS value_row
+  INNER JOIN
+    ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 'sethanahier0101')} AS parent
+    ON value_row.mandt = parent.mandt
+    AND value_row.setclass = parent.setclass
+    AND value_row.subclass = parent.subclass
+    AND value_row.hierbase = parent.hierbase
+    AND value_row.pred = parent.succ
+  INNER JOIN
     ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 'csks')} AS c
+    ON value_row.mandt = c.mandt
+    AND value_row.subclass = c.kokrs
+    -- SAP stores initial CHAR values as blanks; a blank VALUE_TO means a single value.
+    AND c.kostl BETWEEN TRIM(value_row.value_from)
+      AND COALESCE(NULLIF(TRIM(value_row.value_to), ''), TRIM(value_row.value_from))
   WHERE
-    h.mandt = '${moduleConfig.sources.sapModule.mandt}'
-    AND h.setclass = '0101'
-    AND h.subclass = '${costCenterHierarchySubclass}'
-    AND h.value_from IS NOT NULL
-    AND h.succ != -1
-    AND c.mandt = '${moduleConfig.sources.sapModule.mandt}'
-    AND c.kokrs = '${costCenterHierarchySubclass}'
+    value_row.mandt = '${mandt}'
+    AND value_row.setclass = '0101'
+    AND value_row.subclass = '${costCenterHierarchySubclass}'
+    AND value_row.hlevel = 0
+    AND value_row.succ > 0
+    AND COALESCE(TRIM(value_row.value_from), '') != ''
     AND c.datbi >= '9999-12-31'
-    AND c.kostl BETWEEN h.value_from AND h.value_to
 ),
 
 cost_center_parents AS (
@@ -95,15 +110,14 @@ cost_center_parents AS (
     setclass,
     subclass,
     hiername,
+    parent_succ,
     parent,
     node,
     node AS costcenter,
     level,
-    isleafnode
+    TRUE AS isleafnode
   FROM
-    sethanahier
-  WHERE
-    isleafnode
+    hierarchy_leaves
 
   UNION ALL
 
@@ -112,21 +126,22 @@ cost_center_parents AS (
     h.setclass,
     h.subclass,
     h.hiername,
+    p.parent_succ,
     p.parent,
     p.node,
     h.costcenter,
     p.level,
-    p.isleafnode
+    FALSE AS isleafnode
   FROM
     cost_center_parents AS h
   INNER JOIN
-    sethanahier AS p
+    hierarchy_nodes AS p
     ON
       h.mandt = p.mandt
       AND h.setclass = p.setclass
       AND h.subclass = p.subclass
       AND h.hiername = p.hiername
-      AND h.parent = p.node
+      AND h.parent_succ = p.succ
 )
 
 SELECT DISTINCT

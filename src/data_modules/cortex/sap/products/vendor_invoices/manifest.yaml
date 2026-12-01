@@ -20,7 +20,6 @@ description: This data product includes information about SAP vendor invoices fr
   statuses. Facilitates AP automation auditing, cash discount realization tracking,
   and payment run efficiency modeling.
 category: source_aligned_product
-type: vendor_invoices
 dependencies:
   sapModule:
     supportedVersions:
@@ -33,3 +32,10 @@ dependencies:
       - rseg
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business:
+  - finance
+  - supply_chain
+  sap_module:
+  - sap_fi
+  - sap_mm

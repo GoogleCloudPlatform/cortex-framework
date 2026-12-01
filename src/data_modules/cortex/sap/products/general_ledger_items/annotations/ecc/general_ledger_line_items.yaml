@@ -18,17 +18,17 @@ description: This view is based on SAP ECC Financial Accounting (FI) module in t
   trail for every record.
 fields:
   - name: client_rclnt
-    description: Client, PK
+    description: Client
   - name: fiscal_year_ryear
-    description: Fiscal Year, PK
+    description: Fiscal Year
   - name: document_number_docnr
-    description: Document Number, PK
+    description: Document Number
   - name: ledger_rldnr
-    description: Ledger, PK
+    description: Ledger
   - name: company_code_rbukrs
-    description: Company Code, PK
+    description: Company Code
   - name: line_item_docln
-    description: Line Item, PK
+    description: Line Item
   - name: transaction_activ
     description: Transaction
   - name: transaction_type_rmvct

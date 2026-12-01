@@ -15,7 +15,7 @@
 description: "This view showcases details about languages supported by the system. It has a granularity of language key."
 fields:
   - name: "LanguageKey_SPRAS"
-    description: "Language Key, PK"
+    description: "Language Key"
   - name: "LanguageSpecifications_LASPEZ"
     description: "Language Specifications"
   - name: "DegreeOfTranslationOfLanguage_LAHQ"

@@ -25,7 +25,7 @@ fields:
 - name: "chgnr"
   description: "Change Number"
 - name: "dataaging"
-  description: "Dataaging"
+  description: "Data Filter Value for Data Aging"
 - name: "operation_flag"
   description: "Operation Flag"
 - name: "is_deleted"

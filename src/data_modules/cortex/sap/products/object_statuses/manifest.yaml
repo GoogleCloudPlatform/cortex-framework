@@ -21,7 +21,6 @@ description: This data product includes information about SAP object statuses fr
   the historical and current status of these objects, which is critical for manufacturing,
   controlling, and project system analytics.
 category: source_aligned_product
-type: object_statuses
 dependencies:
   sapModule:
     supportedVersions:
@@ -32,3 +31,12 @@ dependencies:
       - jest
     modulePath: cortex.sap.foundations.sap
 builder: sap_product
+labels:
+  line_of_business:
+  - finance
+  - manufacturing
+  - supply_chain
+  sap_module:
+  - sap_co
+  - sap_pp
+  - sap_ps

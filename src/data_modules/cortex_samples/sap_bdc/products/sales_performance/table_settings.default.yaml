@@ -15,7 +15,25 @@
 sales_performance:
   # incremental and table not supported (BDC delta share)
   materializationType: view
-  bigQueryLabels: []
-  dataformTags: [sap_bdc, dataproduct, sales]
+  bigQueryLabels:
+    - key: line_of_business
+      value: sales
+    - key: sap_module
+      value: sap_sd
+    - key: data_class
+      value: reporting
+  dataformTags: [sap, sap_bdc, cortex_samples, consumption_product, sales, sap_sd, reporting, sales_performance, dataproduct]
   filters:
-    delivery_status_complete: ['C']
+    open_delivery_statuses: ['A', 'B']
+  assertions:
+    enabled: true
+    standardRules:
+      - ruleType: unique_key
+        blocking: false
+      - ruleType: non_null
+        columns: [sales_order, sales_order_item]
+        blocking: false
+    customRules:
+      - name: overdue_delivery_invariants
+        templateFile: overdue_delivery_invariants.sql
+        blocking: false

@@ -17,7 +17,9 @@ This data product exposes the following BigQuery data assets:
 | Data Asset | Description | Source Systems |
 | :--- | :--- | :--- |
 | `cost_centers` | This view is based on SAP S/4HANA or SAP ECC Controlling (CO) module in the Finance domain and provides cost center master definitions from CSKS and CSKT, including valid date ranges, company codes, departments, responsible persons, lock indicators, and multi-lingual names/descriptions, to support corporate spend tracking. The data is captured at the granularity of Client (System), Controlling Area, Cost Center, Valid To, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `profit_centers` | This view is based on SAP S/4HANA or SAP ECC Controlling (CO) module in the Finance domain and provides profit center master definitions from CEPC and CEPCT, including valid date ranges, company codes, segments, responsible persons, lock indicators, and multi-lingual names/descriptions, to enable profit center performance evaluation and segment reporting. The data is captured at the granularity of Client (System), Controlling Area, Profit Center, Valid To, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |### Entity Relationship Diagram (ERD)
+| `profit_centers` | This view is based on SAP S/4HANA or SAP ECC Controlling (CO) module in the Finance domain and provides profit center master definitions from CEPC and CEPCT, including valid date ranges, company codes, segments, responsible persons, lock indicators, and multi-lingual names/descriptions, to enable profit center performance evaluation and segment reporting. The data is captured at the granularity of Client (System), Controlling Area, Profit Center, Valid To, and Language Key, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+
+### Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
@@ -26,14 +28,14 @@ erDiagram
         string controlling_area_kokrs PK
         string cost_center_kostl PK
         date valid_to_datbi PK
-        string language_key_spras PK
+        string language_spras PK
     }
     profit_centers {
         string client_mandt PK
-        string controlling_area_kokrs PK
         string profit_center_prctr PK
-        date valid_to_datbi PK
-        string language_key_spras PK
+        date valid_to_date_datbi PK
+        string controlling_area_kokrs PK
+        string language_spras PK
     }
 ```
 
@@ -82,3 +84,4 @@ This section details the critical engineering and design decisions behind the tr
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 24.06.2026 | Release | Release candidate validation completed. |
+| 17.11.2026 | Bug Fix | Guarded nullable `LEFT JOIN` unique key `language_spras` with `COALESCE(..., '')` and added incremental empty-sentinel cleanup across `cost_centers` and `profit_centers`; existing incremental deployments should run a one-time `--full-refresh` to purge legacy NULL-key rows. |

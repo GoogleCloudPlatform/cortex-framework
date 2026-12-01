@@ -19,9 +19,9 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   (System) and Document Number, ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: document_number_vbeln
-    description: Delivery Document Number, PK
+    description: Delivery Document Number
   - name: created_by_ernam
     description: Name of the Person Who Created the Delivery Document
   - name: creation_time_erzet
@@ -464,25 +464,25 @@ fields:
     description: Handling Unit in Stock Indicator
   - name: goods_movement_status_wbstk
     description: Goods Movement Status
-  - name: header_customer_reserve_status1_suvk01
+  - name: header_customer_reserve_status1_uvk01
     description: Header Customer Reserve Status 1
-  - name: header_customer_reserve_status2_suvk02
+  - name: header_customer_reserve_status2_uvk02
     description: Header Customer Reserve Status 2
-  - name: header_customer_reserve_status3_suvk03
+  - name: header_customer_reserve_status3_uvk03
     description: Header Customer Reserve Status 3
-  - name: header_customer_reserve_status4_suvk04
+  - name: header_customer_reserve_status4_uvk04
     description: Header Customer Reserve Status 4
-  - name: header_customer_reserve_status5_suvk05
+  - name: header_customer_reserve_status5_uvk05
     description: Header Customer Reserve Status 5
-  - name: item_customer_reserve_status1_suvs01
+  - name: item_customer_reserve_status1_uvs01
     description: Item Customer Reserve Status 1
-  - name: item_customer_reserve_status2_suvs02
+  - name: item_customer_reserve_status2_uvs02
     description: Item Customer Reserve Status 2
-  - name: item_customer_reserve_status3_suvs03
+  - name: item_customer_reserve_status3_uvs03
     description: Item Customer Reserve Status 3
-  - name: item_customer_reserve_status4_suvs04
+  - name: item_customer_reserve_status4_uvs04
     description: Item Customer Reserve Status 4
-  - name: item_customer_reserve_status5_suvs05
+  - name: item_customer_reserve_status5_uvs05
     description: Item Customer Reserve Status 5
   - name: total_product_marketability_check_status_total_pcsta
     description: Total Product Marketability Check Status

@@ -22,6 +22,7 @@ const materializationType = tableConfig.materializationType || "incremental";
 const currency = require("includes/currency.js");
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
 
 const publishConfig = publish_config.getPublishConfig(
@@ -35,7 +36,7 @@ const publishConfig = publish_config.getPublishConfig(
   ]
 );
 
-publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
+publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 WITH currency_decimal as (
   ${currency.currencyDecimalShift(ctx.ref(moduleConfig.sources.sapModule.datasetId, "tcurx"))}
@@ -208,8 +209,8 @@ SELECT
   ekpo.nfabd as next_jit_delivery_schedule_transmission_nfabd,
   ekpo.kzbws as valuation_of_special_stock_kzbws,
   ekpo.fabkz as flag_item_relevant_to_jit_delivery_schedules_fabkz,
-  ekpo.j_1aindxp as inflation_index_j_1_aindxp,
-  ekpo.j_1aidatep as inflation_index_date_j_1_aidatep,
+  ekpo.j_1aindxp as inflation_index_j_1aindxp,
+  ekpo.j_1aidatep as inflation_index_date_j_1aidatep,
   ekpo.mprof as manufacturer_part_profile_mprof,
   ekpo.eglkz as outward_delivery_completed_flag_eglkz,
   ekpo.kztlf as stock_transfer_kztlf,

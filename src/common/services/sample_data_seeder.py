@@ -12,112 +12,86 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""Region-specific public GCS parquet sample data loader for BigQuery."""
+
+from __future__ import annotations
+
 import concurrent.futures
+import dataclasses
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 from common.clients import storage
 from common.clients.bq import bigquery
 from common.errors import CortexGcpError
-from common.schemas.config_schema import GlobalConfig, SAPModuleConfig
 
 logger = logging.getLogger(__name__)
+
+
+@dataclasses.dataclass(frozen=True)
+class SeedTarget:
+    """Immutable target coordinate for loading public GCS sample data into BigQuery."""
+
+    gcs_subpath: str
+    project_id: str
+    dataset_id: str
+    label: str
 
 
 class SampleDataSeeder:
     """Provides sample data seeding from region-specific public GCS parquet files."""
 
     _PUBLIC_BUCKET = "cortex-framework-public"
-    _PUBLIC_PREFIX = "demo-sample-data/rel700"
+    _PUBLIC_PREFIX = "demo-sample-data/rel710"
 
-    def __init__(self, global_config: GlobalConfig):
-        """Initializes the SampleDataSeeder.
-
-        Args:
-            global_config: The global configuration object.
-
-        Returns:
-            None
-        """
-        self.global_config = global_config
+    def __init__(self, bq_location: str | None, targets: Sequence[SeedTarget]) -> None:
+        """Initializes the SampleDataSeeder."""
+        self.bq_location = bq_location
+        self.targets: tuple[SeedTarget, ...] = tuple(targets)
         self.bq_client = bigquery.BigQueryManager()
         self.storage_client: storage.StorageManager | None = None
 
     def _get_public_bucket_name(self, location: str) -> str:
-        """Constructs the standardized region-specific public bucket name.
-
-        Args:
-            location: The GCP region or BigQuery location (e.g. 'US', 'us-central1', 'EU').
-
-        Returns:
-            The region-specific public GCS bucket name.
-        """
+        """Constructs the standardized region-specific public bucket name."""
         clean_location = location.strip().lower()
         return f"{self._PUBLIC_BUCKET}-{clean_location}"
 
     def _extract_table_names(self, blobs: Iterable[Any], prefix: str) -> list[str]:
-        """Extracts sorted unique table names from a list of GCS blobs.
-
-        Args:
-            blobs: The list of GCS blob objects.
-            prefix: The GCS folder prefix (e.g. 'demo-sample-data/rel700/sap/s4').
-
-        Returns:
-            A sorted list of unique table names.
-        """
+        """Extracts sorted unique table names from a list of GCS blobs."""
         table_names = set()
-        prefix_len = len(prefix.strip("/")) + 1
+        normalized_prefix = f"{prefix.strip('/')}/"
+        prefix_len = len(normalized_prefix)
         for blob in blobs:
-            # blob.name looks like: {prefix}/{table_name}/xxx.parquet
+            if not blob.name.startswith(normalized_prefix):
+                continue
             relative_name = blob.name[prefix_len:]
             if "/" in relative_name:
                 table_name = relative_name.split("/")[0]
-                table_names.add(table_name)
-        return sorted(list(table_names))
+                if table_name:
+                    table_names.add(table_name)
+        return sorted(table_names)
 
     def seed_sample_data(self) -> bool:
         """Seeds sample data directly from the region-specific public bucket to BigQuery."""
-        bq_location = self.global_config.data.big_query_location
-        if not bq_location:
+        if not self.bq_location or not self.bq_location.strip():
             raise CortexGcpError(
-                "BigQuery location is not configured in GlobalConfig.",
+                "BigQuery location is not configured.",
                 hint="Specify --bigquery_location in demo arguments or config.",
             )
 
-        public_bucket = self._get_public_bucket_name(bq_location)
+        public_bucket = self._get_public_bucket_name(self.bq_location)
         storage_client = self.storage_client or storage.StorageManager()
 
-        foundation_mods = getattr(self.global_config.data.modules, "foundation", [])
-        product_mods = getattr(self.global_config.data.modules, "product", [])
-        all_modules = list(foundation_mods) + list(product_mods)
         all_successful = True
         loaded_datasets: set[tuple[str, str]] = set()
 
-        for module in all_modules:
-            ds_id = getattr(module, "data_source_id", None)
-            if not module.enabled or not ds_id:
-                continue
-
-            source_config = self.global_config.get_dataset(ds_id)
-            if not source_config:
-                logger.error("Failed to resolve data source %s", ds_id)
-                all_successful = False
-                continue
-
-            dest_project = source_config.project_id
-            dest_dataset = source_config.dataset_id
-            module_path = module.module_path
-            sap_version = "s4"  # Default to s4 if not specified
-            if isinstance(module, SAPModuleConfig):
-                sap_version = module.module_settings.sap_version
-
-            if module.module_type != "sap":
-                logger.warning("Module type %s not supported for GCS seeding.", module_path)
-                continue
-
-            if not dest_project or not dest_dataset:
-                logger.error("Destination project or dataset not fully configured.")
+        for target in self.targets:
+            clean_subpath = target.gcs_subpath.strip("/")
+            dest_project = target.project_id
+            dest_dataset = target.dataset_id
+            if not clean_subpath or not dest_project or not dest_dataset:
+                logger.error("Destination project, dataset, or GCS subpath not fully configured.")
                 all_successful = False
                 continue
 
@@ -130,10 +104,9 @@ class SampleDataSeeder:
                 )
                 continue
 
-            source_prefix = f"{self._PUBLIC_PREFIX}/sap/{sap_version}"
-
+            source_prefix = f"{self._PUBLIC_PREFIX}/{clean_subpath}"
             try:
-                blobs = list(storage_client._client.list_blobs(public_bucket, prefix=source_prefix))
+                blobs = list(storage_client.list_blobs(public_bucket, prefix=f"{source_prefix}/"))
                 tables_to_load = self._extract_table_names(blobs, prefix=source_prefix)
             except Exception as list_err:
                 logger.error(
@@ -158,8 +131,9 @@ class SampleDataSeeder:
                 )
 
             logger.info(
-                "Loading %d dynamically discovered SAP tables from %s into BigQuery...",
+                "Loading %d dynamically discovered %s tables from %s into BigQuery...",
                 len(tables_to_load),
+                target.label,
                 public_bucket,
             )
 
@@ -190,3 +164,6 @@ class SampleDataSeeder:
                 loaded_datasets.add(dataset_key)
 
         return all_successful
+
+
+__all__ = ("SampleDataSeeder", "SeedTarget")

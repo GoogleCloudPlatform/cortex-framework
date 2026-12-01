@@ -19,17 +19,21 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const publish_config = require("includes/publish_config.js");
+const publisher = require("includes/publisher.js");
 const finance = require("includes/finance.js");
 const currencyHelper = require("includes/cortex_v6_compatibility_currency.js");
+const receivables = require("includes/cortex_v6_compatibility_receivables.js");
+
+const materializationType = tableConfig.materializationType || "view";
 
 const publishConfig = publish_config.getPublishConfig(
-  "view",
+  materializationType,
   tableConfig,
   moduleConfig,
   []
 );
 
-publish("accounting_documents", { ...publishConfig, name: "AccountingDocuments" }).query(
+publisher.publish("accounting_documents", publishConfig).query(
   (ctx) => `
 (WITH currency_decimal AS (
   ${currencyHelper.getCurrencyDecimalCTE(ctx, moduleConfig.sources.sapModule.datasetId)}
@@ -385,8 +389,9 @@ BSEG AS (
       END AS PENFC
     FROM
       ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 'bseg')}
-  )
+  ),
 
+AccountingDocumentItems AS (
 SELECT
   BKPF.MANDT AS Client_MANDT,
   BKPF.BUKRS AS CompanyCode_BUKRS,
@@ -426,7 +431,8 @@ SELECT
   BKPF.AWTYP AS ReferenceProcedure_AWTYP,
   BKPF.AWKEY AS ObjectKey_AWKEY,
   BKPF.FIKRS AS FinancialManagementArea_FIKRS,
-  BKPF.HWAER AS LocalCurrency_HWAER,
+  -- Company code currency (T001-WAERS) when BKPF-HWAER is not filled.
+  COALESCE(NULLIF(TRIM(BKPF.HWAER), ''), T001.WAERS) AS LocalCurrency_HWAER,
   BKPF.HWAE2 AS CurrencyKeyOfSecondLocalCurrency_HWAE2,
   BKPF.HWAE3 AS CurrencyKeyOfThirdLocalCurrency_HWAE3,
   BKPF.KURS2 AS ExchangeRateForTheSecondLocalCurrency_KURS2,
@@ -854,48 +860,21 @@ SELECT
   --BSEG.H_BLART AS DocumentType_BLART,
   --BSEG.H_BLDAT AS DocumentDateInDocument_BLDAT,
   --BSEG.H_BSTAT AS DocumentStatus_BSTAT,
-  IF(BSEG.UMSKZ = 'D', BSEG.DMBTR, 0) AS WrittenOffAmount_DMBTR,
-  IF(BSEG.UMSKZ = 'D', BSEG.DMBTR, 0) AS BadDebt_DMBTR,
+  CAST(IF(BSEG.UMSKZ = 'D', COALESCE(BSEG.DMBTR * TCURXHWAER.CURRFIX, BSEG.DMBTR), 0) AS NUMERIC) AS WrittenOffAmount_DMBTR,
+  CAST(IF(BSEG.UMSKZ = 'D', COALESCE(BSEG.DMBTR * TCURXHWAER.CURRFIX, BSEG.DMBTR), 0) AS NUMERIC) AS BadDebt_DMBTR,
   CAST(IF(BSEG.AUGDT IS NULL, COALESCE(BSEG.DMBTR * TCURXHWAER.CURRFIX, BSEG.DMBTR), 0) AS NUMERIC) AS AmountInLocalCurrencyClearingDate_DMBTR,
   ${finance.netDueDate('BSEG.KOART', 'BSEG.ZFBDT', 'BKPF.BLDAT', 'BSEG.SHKZG', 'BSEG.REBZG', 'BSEG.ZBD3T', 'BSEG.ZBD2T', 'BSEG.ZBD1T')} AS NetDueDateCalc,
   ${finance.dueDateForCashDiscount1('BSEG.KOART', 'BSEG.ZFBDT', 'BKPF.BLDAT', 'BSEG.SHKZG', 'BSEG.REBZG', 'BSEG.ZBD3T', 'BSEG.ZBD2T', 'BSEG.ZBD1T')} AS Sk1DtCalc,
-  ${finance.dueDateForCashDiscount2('BSEG.KOART', 'BSEG.ZFBDT', 'BKPF.BLDAT', 'BSEG.SHKZG', 'BSEG.REBZG', 'BSEG.ZBD3T', 'BSEG.ZBD2T', 'BSEG.ZBD1T')} AS Sk2DtCalc,
-  IF(
-    BKPF.BUDAT < CURRENT_DATE() AND ${finance.netDueDate('BSEG.KOART', 'BSEG.ZFBDT', 'BKPF.BLDAT', 'BSEG.SHKZG', 'BSEG.REBZG', 'BSEG.ZBD3T', 'BSEG.ZBD2T', 'BSEG.ZBD1T')} > CURRENT_DATE()
-    AND BSEG.AUGDT IS NULL, BSEG.DMBTR, 0
-  ) AS OpenAndNotDue,
-  IF(
-    BKPF.BUDAT < CURRENT_DATE() AND BSEG.AUGDT > ${finance.netDueDate('BSEG.KOART', 'BSEG.ZFBDT', 'BKPF.BLDAT', 'BSEG.SHKZG', 'BSEG.REBZG', 'BSEG.ZBD3T', 'BSEG.ZBD2T', 'BSEG.ZBD1T')}
-    AND BSEG.AUGDT IS NOT NULL, BSEG.DMBTR, 0
-  ) AS ClearedAfterDueDate,
-  IF(
-    BKPF.BUDAT < CURRENT_DATE() AND BSEG.AUGDT <= ${finance.netDueDate('BSEG.KOART', 'BSEG.ZFBDT', 'BKPF.BLDAT', 'BSEG.SHKZG', 'BSEG.REBZG', 'BSEG.ZBD3T', 'BSEG.ZBD2T', 'BSEG.ZBD1T')}
-    AND BSEG.AUGDT IS NOT NULL, BSEG.DMBTR, 0
-  ) AS ClearedOnOrBeforeDueDate,
-
-  IF(
-    BKPF.BUDAT < CURRENT_DATE() AND ${finance.netDueDate('BSEG.KOART', 'BSEG.ZFBDT', 'BKPF.BLDAT', 'BSEG.SHKZG', 'BSEG.REBZG', 'BSEG.ZBD3T', 'BSEG.ZBD2T', 'BSEG.ZBD1T')} < CURRENT_DATE()
-    AND BSEG.AUGDT IS NULL, BSEG.DMBTR, 0
-  ) AS OpenAndOverdue,
-
-  --The calculation will give positive DoubtfulReceivables(amount) for the items which are due more than 90 days from the key date.
-  IF(
-    BKPF.BUDAT < CURRENT_DATE() AND (DATE_DIFF(CURRENT_DATE(), ${finance.netDueDate('BSEG.KOART', 'BSEG.ZFBDT', 'BKPF.BLDAT', 'BSEG.SHKZG', 'BSEG.REBZG', 'BSEG.ZBD3T', 'BSEG.ZBD2T', 'BSEG.ZBD1T')}, DAY) > 90)
-    AND BSEG.AUGDT IS NULL, BSEG.DMBTR, 0
-  ) AS DoubtfulReceivables,
-
-  --The calculation will give positive DaysInArrear for the late payment and negative when expected on time.
-  DATE_DIFF(CURRENT_DATE(), ${finance.netDueDate('BSEG.KOART', 'BSEG.ZFBDT', 'BKPF.BLDAT', 'BSEG.SHKZG', 'BSEG.REBZG', 'BSEG.ZBD3T', 'BSEG.ZBD2T', 'BSEG.ZBD1T')}, DAY)
-    AS DaysInArrear,
-
-  IF(bseg.koart = 'D' AND bseg.augdt IS NULL AND bkpf.budat < CURRENT_DATE(), bseg.dmbtr, 0) AS AccountsReceivable,
-  IF(bseg.koart = 'D' AND bkpf.budat < CURRENT_DATE() AND bseg.xumsw = 'X', bseg.dmbtr, 0) AS Sales
+  ${finance.dueDateForCashDiscount2('BSEG.KOART', 'BSEG.ZFBDT', 'BKPF.BLDAT', 'BSEG.SHKZG', 'BSEG.REBZG', 'BSEG.ZBD3T', 'BSEG.ZBD2T', 'BSEG.ZBD1T')} AS Sk2DtCalc
 FROM BSEG AS BSEG
 INNER JOIN ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 'bkpf')} AS BKPF
   ON BSEG.MANDT = BKPF.MANDT
     AND BSEG.BUKRS = BKPF.BUKRS
     AND BSEG.GJAHR = BKPF.GJAHR
     AND BSEG.BELNR = BKPF.BELNR
+LEFT JOIN ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 't001')} AS T001
+  ON BKPF.MANDT = T001.MANDT
+    AND BKPF.BUKRS = T001.BUKRS
 -- Joining to this table(currency_decimal) is necesssary to fix the decimal place of
 -- amounts for non-decimal-based currencies. SAP stores these amounts
 -- offset by a factor  of 1/100 within the system (FYI this gets
@@ -907,7 +886,7 @@ INNER JOIN ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 'bkpf')} AS BKPF
 LEFT JOIN currency_decimal AS TCURXWAERS
   ON BKPF.WAERS = TCURXWAERS.CURRKEY
 LEFT JOIN currency_decimal AS TCURXHWAER
-  ON BKPF.HWAER = TCURXHWAER.CURRKEY
+  ON COALESCE(NULLIF(TRIM(BKPF.HWAER), ''), T001.WAERS) = TCURXHWAER.CURRKEY
 LEFT JOIN currency_decimal AS TCURXHWAE2
   ON BKPF.HWAE2 = TCURXHWAE2.CURRKEY
 LEFT JOIN currency_decimal AS TCURXHWAE3
@@ -917,6 +896,12 @@ LEFT JOIN currency_decimal AS TCURXPSWSL
 LEFT JOIN ${ctx.ref(moduleConfig.sources.sapMasterData.datasetId, 'calendar_date_dim')} AS CalendarDateDimension_H_BUDAT
   ON BKPF.BUDAT = CalendarDateDimension_H_BUDAT.Date
 LEFT JOIN ${ctx.ref(moduleConfig.sources.sapMasterData.datasetId, 'calendar_date_dim')} AS CalendarDateDimension_BLDAT
-  ON BKPF.BLDAT = CalendarDateDimension_BLDAT.Date)
+  ON BKPF.BLDAT = CalendarDateDimension_BLDAT.Date
+)
+
+SELECT
+  AccountingDocumentItems.*,
+  ${receivables.receivableKeyFigures('AccountingDocumentItems')}
+FROM AccountingDocumentItems)
 `
 );

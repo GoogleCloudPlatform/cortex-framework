@@ -20,9 +20,9 @@ description: This view is based on SAP S/4HANA or SAP ECC Financial Accounting (
   every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: country_key_land1
-    description: Country Key, PK
+    description: Country Key
   - name: international_dialing_code_for_telephonefax_teleffrom
     description: International Dialling Code for Telephone/Fax
   - name: country_telephonefax_dialling_code_telefto

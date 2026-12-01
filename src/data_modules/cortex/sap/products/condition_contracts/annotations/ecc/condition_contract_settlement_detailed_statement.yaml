@@ -21,23 +21,23 @@ description: This view is based on SAP S/4HANA or SAP ECC Sales and Distribution
   trail for every record.
 fields:
   - name: client_mandt
-    description: Client (Mandant), PK
+    description: Client (Mandant)
   - name: condition_contract_num
-    description: Condition Contract, PK
+    description: Condition Contract
   - name: document_wbeln
-    description: Document, PK
+    description: Document
   - name: item_posnr
-    description: Item, PK
+    description: Item
   - name: document_type_business_volume_doc_type
-    description: Document Type Business Volume, PK
+    description: Document Type Business Volume
   - name: document_id_business_volume_doc_id
-    description: Document Id Business Volume, PK
+    description: Document Id Business Volume
   - name: document_id_business_volume_2_doc_id2
-    description: Document Id Business Volume 2, PK
+    description: Document Id Business Volume 2
   - name: document_id_business_volume_3_doc_id3
-    description: Document Id Business Volume 3, PK
+    description: Document Id Business Volume 3
   - name: document_item_business_volume_doc_item
-    description: Document Item Business Volume, PK
+    description: Document Item Business Volume
   - name: date_for_settlement_bv_date
     description: Date for Settlement
   - name: quantity_menge
