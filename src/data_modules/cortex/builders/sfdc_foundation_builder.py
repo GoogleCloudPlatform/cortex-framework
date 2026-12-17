@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -230,6 +231,12 @@ publisher.publish(
     {% if partition %}
     partition: {{ partition | tojson(indent=4) }},
     {% endif %}
+    {% if update_partition_filter_js %}
+    updatePartitionFilter: {{ update_partition_filter_js }},
+    {% endif %}
+    {% if lookback_minutes is not none %}
+    lookbackMinutes: {{ lookback_minutes | tojson }},
+    {% endif %}
     {% if cluster %}
     cluster: {{ cluster | tojson(indent=4) }},
     {% endif %}
@@ -250,6 +257,9 @@ publisher.publish(
     keys: {{ keys | tojson }},
     watermarkColumn: {{ watermark_column | tojson }},
     isCdc: {{ is_cdc | tojson }},
+    {% if lookback_minutes is not none %}
+    lookbackMinutes: {{ lookback_minutes | tojson }},
+    {% endif %}
   })
 );
 {% if assertions and assertions.get("enabled") is not false %}
@@ -304,6 +314,13 @@ def _render_data_foundation_js(
         column_types,
         target_name,
     )
+    update_partition_filter = FoundationBuilder.resolve_partition_pruning(
+        table_config,
+        target_name,
+        column_types=column_types,
+        default_lookback_minutes=10,
+    )
+    lookback_minutes = FoundationBuilder.resolve_lookback_minutes(table_config, target_name)
     # Always resolved from the settings, so that the cluster columns are checked against the
     # source schema even when the caller passes the serialized details.
     checked_cluster = FoundationBuilder.resolve_cluster_details(
@@ -333,6 +350,10 @@ def _render_data_foundation_js(
         column_descriptions=col_desc_dict,
         base_table=base_table,
         partition=partition_details,
+        update_partition_filter_js=(
+            json.dumps(update_partition_filter) if update_partition_filter is not None else None
+        ),
+        lookback_minutes=lookback_minutes,
         cluster=resolved_cluster,
         labels=labels,
         watermark_column=watermark_column,

@@ -1030,6 +1030,40 @@ test("buildZeroFailOpenIncrementalRefreshSql evolves STRUCT and ARRAY<STRUCT> su
     "DELETE FROM `proj.ds.int_tbl` WHERE `customer_id` IS NOT NULL OR `customer_id` IS NULL;"
   );
 
+  // Ingestion-time _PARTITIONTIME qualifies with target alias T in MERGE/UPDATE and stays unqualified in DELETE
+  const ingestionMergeSql = security_helper.buildZeroFailOpenIncrementalRefreshSql(
+    "`proj.ds.ingested_tbl`",
+    "SELECT id FROM `proj.raw.src`",
+    "SELECT id FROM `proj.raw.src`",
+    {
+      uniqueKey: ["id"],
+      bigquery: {
+        partitionBy: "_PARTITIONTIME",
+        requirePartitionFilter: true,
+      },
+      security: {
+        rowAccessPolicies: [
+          { name: "ing_rls", grantees: ["group:readers@example.com"], filterPredicate: "TRUE" },
+        ],
+      },
+    },
+    ctx,
+    [],
+    []
+  );
+  assert.ok(
+    ingestionMergeSql.includes("AND (T._PARTITIONTIME IS NOT NULL OR T._PARTITIONTIME IS NULL)"),
+    "governed MERGE ON must qualify _PARTITIONTIME with T. to avoid ambiguity"
+  );
+  assert.equal(
+    security_helper.buildDeleteAllRowsSql(
+      "`proj.ds.ingested_tbl`",
+      { partitionBy: "_PARTITIONTIME", requirePartitionFilter: true },
+      null
+    ),
+    "DELETE FROM `proj.ds.ingested_tbl` WHERE _PARTITIONTIME IS NOT NULL OR _PARTITIONTIME IS NULL;"
+  );
+
   // Governed table / cortex_full_refresh path wraps DECLARE-bearing postOps in BEGIN ... END;
   const tableDeclarePostSql = security_helper.buildZeroFailOpenTableRefreshSql(
     "`proj.ds.tbl_post`",

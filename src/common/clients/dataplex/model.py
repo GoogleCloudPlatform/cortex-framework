@@ -26,6 +26,8 @@ class DataProductInfo:
           "projects/{project_id}/locations/{location_id}/dataProducts/{data_product_id}".
         display_name: The display name of the Data Product.
         description: The description of the Data Product.
+        documentation: Optional documentation reference for the Data Product, excluded from
+          equality and hashing because the Dataplex ``DataProduct`` resource does not persist it.
         owner_emails: A tuple of email addresses of the owners of the Data Product.
         labels: The labels of the Data Product.
     """
@@ -37,7 +39,7 @@ class DataProductInfo:
     owner_emails: tuple[str, ...]
     labels: Mapping[str, str] = field(default_factory=dict, compare=False, hash=False)
     description: str | None = None
-    documentation: str | None = None
+    documentation: str | None = field(default=None, compare=False, hash=False)
 
     # Adding canonicalization logic to faciliate comparisons between DataProductInfo objects
     def __post_init__(self) -> None:

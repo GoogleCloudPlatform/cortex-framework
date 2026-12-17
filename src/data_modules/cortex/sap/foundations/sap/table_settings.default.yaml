@@ -42,6 +42,18 @@ s4:
     - key: sap_module
       value: sap_fi
     dataformTags: [sap, foundation, finance, sap_fi, daily]
+    assertions:
+      # Opt-in for S/4HANA high-churn statistical asset document line items:
+      # unique_key always scans the full table (pruning is unsafe for uniqueness
+      # and rejected with target.partitionPruning). Enable via a custom
+      # foundation tableSettings file (note: replaces table_settings.default.yaml
+      # as a whole, not merged per table) only when accepting the full-table scan
+      # cost (note: adding partitionDetails requires --vars='cortex_full_refresh=faat_doc_it').
+      enabled: false
+      standardRules:
+        # Omitting columns inherits primary keys from DD03L or source.keys.
+        - ruleType: unique_key
+          blocking: false
 - source:
     tableName: faat_plan_values
   target:
@@ -150,6 +162,19 @@ s4:
     - key: sap_module
       value: sap_mm
     dataformTags: [sap, foundation, supply_chain, sap_mm, hourly]
+    assertions:
+      # Opt-in for S/4HANA hourly material document line items: unique_key
+      # always scans the full table over DD03L keys (pruning is unsafe for
+      # uniqueness and rejected with target.partitionPruning). Enable via a
+      # custom foundation tableSettings file (note: replaces
+      # table_settings.default.yaml as a whole, not merged per table) only when
+      # accepting the full-table scan cost (note: adding partitionDetails
+      # requires --vars='cortex_full_refresh=matdoc').
+      enabled: false
+      standardRules:
+        # Omitting columns inherits primary keys from DD03L or source.keys.
+        - ruleType: unique_key
+          blocking: false
 - source:
     tableName: prcd_elements
   target:
@@ -490,6 +515,12 @@ common:
     - key: sap_module
       value: sap_co
     dataformTags: [sap, foundation, finance, sap_co, daily]
+    assertions:
+      enabled: true
+      standardRules:
+        # Omitting columns inherits primary keys from DD03L or source.keys.
+        - ruleType: unique_key
+          blocking: false
 - source:
     tableName: bpvg
   target:
@@ -600,6 +631,19 @@ common:
     - key: sap_module
       value: sap_co
     dataformTags: [sap, foundation, finance, sap_co, daily]
+    assertions:
+      # Opt-in for ECC/S4 unpartitioned daily CO commitment line items:
+      # unique_key runs a daily full-table GROUP BY scan (pruning is unsafe for
+      # uniqueness and rejected with target.partitionPruning). Enable via a
+      # custom foundation tableSettings file (note: replaces
+      # table_settings.default.yaml as a whole, not merged per table) only when
+      # accepting the full-table scan cost (note: adding partitionDetails
+      # requires --vars='cortex_full_refresh=cooi').
+      enabled: false
+      standardRules:
+        # Omitting columns inherits primary keys from DD03L or source.keys.
+        - ruleType: unique_key
+          blocking: false
 - source:
     tableName: cosp
   target:
@@ -1616,6 +1660,12 @@ common:
     - key: sap_module
       value: sap_co
     dataformTags: [sap, foundation, finance, sap_co, yearly]
+    assertions:
+      enabled: true
+      standardRules:
+        # Omitting columns inherits primary keys from DD03L or source.keys.
+        - ruleType: unique_key
+          blocking: false
 - source:
     tableName: tspa
   target:

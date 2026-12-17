@@ -45,6 +45,7 @@ def test_sdk_core_plugin_types_and_helpers_present() -> None:
         "VersionedProductBuilder",
         "ModuleVariant",
         "ParityConversion",
+        "PartitionPruning",
         "PluginOverrides",
         "ProductTableSettingsBase",
         "ResolvedWorkspace",

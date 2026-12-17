@@ -25,7 +25,7 @@ ecc:
     dataformTags: [sap, sales, supply_chain, sap_sd, sap_mm,
         source_aligned_product, masterdata, monthly]
   flattened_product_hierarchies:
-    materializationType: incremental
+    materializationType: table
     bigQueryLabels:
     - key: line_of_business
       value: sales
@@ -48,7 +48,7 @@ s4:
     dataformTags: [sap, sales, supply_chain, sap_sd, sap_mm,
         source_aligned_product, masterdata, monthly]
   flattened_product_hierarchies:
-    materializationType: incremental
+    materializationType: table
     bigQueryLabels:
     - key: line_of_business
       value: sales

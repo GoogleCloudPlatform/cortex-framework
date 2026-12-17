@@ -97,7 +97,7 @@ unioned_valuation AS (
     ON mbewh.mandt = mbew_check.mandt
     AND mbewh.matnr = mbew_check.matnr
     AND mbewh.bwkey = mbew_check.bwkey
-    AND mbewh.bwtar = mbew_check.bwtar
+    AND COALESCE(mbewh.bwtar, '') = COALESCE(mbew_check.bwtar, '')
     AND mbewh.lfgja = mbew_check.lfgja
     AND mbewh.lfmon = mbew_check.lfmon
   LEFT JOIN ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "t001k")} AS t001k

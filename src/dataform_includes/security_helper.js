@@ -961,43 +961,7 @@ function buildAlterTableMetadataAndTagsSql(targetTableExpr, options) {
  * @returns {string} Backticked column identifier, `_PARTITIONDATE`/`_PARTITIONTIME`, or `""`.
  */
 function extractPartitionFilterColumn(bigqueryConfig, partitionDetails) {
-  const bq = bigqueryConfig && typeof bigqueryConfig === "object" ? bigqueryConfig : {};
-  const rawExpr = typeof bq.partitionBy === "string" ? bq.partitionBy.trim() : "";
-  if (rawExpr) {
-    const upperExpr = rawExpr.toUpperCase();
-    if (upperExpr === "_PARTITIONDATE" || upperExpr === "_PARTITIONTIME") {
-      return upperExpr;
-    }
-    const bareMatch = rawExpr.match(/^`?([A-Za-z_][A-Za-z0-9_]*)`?$/);
-    if (bareMatch) {
-      return `\`${bareMatch[1]}\``;
-    }
-    const fnMatch = rawExpr.match(
-      /^(?:DATE|DATETIME|TIMESTAMP|DATE_TRUNC|DATETIME_TRUNC|TIMESTAMP_TRUNC|RANGE_BUCKET)\s*\(\s*(?:CAST\s*\(\s*)?`?([A-Za-z_][A-Za-z0-9_]*)`?/i
-    );
-    if (fnMatch) {
-      const colToken = fnMatch[1];
-      if (
-        colToken.toUpperCase() === "_PARTITIONDATE" ||
-        colToken.toUpperCase() === "_PARTITIONTIME"
-      ) {
-        return colToken.toUpperCase();
-      }
-      return `\`${colToken}\``;
-    }
-  }
-  const pd = partitionDetails && typeof partitionDetails === "object" ? partitionDetails : null;
-  if (pd) {
-    const rawCol = pd.column || pd.field;
-    if (typeof rawCol === "string" && SAFE_IDENTIFIER_RE.test(rawCol.trim())) {
-      return `\`${rawCol.trim()}\``;
-    }
-    const rawType = String(pd.partitionType || pd.partition_type || pd.type || "").toLowerCase();
-    if (rawType === "ingestion_time") {
-      return "_PARTITIONTIME";
-    }
-  }
-  return "";
+  return sql_helper.extractPartitionFilterColumn(bigqueryConfig, partitionDetails);
 }
 
 /**
@@ -1010,17 +974,10 @@ function extractPartitionFilterColumn(bigqueryConfig, partitionDetails) {
  * @returns {string} SQL boolean predicate (`"<col> IS NOT NULL OR <col> IS NULL"` or `"TRUE"`).
  */
 function buildAllRowsWherePredicate(bigqueryConfig, partitionDetails, tableAlias) {
-  const bq = bigqueryConfig && typeof bigqueryConfig === "object" ? bigqueryConfig : {};
-  const requireFilter = Boolean(
-    bq.requirePartitionFilter ||
-      (partitionDetails &&
-        (partitionDetails.requirePartitionFilter || partitionDetails.require_partition_filter))
-  );
-  if (requireFilter) {
+  if (sql_helper.hasRequirePartitionFilter(bigqueryConfig, partitionDetails)) {
     const partCol = extractPartitionFilterColumn(bigqueryConfig, partitionDetails);
     if (partCol) {
-      const qualCol =
-        tableAlias && !partCol.startsWith("_PARTITION") ? `${tableAlias}.${partCol}` : partCol;
+      const qualCol = tableAlias ? `${tableAlias}.${partCol}` : partCol;
       return `${qualCol} IS NOT NULL OR ${qualCol} IS NULL`;
     }
   }
@@ -1085,6 +1042,8 @@ function escapeFormatTemplateLiteral(str) {
   return String(str || "")
     .replace(/\\/g, "\\\\")
     .replace(/"/g, '\\"')
+    .replace(/\r/g, "\\r")
+    .replace(/\n/g, "\\n")
     .replace(/%/g, "%%");
 }
 
@@ -2055,10 +2014,15 @@ function buildZeroFailOpenIncrementalRefreshSql(
 
   const infoSchemaPartitions = `\`${qualPrefix}.INFORMATION_SCHEMA.PARTITIONS\``;
   const hasStructEvolution = onSchemaChange === "EXTEND" || onSchemaChange === "SYNCHRONIZE";
+  const allRowsWherePredicate = buildAllRowsWherePredicate(bqConfig, partDetails, "T");
+  const mergePartitionClause = updatePartitionFilter
+    ? ` AND T.${updatePartitionFilter}`
+    : allRowsWherePredicate !== "TRUE"
+      ? ` AND (${allRowsWherePredicate})`
+      : "";
   const rawOnPredicates =
     uniqueKeys.length > 0
-      ? uniqueKeys.map(k => `T.\`${k}\` = S.\`${k}\``).join(" AND ") +
-        (updatePartitionFilter ? ` AND T.${updatePartitionFilter}` : "")
+      ? uniqueKeys.map(k => `T.\`${k}\` = S.\`${k}\``).join(" AND ") + mergePartitionClause
       : "";
   const escapedOnFmt = uniqueKeys.length > 0 ? escapeFormatTemplateLiteral(rawOnPredicates) : "";
 

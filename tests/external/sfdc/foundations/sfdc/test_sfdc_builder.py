@@ -846,3 +846,110 @@ def test_build_sfdc_foundation_retains_parent_table_during_required_tables_pruni
     assert (mod_out_dir / "contact.js").exists()
     assert (mod_out_dir / "account.js").exists()
     assert not (mod_out_dir / "lead.js").exists()
+
+
+def test_sfdc_foundation_builder_emits_and_validates_partition_pruning(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """SfdcFoundationBuilder compiles target.partitionPruning and forwards lookbackMinutes."""
+    cdc_item = SfdcFoundationTableConfig.model_validate(
+        {
+            "source": {"tableName": "Opportunity", "isCdc": True},
+            "target": {
+                "tableName": "opportunity",
+                "partitionDetails": {
+                    "column": "CloseDate",
+                    "partitionType": "time",
+                    "dataType": "DATE",
+                },
+                "partitionPruning": {"lookbackDays": 365},
+                "lookbackMinutes": 60,
+            },
+        }
+    )
+    with caplog.at_level("WARNING"):
+        js_content = _render_data_foundation_js(
+            module_id="sfdc_foundation",
+            table_config=cdc_item,
+            columns=["Id", "CloseDate", "SystemModstamp"],
+            keys=["Id"],
+            column_types={"Id": "STRING", "CloseDate": "DATE", "SystemModstamp": "TIMESTAMP"},
+            annotations=annotation_schema.TableAnnotation(),
+            watermark_column="SystemModstamp",
+        )
+    assert (
+        "updatePartitionFilter: \"`CloseDate` >= DATE_SUB(CURRENT_DATE('UTC'), INTERVAL 365 DAY)\","
+        in js_content
+    )
+    assert js_content.count("lookbackMinutes: 60,") == 2
+    assert "enables opt-in 'target.partitionPruning'" in caplog.text
+    assert "steady-state 'lookbackMinutes' (60 minutes)" in caplog.text
+    assert "default to timeZone='UTC'" in caplog.text
+    assert "cortex_partition_filter_mode=disabled" in caplog.text
+    assert "cortex_watermark_override=2025-01-01T00:00:00Z" in caplog.text
+    assert "cortex_lookback_minutes" in caplog.text
+
+    # Omitted lookbackMinutes interpolates SFDC's 10-minute default.
+    caplog.clear()
+    default_lb_item = SfdcFoundationTableConfig.model_validate(
+        {
+            "source": {"tableName": "Opportunity", "isCdc": True},
+            "target": {
+                "tableName": "opportunity",
+                "partitionDetails": {
+                    "column": "CloseDate",
+                    "partitionType": "time",
+                    "dataType": "DATE",
+                },
+                "partitionPruning": {"lookbackDays": 365},
+            },
+        }
+    )
+    with caplog.at_level("WARNING"):
+        _render_data_foundation_js(
+            module_id="sfdc_foundation",
+            table_config=default_lb_item,
+            columns=["Id", "CloseDate", "SystemModstamp"],
+            keys=["Id"],
+            column_types={"Id": "STRING", "CloseDate": "DATE", "SystemModstamp": "TIMESTAMP"},
+            annotations=annotation_schema.TableAnnotation(),
+            watermark_column="SystemModstamp",
+        )
+    assert "steady-state 'lookbackMinutes' (10 minutes)" in caplog.text
+
+    # Rolling window <= lookbackMinutes fails closed in builder even if mutated post-validation.
+    narrow_item = cdc_item.model_copy(
+        update={
+            "target": cdc_item.target.model_copy(
+                update={
+                    "partition_pruning": cdc_item.target.partition_pruning.model_copy(  # type: ignore[union-attr]
+                        update={"lookback_days": 1}
+                    ),
+                    "lookback_minutes": 1440,
+                }
+            )
+        }
+    )
+    with pytest.raises(CortexConfigError, match="must strictly exceed"):
+        _render_data_foundation_js(
+            module_id="sfdc_foundation",
+            table_config=narrow_item,
+            columns=["Id", "CloseDate", "SystemModstamp"],
+            keys=["Id"],
+            column_types={"Id": "STRING", "CloseDate": "DATE", "SystemModstamp": "TIMESTAMP"},
+            annotations=annotation_schema.TableAnnotation(),
+            watermark_column="SystemModstamp",
+        )
+
+    non_cdc_item = cdc_item.model_copy(
+        update={"source": cdc_item.source.model_copy(update={"is_cdc": False})}
+    )
+    with pytest.raises(CortexConfigError, match="isCdc"):
+        _render_data_foundation_js(
+            module_id="sfdc_foundation",
+            table_config=non_cdc_item,
+            columns=["Id", "CloseDate"],
+            keys=["Id"],
+            column_types={"Id": "STRING", "CloseDate": "DATE"},
+            annotations=annotation_schema.TableAnnotation(),
+        )

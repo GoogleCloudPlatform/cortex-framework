@@ -200,12 +200,23 @@ schemaRelationships:
 glossaryTerms:
   - displayName: "Total Revenue Outlook (Commercial Revenue Bridge)"
     description: >
-      Sum of three commercial layers filtered to a matching currency code (`document_currency_waerk = @target_currency`
-      and `billing_currency_waers = @target_currency` on SAP; `corporate_currency_code = @target_currency` on Salesforce):
-      (1) Realized SAP Billed Revenue (`SUM(sales_document_flow.billed_value_rfwrt)` pre-aggregated to sales order item grain,
+      Sum of three commercial layers aligned on @target_currency (`document_currency_waerk = @target_currency`
+      on SAP orders and `corporate_currency_code = @target_currency` on Salesforce):
+      (1) Realized SAP Billed Revenue (`SUM(sales_document_flow.billed_value_rfwrt)` filtered to
+      `billing_currency_waers = @target_currency` and pre-aggregated to sales order item grain,
       cohort-attributed by order creation quarter `year_of_sales_document`, `quarter_of_sales_document`),
-      (2) Remaining Unbilled Open SAP Delivery Backlog (`SUM(GREATEST(net_value_in_document_currency_netwr - COALESCE(billed_revenue_amount, 0), 0))`
-      where `overall_item_delivery_status_lfgsa IN ('A', 'B')`, breaking out overdue backorders where `is_delivery_overdue = TRUE`), and
+      (2) Remaining Unbilled Open SAP Delivery Backlog on commercial open items
+      (`overall_item_delivery_status_lfgsa IN ('A', 'B')`, `NOT COALESCE(is_rejected, FALSE)`,
+      `COALESCE(TRIM(statistical_values_kowrr), '') = ''`, `COALESCE(TRIM(returns_item_shkzg), '') = ''`,
+      and `UPPER(COALESCE(TRIM(document_category_vbtyp), '')) NOT IN ('0', 'A', 'B', 'D', 'G', 'H', 'K')`),
+      subtracting same-currency billed amounts
+      (`NULLIF(UPPER(TRIM(billing_currency_waers)), '') = NULLIF(UPPER(TRIM(document_currency_waerk)), '')`)
+      plus quantity-prorated cross-currency billed amounts
+      (`LEAST(net_value_in_document_currency_netwr * SAFE_DIVIDE(billed_qty_rfmng, cumulative_order_quantity_kwmeng), net_value_in_document_currency_netwr)`
+      when `NULLIF(UPPER(TRIM(billed_uom_meins)), '') = NULLIF(UPPER(TRIM(sales_unit_vrkme)), '')`
+      and `cumulative_order_quantity_kwmeng > 0`) while flagging
+      cross-currency billed items whose UoM differs from `sales_unit_vrkme` separately rather than
+      reporting them as 100% unbilled (and breaking out overdue backorders where `is_delivery_overdue = TRUE`), and
       (3) Probability-Weighted Open Salesforce Pipeline (`SUM(opportunity_expected_value_corporate_currency)` where
       `NOT COALESCE(is_opportunity_closed, FALSE)` and `NOT COALESCE(is_deleted, FALSE)`).
     labels: ["revenue", "forecast", "sap", "sfdc"]
@@ -220,9 +231,19 @@ glossaryTerms:
 
   - displayName: "Open SAP Order Backlog & Overdue Backorders"
     description: >
-      Remaining unbilled SAP sales order item value (`GREATEST(net_value_in_document_currency_netwr - COALESCE(billed_revenue_amount, 0), 0)`)
-      on delivery-relevant open items where `overall_item_delivery_status_lfgsa IN ('A', 'B')` (excluding non-delivery items, inquiries,
-      and quotations with blank `LFGSA`). Items with `is_delivery_overdue = TRUE` represent overdue backorders past `requested_delivery_date_vdatu`.
+      Remaining unbilled SAP sales order item value on commercial delivery-relevant open items where
+      `overall_item_delivery_status_lfgsa IN ('A', 'B')`, `NOT COALESCE(is_rejected, FALSE)`,
+      `COALESCE(TRIM(statistical_values_kowrr), '') = ''`, `COALESCE(TRIM(returns_item_shkzg), '') = ''`,
+      and `UPPER(COALESCE(TRIM(document_category_vbtyp), '')) NOT IN ('0', 'A', 'B', 'D', 'G', 'H', 'K')`
+      (matching commercial order counts and excluding non-delivery items, inquiries, quotations, returns,
+      credits, and statistical/rejected lines). Subtracts same-currency billed amounts
+      (`NULLIF(UPPER(TRIM(billing_currency_waers)), '') = NULLIF(UPPER(TRIM(document_currency_waerk)), '')`)
+      plus quantity-prorated cross-currency billed amounts
+      (`LEAST(net_value_in_document_currency_netwr * SAFE_DIVIDE(billed_qty_rfmng, cumulative_order_quantity_kwmeng), net_value_in_document_currency_netwr)`
+      when `NULLIF(UPPER(TRIM(billed_uom_meins)), '') = NULLIF(UPPER(TRIM(sales_unit_vrkme)), '')`
+      and `cumulative_order_quantity_kwmeng > 0`); cross-currency
+      billed items with a differing UoM are flagged separately rather than reported as 100% unbilled.
+      Items with `is_delivery_overdue = TRUE` represent overdue backorders past `requested_delivery_date_vdatu`.
     labels: ["sap", "backlog", "backorder", "delivery"]
 
   - displayName: "Weighted vs. Unweighted Salesforce Pipeline"
@@ -243,7 +264,7 @@ glossaryTerms:
   - displayName: "Salesforce-to-SAP Customer 3-Tier Bridge"
     description: >
       Prioritized 1:1 cross-system customer resolution linking `accounts` (`account_id`) to SAP `customers` (`customer_number_kunnr`):
-      Tier 1 matches `NULLIF(LTRIM(TRIM(COALESCE(accounts.source_system_identifier, accounts.account_number)), '0'), '')` to
+      Tier 1 matches `COALESCE(NULLIF(LTRIM(TRIM(accounts.source_system_identifier), '0'), ''), NULLIF(LTRIM(TRIM(accounts.account_number), '0'), ''))` to
       `NULLIF(LTRIM(TRIM(customers.customer_number_kunnr), '0'), '')`;
       Tier 2 matches to dual-role vendor `NULLIF(LTRIM(TRIM(customers.account_number_of_vendor_or_creditor_lifnr), '0'), '')`;
       Tier 3 falls back to `UPPER(TRIM(accounts.name)) = UPPER(TRIM(sales_performance.customer_name_name1))`.

@@ -21,14 +21,16 @@ import pathlib
 from collections import defaultdict
 from typing import Any
 
-from common.builders.assertion_resolver import build_assertion_search_dirs
-from common.builders.foundation_builder import FoundationBuilder
+from common.builders.foundation_table_filter import resolve_active_foundation_table_items
 from common.clients.bq.bigquery import BigQueryManager
 from common.schemas.enums import MaterializationType, PartitionType
 from common.schemas.partitioning import effective_product_partition
 from common.schemas.protocols import FoundationTableSettingsProtocol, ProductTableSettingsProtocol
 from common.schemas.table_settings_schema import PartitionDetails, extract_product_table_map
-from common.schemas.workspace_schema import ResolvedWorkspace
+from common.schemas.workspace_schema import (
+    ResolvedWorkspace,
+    resolve_product_table_materialization,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -119,30 +121,16 @@ def warn_partition_drift(
     for f_mod in workspace.foundations:
         if f_mod.external or f_mod.target_dataset is None or f_mod.has_table_settings_error:
             continue
-        if not isinstance(f_mod.table_settings, FoundationTableSettingsProtocol):
+        if not isinstance(
+            getattr(f_mod, "active_table_items", None), (tuple, list)
+        ) and not isinstance(f_mod.table_settings, FoundationTableSettingsProtocol):
             continue
         ds_key = (f_mod.target_dataset.project_id, f_mod.target_dataset.dataset_id)
         try:
-            shared_dirs = f_mod.builder_cls.get_shared_assertion_dirs()
-        except Exception:  # noqa: BLE001
-            shared_dirs = ()
-        ns_roots = workspace.namespace_root_tiers.get(f_mod.namespace) or (f_mod.namespace_root,)
-        search_dirs = build_assertion_search_dirs(
-            f_mod.annotations_dir,
-            table_settings_file=f_mod.table_settings_file,
-            base_dir=workspace.workspace_root,
-            config_dir=workspace.config_dir,
-            shared_assertion_dirs=shared_dirs,
-            namespace_root=f_mod.namespace_root,
-            namespace_roots=ns_roots,
-            warned_legacy_dirs=warned_legacy_assertion_dirs,
-        )
-        try:
-            raw_items = f_mod.table_settings.get_table_items(version=f_mod.active_variant)
-            filtered_items = FoundationBuilder.filter_required_tables(
-                raw_items,
-                f_mod.required_tables,
-                search_dirs=search_dirs,
+            filtered_items = resolve_active_foundation_table_items(
+                f_mod,
+                workspace=workspace,
+                warned_legacy_dirs=warned_legacy_assertion_dirs,
             )
             for item in filtered_items:
                 if not item.resolved_source_table_name or not item.resolved_target_table_name:
@@ -184,15 +172,12 @@ def warn_partition_drift(
         for stem, p_item in eff_map.items():
             if not p_item.enabled:
                 continue
-            default_mat = getattr(p_mod.builder_cls, "default_materialization_type", None)
-            effective_mat = (
-                p_item.materialization_type
-                if "materialization_type" in p_item.model_fields_set
-                else (default_mat or p_item.materialization_type)
-            )
-            if effective_mat == MaterializationType.VIEW:
-                continue
             target_table = p_item.table_name or stem
+            if (
+                resolve_product_table_materialization(p_mod, target_table, p_item)
+                == MaterializationType.VIEW.value
+            ):
+                continue
             expected_by_dataset[ds_key][target_table] = (
                 p_mod.module_id,
                 effective_product_partition(p_item.partition_details),

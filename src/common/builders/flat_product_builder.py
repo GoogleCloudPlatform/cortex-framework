@@ -23,7 +23,7 @@ import logging
 import pathlib
 from collections.abc import Mapping
 from types import MappingProxyType
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Final
 
 import pydantic
 import yaml
@@ -53,12 +53,20 @@ from common.schemas.enums import (
     MaterializationType,
     PartitionDataType,
 )
-from common.schemas.partitioning import declared_column_type, validate_partition_details
+from common.schemas.partitioning import (
+    compile_partition_pruning_filter,
+    declared_column_type,
+    validate_partition_details,
+)
 from common.schemas.protocols import ProductTableSettingsProtocol
 from common.schemas.table_settings_schema import (
+    MAX_LOOKBACK_MINUTES,
     FlatProductTableSettings,
+    LookbackMinutesAdapter,
     ProductTableItem,
     merge_product_table_maps,
+    validate_partition_pruning_lookback_window,
+    validate_unique_key_prune_partition_conflict,
 )
 from common.schemas.workspace_schema import (
     ResolvedModule,
@@ -69,6 +77,8 @@ from common.utils.dataform_js import DataformVar, serialize_module_settings
 from common.utils.deprecation import warn_deprecated
 
 logger = logging.getLogger(__name__)
+# Default steady-state lookback window applied by incremental.js when lookbackMinutes is omitted.
+_DEFAULT_INCREMENTAL_LOOKBACK_MINUTES: Final[int] = 30
 
 
 class FlatProductBuilder(ModuleBuilder[ResolvedProductModule]):
@@ -322,6 +332,146 @@ class FlatProductBuilder(ModuleBuilder[ResolvedProductModule]):
                 partition_details = self._resolve_partition_details(t_config, table_name)
                 if partition_details:
                     table_config["partitionDetails"] = partition_details
+
+            effective_mt = resolved_materialization_type or table_config.get("materializationType")
+            validated_lookback: int | None = None
+            if t_config.lookback_minutes is not None:
+                if effective_mt != MaterializationType.INCREMENTAL.value:
+                    raise CortexConfigError(
+                        f"'lookbackMinutes' on table '{table_name}' is only supported for "
+                        f"'incremental' materialization, not '{effective_mt}'.",
+                        hint=(
+                            f"Set 'materializationType: incremental' on '{table_name}' or remove "
+                            "'lookbackMinutes'."
+                        ),
+                    )
+                try:
+                    validated_lookback = LookbackMinutesAdapter.validate_python(
+                        t_config.lookback_minutes
+                    )
+                except pydantic.ValidationError as exc:
+                    raise CortexConfigError(
+                        f"Invalid 'lookbackMinutes' for table '{table_name}': {exc}",
+                        hint=f"Provide an integer between 0 and {MAX_LOOKBACK_MINUTES}.",
+                    ) from exc
+                table_config["lookbackMinutes"] = validated_lookback
+
+            legacy_bq_upf = bigquery_config.get("updatePartitionFilter")
+            has_legacy_bq_upf = legacy_bq_upf is not None
+            if not has_legacy_bq_upf:
+                bigquery_config.pop("updatePartitionFilter", None)
+
+            if t_config.partition_pruning is not None and has_legacy_bq_upf:
+                raise CortexConfigError(
+                    f"Table '{table_name}': cannot combine 'partitionPruning' with legacy "
+                    "'bigquery.updatePartitionFilter'.",
+                    hint=(
+                        f"Remove 'bigquery.updatePartitionFilter' on '{table_name}' and keep "
+                        "declarative 'partitionPruning'."
+                    ),
+                )
+
+            if t_config.partition_pruning is not None:
+                if effective_mt != MaterializationType.INCREMENTAL.value:
+                    raise CortexConfigError(
+                        f"'partitionPruning' on table '{table_name}' is only supported for "
+                        f"'incremental' materialization, not '{effective_mt}'.",
+                        hint=(
+                            f"Set 'materializationType: incremental' on '{table_name}' or remove "
+                            "'partitionPruning'."
+                        ),
+                    )
+                compiled_upf = compile_partition_pruning_filter(
+                    t_config.partition_pruning,
+                    t_config.partition_details,
+                    table_name,
+                )
+                effective_lookback = (
+                    validated_lookback
+                    if validated_lookback is not None
+                    else _DEFAULT_INCREMENTAL_LOOKBACK_MINUTES
+                )
+                try:
+                    validate_partition_pruning_lookback_window(
+                        t_config.partition_pruning,
+                        effective_lookback,
+                        table_label=table_name,
+                    )
+                except ValueError as exc:
+                    raise CortexConfigError(
+                        str(exc),
+                        hint=(
+                            f"Increase 'partitionPruning' on '{table_name}' so its rolling window "
+                            f"strictly exceeds effective steady-state 'lookbackMinutes' "
+                            f"({effective_lookback} minutes), or reduce 'lookbackMinutes'."
+                        ),
+                    ) from exc
+                try:
+                    validate_unique_key_prune_partition_conflict(
+                        t_config.assertions,
+                        table_label=table_name,
+                    )
+                except ValueError as exc:
+                    raise CortexConfigError(
+                        str(exc),
+                        hint=(
+                            f"Set 'prunePartition: false' on unique_key assertions for "
+                            f"'{table_name}' so duplicates across partitions are detected, or "
+                            "remove 'partitionPruning'."
+                        ),
+                    ) from exc
+                is_rolling_tz_default = (
+                    (
+                        t_config.partition_pruning.lookback_days is not None
+                        or t_config.partition_pruning.lookback_hours is not None
+                    )
+                    and t_config.partition_pruning.time_zone is None
+                    and t_config.partition_details is not None
+                    and declared_column_type(t_config.partition_details) in {"DATE", "DATETIME"}
+                )
+                tz_note = (
+                    " Rolling DATE/DATETIME bounds default to timeZone='UTC'; set "
+                    "'partitionPruning.timeZone' if your source system operates in another time "
+                    "zone."
+                    if is_rolling_tz_default
+                    else ""
+                )
+                logger.warning(
+                    "Product table '%s' enables opt-in 'partitionPruning' (compiled filter: %r; "
+                    "rolling bounds snap down to the configured timeGrain boundary). Ensure the "
+                    "partition column stays immutable for each row's lifetime (never a change "
+                    "date or reschedulable date) and the rolling window exceeds the business "
+                    "update horizon plus effective steady-state 'lookbackMinutes' (%d minutes) "
+                    "(BigQuery's __NULL__ partition does not match range predicates); use "
+                    "'--vars=cortex_partition_filter_mode=disabled' (or automatic suppression "
+                    "under '--vars=cortex_watermark_override=2025-01-01T00:00:00Z' or "
+                    "'--vars=cortex_lookback_minutes=<N>' with N > 0) during backfills.%s",
+                    table_name,
+                    compiled_upf,
+                    effective_lookback,
+                    tz_note,
+                )
+                bigquery_config["updatePartitionFilter"] = compiled_upf
+            elif (
+                has_legacy_bq_upf
+                and effective_mt == MaterializationType.INCREMENTAL.value
+                and (not isinstance(legacy_bq_upf, str) or legacy_bq_upf.strip())
+            ):
+                try:
+                    validate_unique_key_prune_partition_conflict(
+                        t_config.assertions,
+                        table_label=table_name,
+                        setting_name="bigquery.updatePartitionFilter",
+                    )
+                except ValueError as exc:
+                    raise CortexConfigError(
+                        str(exc),
+                        hint=(
+                            f"Set 'prunePartition: false' on unique_key assertions for "
+                            f"'{table_name}' so duplicates across partitions are detected, or "
+                            "migrate to 'partitionPruning'."
+                        ),
+                    ) from exc
             if user_bq_labels:
                 labels.update(user_bq_labels)
             if t_config.big_query_labels:

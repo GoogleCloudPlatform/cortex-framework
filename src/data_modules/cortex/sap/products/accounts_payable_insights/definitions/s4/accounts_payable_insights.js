@@ -19,6 +19,7 @@
 
 const moduleConfig = config.product[moduleContext.moduleId];
 const materializationType = tableConfig.materializationType || "table";
+const fi_reporting_helper = require("includes/fi_reporting_helper.js");
 const publish_config = require("includes/publish_config.js");
 const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
@@ -221,6 +222,21 @@ WITH
         CAST(NULL AS DATE),
         MAX(ap.clearing_date_augdt)
       ) AS clearing_date_augdt,
+      IF(
+        MAX(ap.clearing_date_augdt) IS NULL
+          OR MAX(ap.clearing_date_augdt) <= DATE '1900-01-01'
+          OR COALESCE(LTRIM(TRIM(MAX(NULLIF(TRIM(ap.clearing_document_augbl), ''))), '0'), '') = ''
+          OR NOT (
+            COALESCE(SAFE_CAST(TRIM(CAST(MAX(NULLIF(TRIM(ap.clearing_fiscal_year_auggj), '')) AS STRING)) AS INT64), 0)
+            BETWEEN 1 AND 9999
+          ),
+        CAST(NULL AS STRING),
+        LPAD(
+          CAST(SAFE_CAST(TRIM(CAST(MAX(NULLIF(TRIM(ap.clearing_fiscal_year_auggj), '')) AS STRING)) AS INT64) AS STRING),
+          4,
+          '0'
+        )
+      ) AS clearing_fiscal_year_auggj,
       MAX(
         IF(
           COALESCE(LTRIM(TRIM(ap.purchasing_document_ebeln), '0'), '') = '',
@@ -326,6 +342,15 @@ WITH
       COALESCE(ap.payment_method_zlsch, NULLIF(TRIM(bseg_item.payment_method_zlsch), '')) AS payment_method_zlsch,
       ap.clearing_document_augbl,
       ap.clearing_date_augdt,
+      CASE
+        WHEN ap.clearing_fiscal_year_auggj IS NOT NULL
+          AND COALESCE(SAFE_CAST(TRIM(clearing_bkpf_hdr.posting_period_monat) AS INT64), 0) BETWEEN 1 AND 999
+          THEN CONCAT(
+            ap.clearing_fiscal_year_auggj,
+            LPAD(CAST(SAFE_CAST(TRIM(clearing_bkpf_hdr.posting_period_monat) AS INT64) AS STRING), 3, '0')
+          )
+        ELSE CAST(NULL AS STRING)
+      END AS stamped_clearing_fiscal_year_period,
       COALESCE(
         ap.purchasing_document_ebeln,
         IF(
@@ -392,6 +417,12 @@ WITH
       AND ap.company_code_bukrs = bkpf_hdr.company_code_bukrs
       AND ap.accounting_document_belnr = bkpf_hdr.document_number_belnr
       AND ap.fiscal_year_gjahr = bkpf_hdr.fiscal_year_gjahr
+    LEFT JOIN ${ctx.ref(moduleConfig.sources.sapAccountingDocuments.datasetId, "accounting_documents_header")} AS clearing_bkpf_hdr
+      ON ap.client_mandt = clearing_bkpf_hdr.client_mandt
+      AND ap.company_code_bukrs = clearing_bkpf_hdr.company_code_bukrs
+      AND ap.clearing_document_augbl = clearing_bkpf_hdr.document_number_belnr
+      AND ap.clearing_fiscal_year_auggj = clearing_bkpf_hdr.fiscal_year_gjahr
+      AND COALESCE(TRIM(clearing_bkpf_hdr.document_status_bstat), '') = ''
     LEFT JOIN ${ctx.ref(moduleConfig.sources.sapAccountingDocuments.datasetId, "accounting_documents_item")} AS bseg_item
       ON ap.client_mandt = bseg_item.client_mandt
       AND ap.company_code_bukrs = bseg_item.company_code_bukrs
@@ -527,6 +558,7 @@ WITH
           THEN CONCAT(TRIM(rfs.fiscal_year_gjahr), LPAD(rfs.bkpf_posting_period_monat, 3, '0'))
         ELSE CAST(NULL AS STRING)
       END AS fiscal_year_period,
+      rfs.stamped_clearing_fiscal_year_period,
       rfs.local_currency_hwaer,
       rfs.currency_waers,
       rfs.signed_amount_in_local_currency_dmbtr,
@@ -797,6 +829,7 @@ WITH
       vih.cash_discount_percentage1_zbd1p AS cash_discount_percentage_1_zbd1p,
       vih.cash_discount_percentage2_zbd2p AS cash_discount_percentage_2_zbd2p,
       CAST(NULL AS STRING) AS fiscal_year_period,
+      CAST(NULL AS STRING) AS stamped_clearing_fiscal_year_period,
       NULLIF(TRIM(companies.currency_code_waers), '') AS local_currency_hwaer,
       COALESCE(
         NULLIF(TRIM(vih.currency_key_waers), ''),
@@ -839,92 +872,14 @@ WITH
     SELECT * FROM parked_mm_invoices
   ),
 
-  distinct_calendar_dates AS (
-    SELECT DISTINCT
-      ul.client_mandt,
-      companies.fiscal_year_variant_periv,
-      dt AS calendar_date
-    FROM unioned_lines AS ul
-    INNER JOIN ${ctx.ref(moduleConfig.sources.sapGlobalSettings.datasetId, "company_codes")} AS companies
-      ON ul.client_mandt = companies.client_mandt
-      AND ul.company_code_bukrs = companies.company_code_bukrs,
-    UNNEST([ul.posting_date_budat, ul.clearing_date_augdt]) AS dt
-    WHERE dt IS NOT NULL
-      AND companies.fiscal_year_variant_periv IS NOT NULL
-  ),
-
-  fiscal_calendar_map AS (
-    SELECT
-      client_mandt,
-      fiscal_year_variant_periv,
-      calendar_date,
-      resolved_fiscal_year_period
-    FROM (
-      SELECT
-        dcd.client_mandt,
-        dcd.fiscal_year_variant_periv,
-        dcd.calendar_date,
-        COALESCE(
-          CASE
-            WHEN fyv.calendar_year_xkale = 'X'
-              THEN FORMAT_DATE('%Y0%m', dcd.calendar_date)
-            WHEN COALESCE(SAFE_CAST(TRIM(CAST(fyvp.posting_period_poper AS STRING)) AS INT64), 0) > 0
-              THEN CONCAT(
-                CAST(
-                  COALESCE(
-                    NULLIF(SAFE_CAST(TRIM(CAST(fyvp.year_bdatj AS STRING)) AS INT64), 0),
-                    EXTRACT(YEAR FROM dcd.calendar_date)
-                  ) + COALESCE(SAFE_CAST(TRIM(CAST(fyvp.year_shift_reljr AS STRING)) AS INT64), 0)
-                  AS STRING
-                ),
-                LPAD(TRIM(CAST(fyvp.posting_period_poper AS STRING)), 3, '0')
-              )
-          END,
-          FORMAT_DATE('%Y0%m', dcd.calendar_date)
-        ) AS resolved_fiscal_year_period,
-        ROW_NUMBER() OVER (
-          PARTITION BY dcd.client_mandt, dcd.fiscal_year_variant_periv, dcd.calendar_date
-          ORDER BY
-            SAFE_CAST(TRIM(CAST(fyvp.year_bdatj AS STRING)) AS INT64) ASC,
-            SAFE_CAST(TRIM(CAST(fyvp.calendar_month_bumon AS STRING)) AS INT64) ASC,
-            SAFE_CAST(TRIM(CAST(fyvp.calendar_day_butag AS STRING)) AS INT64) ASC
-        ) AS row_num
-      FROM distinct_calendar_dates AS dcd
-      LEFT JOIN ${ctx.ref(moduleConfig.sources.sapFiscalYearVariants.datasetId, "fiscal_year_variants")} AS fyv
-        ON dcd.client_mandt = fyv.client_mandt
-        AND dcd.fiscal_year_variant_periv = fyv.fiscal_year_variant_periv
-      LEFT JOIN ${ctx.ref(moduleConfig.sources.sapFiscalYearVariants.datasetId, "fiscal_year_variant_periods")} AS fyvp
-        ON dcd.client_mandt = fyvp.client_mandt
-        AND dcd.fiscal_year_variant_periv = fyvp.fiscal_year_variant_periv
-        AND (
-          (
-            fyv.year_dependent_xjabh = 'X'
-            AND SAFE_CAST(TRIM(CAST(fyvp.year_bdatj AS STRING)) AS INT64) IN (
-              EXTRACT(YEAR FROM dcd.calendar_date),
-              EXTRACT(YEAR FROM dcd.calendar_date) + 1
-            )
-            AND CONCAT(
-              LPAD(TRIM(CAST(fyvp.year_bdatj AS STRING)), 4, '0'),
-              LPAD(TRIM(CAST(fyvp.calendar_month_bumon AS STRING)), 2, '0'),
-              LPAD(TRIM(CAST(fyvp.calendar_day_butag AS STRING)), 2, '0')
-            ) >= FORMAT_DATE('%Y%m%d', dcd.calendar_date)
-          )
-          OR (
-            COALESCE(TRIM(fyv.year_dependent_xjabh), '') != 'X'
-            AND COALESCE(SAFE_CAST(TRIM(CAST(fyvp.year_bdatj AS STRING)) AS INT64), 0) = 0
-            AND CONCAT(
-              LPAD(TRIM(CAST(fyvp.calendar_month_bumon AS STRING)), 2, '0'),
-              LPAD(TRIM(CAST(fyvp.calendar_day_butag AS STRING)), 2, '0')
-            ) >= FORMAT_DATE('%m%d', dcd.calendar_date)
-          )
-        )
-    )
-    WHERE row_num = 1
-  ),
+  ${fi_reporting_helper.buildSubledgerFiscalCalendarCtes(ctx, moduleConfig, {
+    sourceCte: "unioned_lines",
+    dateColumns: ["posting_date_budat", "clearing_date_augdt"],
+  })},
 
   enriched_lines_base AS (
     SELECT
-      ul.* EXCEPT (fiscal_year_period, local_currency_hwaer, currency_waers),
+      ul.* EXCEPT (fiscal_year_period, stamped_clearing_fiscal_year_period, local_currency_hwaer, currency_waers),
       COALESCE(
         NULLIF(TRIM(ul.local_currency_hwaer), ''),
         NULLIF(TRIM(companies.currency_code_waers), '')
@@ -936,21 +891,8 @@ WITH
       dedup_vendors.name1_name1 AS vendor_name_1,
       dedup_vendors.country_key_land1 AS vendor_country_land1,
       dedup_vendors.vendor_account_group_ktokk,
-      COALESCE(
-        ul.fiscal_year_period,
-        posting_fcm.resolved_fiscal_year_period,
-        FORMAT_DATE('%Y0%m', ul.posting_date_budat)
-      ) AS raw_posting_fiscal_year_period,
-      CASE
-        WHEN ul.record_source_type = 'FI_SUBLEDGER'
-          AND ul.clearing_date_augdt IS NOT NULL
-          AND ul.clearing_date_augdt <= ${referenceDateExpr}
-          THEN COALESCE(
-            clearing_fcm.resolved_fiscal_year_period,
-            FORMAT_DATE('%Y0%m', ul.clearing_date_augdt)
-          )
-        ELSE CAST(NULL AS STRING)
-      END AS raw_clearing_fiscal_year_period,
+      ul.fiscal_year_period AS stamped_fiscal_year_period,
+      ul.stamped_clearing_fiscal_year_period,
       ${referenceDateExpr} AS reference_date,
       target_currencies.target_currency,
       CASE
@@ -1065,14 +1007,6 @@ WITH
     LEFT JOIN dedup_vendors
       ON ul.client_mandt = dedup_vendors.client_mandt
       AND ul.vendor_lifnr = dedup_vendors.account_number_of_vendor_or_creditor_lifnr
-    LEFT JOIN fiscal_calendar_map AS posting_fcm
-      ON ul.client_mandt = posting_fcm.client_mandt
-      AND companies.fiscal_year_variant_periv = posting_fcm.fiscal_year_variant_periv
-      AND ul.posting_date_budat = posting_fcm.calendar_date
-    LEFT JOIN fiscal_calendar_map AS clearing_fcm
-      ON ul.client_mandt = clearing_fcm.client_mandt
-      AND companies.fiscal_year_variant_periv = clearing_fcm.fiscal_year_variant_periv
-      AND ul.clearing_date_augdt = clearing_fcm.calendar_date
     LEFT JOIN dedup_exchange_rates AS fx_local
       ON ul.client_mandt = fx_local.client_mandt
       AND fx_local.exchange_rate_type_kurst = '${exchangeRateType}'
@@ -1090,40 +1024,11 @@ WITH
       AND ul.posting_date_budat = fx_doc.conv_date
   ),
 
-  enriched_lines_periods AS (
-    -- A clearing on or after the posting date never falls into an earlier period than the
-    -- posting: items posted in a special period (013-016) and cleared on or after the posting
-    -- date take their posting period as the clearing period.
-    SELECT
-      elb.* EXCEPT (raw_posting_fiscal_year_period, raw_clearing_fiscal_year_period),
-      elb.raw_posting_fiscal_year_period AS fiscal_year_period,
-      CASE
-        WHEN elb.raw_clearing_fiscal_year_period IS NOT NULL
-          AND elb.raw_clearing_fiscal_year_period < elb.raw_posting_fiscal_year_period
-          AND elb.clearing_date_augdt >= elb.posting_date_budat
-          THEN elb.raw_posting_fiscal_year_period
-        ELSE elb.raw_clearing_fiscal_year_period
-      END AS clearing_fiscal_year_period
-    FROM enriched_lines_base AS elb
-  ),
-
-  enriched_lines AS (
-    SELECT
-      elp.*,
-      SUBSTR(elp.fiscal_year_period, 1, 4) AS posting_fiscal_year,
-      SUBSTR(elp.fiscal_year_period, 5, 3) AS posting_fiscal_period,
-      CASE
-        WHEN elp.clearing_fiscal_year_period IS NOT NULL
-          THEN SUBSTR(elp.clearing_fiscal_year_period, 1, 4)
-        ELSE CAST(NULL AS STRING)
-      END AS clearing_fiscal_year,
-      CASE
-        WHEN elp.clearing_fiscal_year_period IS NOT NULL
-          THEN SUBSTR(elp.clearing_fiscal_year_period, 5, 3)
-        ELSE CAST(NULL AS STRING)
-      END AS clearing_fiscal_period
-    FROM enriched_lines_periods AS elp
-  )
+  ${fi_reporting_helper.buildSubledgerPeriodResolutionCtes({
+    sourceCte: "enriched_lines_base",
+    outputCte: "enriched_lines",
+    clearingEligibleColumn: "is_cleared_as_of_reference_date",
+  })}
 
 SELECT
   el.client_mandt,

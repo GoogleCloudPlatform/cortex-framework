@@ -122,19 +122,50 @@ function getPublishConfig(config) {
     if (keys && keys.length > 0) {
       publishConfig.uniqueKey = keys;
     }
+    const cfgLookback =
+      sql_helper.ownOption(config, "lookbackMinutes") !== undefined
+        ? sql_helper.ownOption(config, "lookbackMinutes")
+        : sql_helper.ownOption(config, "lookback_minutes");
+    if (cfgLookback !== undefined && cfgLookback !== null) {
+      publishConfig.lookbackMinutes = Number(
+        sql_helper.parseLookbackMinutes(
+          "sfdc_cdc.getPublishConfig",
+          "'lookbackMinutes'",
+          cfgLookback
+        )
+      );
+    }
   }
 
-  // BigQuery physical settings (clustering, partitioning, labels)
+  // BigQuery physical settings (clustering, partitioning, updatePartitionFilter, labels)
   const bqConfig = {};
   if (config.bigquery) {
     Object.assign(bqConfig, config.bigquery);
   }
-
   if (config.partition) {
     const partitionExpr = getPartitionExpression(config.partition);
     if (partitionExpr) {
       bqConfig.partitionBy = partitionExpr;
     }
+    if (sql_helper.hasRequirePartitionFilter(null, config.partition)) {
+      bqConfig.requirePartitionFilter = true;
+    }
+  }
+  const rawUpdatePartitionFilter =
+    typeof config.updatePartitionFilter === "string" && config.updatePartitionFilter.trim() !== ""
+      ? config.updatePartitionFilter.trim()
+      : typeof config.update_partition_filter === "string" &&
+          config.update_partition_filter.trim() !== ""
+        ? config.update_partition_filter.trim()
+        : typeof bqConfig.updatePartitionFilter === "string" &&
+            bqConfig.updatePartitionFilter.trim() !== ""
+          ? bqConfig.updatePartitionFilter.trim()
+          : null;
+  if ("updatePartitionFilter" in bqConfig) {
+    delete bqConfig.updatePartitionFilter;
+  }
+  if (isCdc && rawUpdatePartitionFilter) {
+    bqConfig.updatePartitionFilter = rawUpdatePartitionFilter;
   }
 
   if (config.cluster && config.cluster.columns && config.cluster.columns.length > 0) {
@@ -190,8 +221,14 @@ function generateFoundationQuery(ctx, config) {
   const formattedCols = cols.map((c) => (c === "*" ? "*" : `\`${c}\``)).join(", ");
   const keys = (config.keys && config.keys.length > 0) ? config.keys : (isCdc ? ["Id"] : []);
   const wmCol = config.watermarkColumn || config.watermark_column || "SystemModstamp";
-  const fallbackTs = config.fallbackTimestamp || config.fallback_timestamp || "1980-01-01 00:00:00+00";
-  const lookbackMins = config.lookbackMinutes ?? config.lookback_minutes ?? 10;
+  const rawFallbackTs =
+    config.fallbackTimestamp || config.fallback_timestamp || "1980-01-01 00:00:00+00";
+  const fallbackTs = sql_helper.escapeSqlStringLiteral(String(rawFallbackTs).trim());
+  const { watermark, lookbackMinutes } = sql_helper.resolveIncrementalOverrides(config, {
+    callerLabel: "sfdc_cdc.generateFoundationQuery",
+    defaultLookbackMinutes: "10",
+    ctx,
+  });
 
   if (!isCdc) {
     if (keys && keys.length > 0) {
@@ -215,21 +252,37 @@ FROM ${sourceRef}
 
   const partitionKeys = (keys && keys.length > 0 ? keys : ["Id"]).map((k) => `\`${k}\``).join(", ");
 
-  const incrementalFilter = (typeof ctx.when === "function" && typeof ctx.incremental === "function")
-    ? ctx.when(
-        ctx.incremental(),
-        `
-  WHERE \`${wmCol}\` >= (
+  let incrementalFilter = "";
+  if (typeof ctx.when === "function" && typeof ctx.incremental === "function") {
+    const isIncremental = Boolean(ctx.incremental());
+    if (!isIncremental) {
+      incrementalFilter = ctx.when(false, "", "");
+    } else {
+      const incMeta = sql_helper.getIncrementalContext(ctx);
+      const ctxPartitionFilter =
+        incMeta &&
+        typeof incMeta.selfPartitionFilter === "string" &&
+        incMeta.selfPartitionFilter.trim() !== ""
+          ? incMeta.selfPartitionFilter.trim()
+          : sql_helper.buildAllPartitionsWherePredicate(config.bigquery, config.partition, "");
+      const selfWhereClause = ctxPartitionFilter ? `\n    WHERE ${ctxPartitionFilter}` : "";
+      const defaultSubquery = `(
     SELECT
-      TIMESTAMP_SUB(
-        IFNULL(MAX(\`${wmCol}\`), TIMESTAMP('${fallbackTs}')),
-        INTERVAL ${lookbackMins} MINUTE
+      IF(
+        MAX(\`${wmCol}\`) IS NULL,
+        TIMESTAMP('${fallbackTs}'),
+        TIMESTAMP_SUB(MAX(\`${wmCol}\`), INTERVAL ${lookbackMinutes} MINUTE)
       )
-    FROM ${ctx.self()}
-  )`,
-        ""
-      )
-    : "";
+    FROM ${ctx.self()}${selfWhereClause}
+  )`;
+      if (watermark !== null) {
+        const clampedPredicate = `\`${wmCol}\` >= LEAST(\n    TIMESTAMP('${watermark}'),\n    ${defaultSubquery}\n  )`;
+        incrementalFilter = ctx.when(true, `\n  WHERE ${clampedPredicate}`, "");
+      } else {
+        incrementalFilter = ctx.when(true, `\n  WHERE \`${wmCol}\` >= ${defaultSubquery}`, "");
+      }
+    }
+  }
 
   return `
 SELECT

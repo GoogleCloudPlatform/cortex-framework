@@ -54,18 +54,21 @@ currency_decimal AS (
 ${ctx.when(ctx.incremental(), `
 updated_assets AS (
   SELECT DISTINCT
-    mandt, bukrs, anln1, anln2, afabe
+    faat_ydda.mandt, faat_ydda.bukrs, faat_ydda.anln1, faat_ydda.anln2, faat_ydda.afabe
   FROM
-    ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "faat_ydda")}
-  WHERE
-    recordstamp >= (SELECT TIMESTAMP_SUB(IFNULL(MAX(source_last_updated_at), TIMESTAMP("1900-12-25 05:30:00+00")), INTERVAL 30 MINUTE) FROM ${ctx.self()})
+    ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "faat_ydda")} AS faat_ydda
+  ${sql_helper.buildDynamicWhere([
+    incremental.getFilter(ctx, ["faat_ydda"])
+  ])}
   UNION DISTINCT
   SELECT DISTINCT
-    rclnt AS mandt, rbukrs AS bukrs, anln1, anln2, afabe
+    acdoca.rclnt AS mandt, acdoca.rbukrs AS bukrs, acdoca.anln1, acdoca.anln2, acdoca.afabe
   FROM
-    ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "acdoca")}
-  WHERE
-    recordstamp >= (SELECT TIMESTAMP_SUB(IFNULL(MAX(source_last_updated_at), TIMESTAMP("1900-12-25 05:30:00+00")), INTERVAL 30 MINUTE) FROM ${ctx.self()})
+    ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "acdoca")} AS acdoca
+  ${sql_helper.buildDynamicWhere([
+    incremental.getFilter(ctx, ["acdoca"]),
+    "COALESCE(TRIM(CAST(acdoca.anln1 AS STRING)), '') != ''"
+  ])}
 ),
 `)}
 annual_movements AS (
@@ -94,7 +97,7 @@ annual_movements AS (
     AND acdoca.afabe = ua.afabe
   `)}
   WHERE
-    acdoca.anln1 IS NOT NULL
+    COALESCE(TRIM(CAST(acdoca.anln1 AS STRING)), '') != ''
   GROUP BY
     acdoca.rclnt, acdoca.rbukrs, acdoca.anln1, acdoca.anln2, acdoca.afabe, acdoca.gjahr
 ),

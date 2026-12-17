@@ -21,12 +21,16 @@ description: This view is based on SAP S/4HANA Financial Accounting (FI) module 
 fields:
   - name: client_mandt
     description: Client (Mandant)
+  - name: ledger_rldnr
+    description: Ledger in General Ledger Accounting
   - name: company_code_bukrs
     description: Company Code
   - name: accounting_document_number_belnr
     description: Accounting Document Number
   - name: fiscal_year_gjahr
     description: Fiscal Year
+  - name: line_item_docln
+    description: Six-Character Posting Item for Ledger
   - name: accounting_document_line_item_buzei
     description: Number of Line Item Within Accounting Document
   - name: asset_number_anln1

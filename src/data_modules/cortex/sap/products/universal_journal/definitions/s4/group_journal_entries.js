@@ -37,8 +37,7 @@ const publishConfig = publish_config.getPublishConfig(
     "dimension_rdimen",
     "fiscal_year_ryear",
     "document_number_docnr",
-    "line_item_docln",
-    "language_key_langu"
+    "line_item_docln"
   ]
 );
 
@@ -57,10 +56,8 @@ SELECT
   acdocu.ryear AS fiscal_year_ryear,
   acdocu.docnr AS document_number_docnr,
   acdocu.docln AS line_item_docln,
-  COALESCE(tf201.langu, '') AS language_key_langu,
   acdocu.rrcty AS record_type_rrcty,
   acdocu.rvers AS version_rvers,
-  tf201.txt AS version_description_txt,
   acdocu.rtcur AS balance_transaction_currency_rtcur,
   acdocu.rhcur AS local_currency_rhcur,
   acdocu.rkcur AS group_currency_rkcur,
@@ -204,7 +201,6 @@ SELECT
   GREATEST(
     IFNULL(acdocu.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')),
     IFNULL(tf200.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')),
-    IFNULL(tf201.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')),
     IFNULL(fincs_ref_vers_r.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00'))
   ) AS source_last_updated_at,
   CURRENT_TIMESTAMP() AS bq_loaded_at
@@ -221,45 +217,12 @@ LEFT JOIN date_dimension AS dimensional_date_budat
 LEFT JOIN ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "tf200")} AS tf200
   ON acdocu.rclnt = tf200.mandt
   AND acdocu.rvers = tf200.rvers
-LEFT JOIN ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "tf201")} AS tf201
-  ON acdocu.rclnt = tf201.mandt
-  AND acdocu.rvers = tf201.rvers
 LEFT JOIN ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "fincs_ref_vers_r")} AS fincs_ref_vers_r
   ON tf200.mandt = fincs_ref_vers_r.mandt
   AND tf200.ref_version = fincs_ref_vers_r.version
   AND tf200.rvers = fincs_ref_vers_r.versionelement
 ${sql_helper.buildDynamicWhere([
-  incremental.getFilter(ctx, ["acdocu", "tf200", "tf201", "fincs_ref_vers_r"])
+  incremental.getFilter(ctx, ["acdocu", "tf200", "fincs_ref_vers_r"])
 ])}
 `
-).postOps((ctx) =>
-  materializationType === "incremental" && ctx.incremental()
-    ? [
-        sql_helper.buildSentinelCleanupPostOp(
-          ctx.self(),
-          [
-            "client_rclnt",
-            "ledger_rldnr",
-            "dimension_rdimen",
-            "fiscal_year_ryear",
-            "document_number_docnr",
-            "line_item_docln",
-          ],
-          ["language_key_langu"],
-          {
-            clusterBoundColumns: ["fiscal_year_ryear", "document_number_docnr"],
-            childLookup: {
-              tableSql: ctx.ref(moduleConfig.sources.sapModule.datasetId, "tf201"),
-              keyPairs: [
-                ["client_rclnt", "mandt"],
-                ["version_rvers", "rvers"],
-              ],
-              nonEmptyColumns: ["langu"],
-            },
-            partitionDetails: tableConfig.partitionDetails,
-            bigqueryConfig: tableConfig.bigquery,
-          }
-        ),
-      ]
-    : []
-);
+  );

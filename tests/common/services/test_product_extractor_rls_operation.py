@@ -19,8 +19,11 @@ from __future__ import annotations
 import pathlib
 from unittest import mock
 
+import pytest
+
 from common.schemas.annotation_schema import FieldAnnotation, TableAnnotation
 from common.schemas.manifest_schema import ManifestConfig
+from common.schemas.metadata_schema import TableMetadata
 from common.schemas.table_settings_schema import ProductTableItem
 from common.services.dataform_compiler import (
     DataformActionDescriptor,
@@ -145,42 +148,16 @@ def test_extract_product_metadata_preserves_table_properties_for_has_output_rls_
     assert "BEGIN TRANSACTION" not in (meta.compiled_query or "")
 
 
-def test_extract_product_metadata_preserves_incremental_keys_and_query_for_governed_operation(
+def _extract_accounts_operation_metadata(
     tmp_path: pathlib.Path,
-) -> None:
+    target_project_id: str,
+    queries: list[str],
+) -> TableMetadata:
+    """Runs extract_product_metadata on an incremental `accounts` operation with custom SQL."""
     op_action = DataformOperationAction(
-        target=DataformTarget(database="proj-tgt", schema="ds_rep", name="accounts"),
+        target=DataformTarget(database=target_project_id, schema="ds_rep", name="accounts"),
         hasOutput=True,
-        queries=[
-            "BEGIN\n"
-            "  DECLARE _cortex_target_exists BOOL DEFAULT FALSE;\n"
-            "  IF NOT _cortex_target_exists THEN\n"
-            "    CREATE TABLE `proj-tgt.ds_rep.accounts`\n"
-            "    AS\n"
-            "    SELECT * FROM (\n"
-            "      WITH base AS (SELECT id AS account_id, region FROM `proj-tgt.ds_fnd.account`)\n"
-            "      SELECT account_id, region FROM base\n"
-            "    ) WHERE FALSE;\n"
-            "    CREATE OR REPLACE ROW ACCESS POLICY `reg_pol` ON `proj-tgt.ds_rep.accounts` "
-            "GRANT TO ('group:amer@example.com') FILTER USING (region = 'AMER');\n"
-            "    INSERT INTO `proj-tgt.ds_rep.accounts`\n"
-            "    WITH base AS (SELECT id AS account_id, region FROM `proj-tgt.ds_fnd.account`)\n"
-            "    SELECT account_id, region FROM base;\n"
-            "  ELSE\n"
-            "    BEGIN\n"
-            "      CREATE TEMP TABLE _cortex_refresh_staging AS\n"
-            "      WITH base AS (SELECT id AS account_id, region FROM `proj-tgt.ds_fnd.account`)\n"
-            "      SELECT account_id, region FROM base WHERE 1 = 1;\n"
-            "      EXECUTE IMMEDIATE FORMAT(\n"
-            '        "MERGE `proj-tgt.ds_rep.accounts` T USING _cortex_refresh_staging S '
-            "ON T.`account_id` = S.`account_id` WHEN MATCHED THEN UPDATE SET %s "
-            'WHEN NOT MATCHED THEN INSERT (%s) VALUES (%s)",\n'
-            "        _cortex_update_list, _cortex_col_list, _cortex_src_col_list\n"
-            "      );\n"
-            "    END;\n"
-            "  END IF;\n"
-            "END;"
-        ],
+        queries=queries,
         fileName="definitions/products/mod_accounts/accounts.js",
         actionDescriptor=DataformActionDescriptor(
             description="Accounts",
@@ -218,7 +195,7 @@ def test_extract_product_metadata_preserves_incremental_keys_and_query_for_gover
         target_info={
             "module_id": "mod_accounts",
             "module_path": "cortex.generic.products.accounts",
-            "target_project_id": "proj-tgt",
+            "target_project_id": target_project_id,
             "target_dataset_id": "ds_rep",
             "resolved_module": resolved_module,
         },
@@ -227,10 +204,56 @@ def test_extract_product_metadata_preserves_incremental_keys_and_query_for_gover
         workspace=workspace,
         skip_upstream_extraction=True,
     )
-
     assert counts == {"products": 1}
     meta = manager.get_table_metadata("mod_accounts", "accounts", category="products")
     assert meta is not None
+    return meta
+
+
+@pytest.mark.parametrize("target_project_id", ["proj-tgt", "corp.com:proj-tgt"])
+def test_extract_product_metadata_preserves_incremental_keys_and_query_for_governed_operation(
+    tmp_path: pathlib.Path,
+    target_project_id: str,
+) -> None:
+    meta = _extract_accounts_operation_metadata(
+        tmp_path,
+        target_project_id,
+        [
+            "BEGIN\n"
+            "  DECLARE _cortex_target_exists BOOL DEFAULT FALSE;\n"
+            "  IF NOT _cortex_target_exists THEN\n"
+            f"    CREATE TABLE `{target_project_id}.ds_rep.accounts`\n"
+            "    AS\n"
+            "    SELECT * FROM (\n"
+            "      WITH base AS "
+            f"(SELECT id AS account_id, region FROM `{target_project_id}.ds_fnd.account`)\n"
+            "      SELECT account_id, region FROM base\n"
+            "    ) WHERE FALSE;\n"
+            "    CREATE OR REPLACE ROW ACCESS POLICY `reg_pol` "
+            f"ON `{target_project_id}.ds_rep.accounts` "
+            "GRANT TO ('group:amer@example.com') FILTER USING (region = 'AMER');\n"
+            f"    INSERT INTO `{target_project_id}.ds_rep.accounts`\n"
+            "    WITH base AS "
+            f"(SELECT id AS account_id, region FROM `{target_project_id}.ds_fnd.account`)\n"
+            "    SELECT account_id, region FROM base;\n"
+            "  ELSE\n"
+            "    BEGIN\n"
+            "      CREATE TEMP TABLE _cortex_refresh_staging AS\n"
+            "      WITH base AS "
+            f"(SELECT id AS account_id, region FROM `{target_project_id}.ds_fnd.account`)\n"
+            "      SELECT account_id, region FROM base WHERE 1 = 1;\n"
+            "      EXECUTE IMMEDIATE FORMAT(\n"
+            f'        "MERGE `{target_project_id}.ds_rep.accounts` T '
+            "USING _cortex_refresh_staging S "
+            "ON T.`account_id` = S.`account_id` WHEN MATCHED THEN UPDATE SET %s "
+            'WHEN NOT MATCHED THEN INSERT (%s) VALUES (%s)",\n'
+            "        _cortex_update_list, _cortex_col_list, _cortex_src_col_list\n"
+            "      );\n"
+            "    END;\n"
+            "  END IF;\n"
+            "END;"
+        ],
+    )
     assert meta.table_properties.table_type == "INCREMENTAL"
     assert meta.table_properties.unique_keys == ["account_id"]
     assert meta.columns[0].is_unique_key is True
@@ -238,3 +261,64 @@ def test_extract_product_metadata_preserves_incremental_keys_and_query_for_gover
     assert "WITH base AS" in (meta.compiled_query or "")
     assert "WHERE FALSE" not in (meta.compiled_query or "")
     assert "_cortex_refresh_staging" not in (meta.compiled_query or "")
+
+
+def test_extract_product_metadata_uses_ast_for_complex_merge_on_fallback(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Verify MERGE ... ON unique_keys extraction handles non-T/S aliases and JOIN...ON in USING."""
+    meta = _extract_accounts_operation_metadata(
+        tmp_path,
+        "corp.com:proj-tgt",
+        [
+            "BEGIN\n"
+            "  MERGE `corp.com:proj-tgt.ds_rep.accounts` dst\n"
+            "  USING (\n"
+            "    SELECT s.`account_id`, CASE WHEN d.`flag` = 'Y' THEN 'A' ELSE 'B' END AS region\n"
+            "    FROM `corp.com:proj-tgt.ds_fnd.account` s\n"
+            "    JOIN `corp.com:proj-tgt.ds_fnd.dim` d ON s.`account_id` = d.`account_id`\n"
+            "  ) src\n"
+            "  ON dst.`account_id` = src.`account_id`\n"
+            "  WHEN MATCHED THEN UPDATE SET dst.`region` = src.`region`;\n"
+            "END;"
+        ],
+    )
+    assert meta.table_properties.unique_keys == ["account_id"]
+    assert meta.columns[0].is_unique_key is True
+    assert meta.columns[1].is_unique_key is False
+
+
+def test_extract_product_metadata_scopes_merge_keys_to_target_and_handles_token_errors(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Verify multi-MERGE scripts scope unique_keys to act.target and TokenError never aborts."""
+    multi_merge_meta = _extract_accounts_operation_metadata(
+        tmp_path / "multi",
+        "corp.com:proj-tgt",
+        [
+            "BEGIN\n"
+            "  MERGE `corp.com:proj-tgt.ds_rep.accounts` T\n"
+            "  USING (SELECT `account_id`, `region` FROM `corp.com:proj-tgt.ds_fnd.account`) S\n"
+            "  ON T.`account_id` = S.`account_id`\n"
+            "  WHEN MATCHED THEN UPDATE SET T.`region` = S.`region`;\n"
+            "  MERGE `corp.com:proj-tgt.ds_rep._cortex_watermarks` W\n"
+            "  USING (SELECT 'accounts' AS `table_name`) X\n"
+            "  ON W.`table_name` = X.`table_name`\n"
+            "  WHEN MATCHED THEN DELETE;\n"
+            "END;"
+        ],
+    )
+    assert multi_merge_meta.table_properties.unique_keys == ["account_id"]
+    assert multi_merge_meta.columns[0].is_unique_key is True
+    assert multi_merge_meta.columns[1].is_unique_key is False
+
+    malformed_meta = _extract_accounts_operation_metadata(
+        tmp_path / "tok_err",
+        "corp.com:proj-tgt",
+        [
+            "BEGIN MERGE `corp.com:proj-tgt.ds_rep.accounts` T USING (...) S "
+            "ON T.`account_id` = S.`account_id` WHEN MATCHED THEN UPDATE SET x = 'oops; END;"
+        ],
+    )
+    assert malformed_meta.table_properties.unique_keys == []
+    assert malformed_meta.columns[0].is_unique_key is False

@@ -795,30 +795,6 @@ fields:
     description: Group Key
   - name: dummy_function_in_length_1_acdoc_copa_eew_dummy_pa
     description: Dummy Function in Length 1
-  - name: brand_kmbrnd_pa
-    description: Brand
-  - name: business_field_kmcatg_pa
-    description: Business Field
-  - name: customer_group_kmkdgr_pa
-    description: Customer Group
-  - name: country_kmland_pa
-    description: Country Key
-  - name: material_group_kmmakl_pa
-    description: Material Group
-  - name: sales_office_kmvkbu_pa
-    description: Sales Office
-  - name: procurement_type_beskz_pa
-    description: Procurement Type
-  - name: sales_employee_kmvtnr_pa
-    description: Sales Employee
-  - name: prod_hierarchy01_1_paph1_pa
-    description: Prod.Hierarchy01-1
-  - name: prod_hierarchy01_2_paph2_pa
-    description: Prod.Hierarchy01-2
-  - name: prod_hierarchy01_3_paph3_pa
-    description: Prod.Hierarchy01-3
-  - name: sales_office_vkbur_pa
-    description: Sales Office
   - name: dummy_mrkt_sgmnt_eew_ps
     description: 'Custom Fields: Dummy for Use in Extension Includes'
   - name: cash_origin_company_code_re_bukrs

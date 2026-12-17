@@ -18,13 +18,15 @@ from __future__ import annotations
 
 import abc
 import dataclasses
+import datetime
 import difflib
 import logging
 import re
+import zoneinfo
 from collections.abc import Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from types import MappingProxyType
-from typing import Any, ClassVar, Final, Protocol, Self
+from typing import Annotated, Any, ClassVar, Final, Protocol, Self
 
 import pydantic
 from pydantic import alias_generators
@@ -66,6 +68,400 @@ _LEGACY_PARTITION_DATA_TYPES: Final[frozenset[str]] = frozenset(m.value for m in
 PARTITION_TIME_GRAINS: Final[tuple[str, ...]] = ("HOUR", "DAY", "MONTH", "YEAR")
 # Number of columns BigQuery accepts in CLUSTER BY.
 MAX_CLUSTER_COLUMNS: Final[int] = 4
+
+# Maximum lookback window (10 years = 365.25 * 10 * 24 * 60 minutes), shared with JS includes.
+MAX_LOOKBACK_MINUTES: Final[int] = 5_259_600
+MAX_PARTITION_PRUNING_LOOKBACK_DAYS: Final[int] = 36_500
+MAX_PARTITION_PRUNING_LOOKBACK_HOURS: Final[int] = 876_000
+_MIN_INT64: Final[int] = -(2**63)
+_MAX_INT64: Final[int] = 2**63 - 1
+_IANA_TIMEZONE_RE: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z0-9_/+.-]+$")
+_ISO_DATE_RE: Final[re.Pattern[str]] = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
+_ISO_DATETIME_RE: Final[re.Pattern[str]] = re.compile(
+    r"^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?)?$"
+)
+_ISO_TIMESTAMP_RE: Final[re.Pattern[str]] = re.compile(
+    r"^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})"
+    r"(?:\.(\d{1,6}))?(Z|z|[+-]\d{2}(?::\d{2})?)$"
+)
+_AVAILABLE_TIMEZONES: Final[frozenset[str]] = frozenset(zoneinfo.available_timezones())
+_DISALLOWED_TIMEZONES: Final[frozenset[str]] = frozenset({"Factory", "localtime", "posixrules"})
+
+LookbackMinutes = Annotated[
+    pydantic.StrictInt,
+    pydantic.Field(ge=0, le=MAX_LOOKBACK_MINUTES),
+]
+LookbackMinutesAdapter: Final[pydantic.TypeAdapter[int]] = pydantic.TypeAdapter(LookbackMinutes)
+
+
+def validate_unique_key_prune_partition_conflict(
+    assertions: TableAssertionsConfig | None,
+    *,
+    table_label: str | None = None,
+    setting_name: str = "partitionPruning",
+) -> None:
+    """Rejects ``prunePartition: true`` on active ``unique_key`` assertions when
+    partition pruning is enabled on the same table."""
+    if assertions is None or not assertions.enabled:
+        return
+    pruned_unique_rules = [
+        rule.resolved_name
+        for rule in assertions.standard_rules
+        if rule.enabled and rule.rule_type == StandardRuleType.UNIQUE_KEY and rule.prune_partition
+    ]
+    if pruned_unique_rules:
+        prefix = f"Table '{table_label}': " if table_label else ""
+        rules_str = ", ".join(f"'{name}'" for name in pruned_unique_rules)
+        raise ValueError(
+            f"{prefix}'{setting_name}' cannot be combined with 'prunePartition: true' "
+            f"on unique_key assertion(s) ({rules_str}): a pruned unique_key check only scans "
+            "recent partitions and cannot detect duplicate primary keys written across "
+            "partitions outside the pruned target window. Set 'prunePartition: false' "
+            "on unique_key assertions so uniqueness is verified across the full table."
+        )
+
+
+def _validate_iana_timezone(value: Any) -> str:
+    """Validates an IANA time zone name (for example ``'UTC'`` or ``'America/New_York'``)."""
+    if not isinstance(value, str):
+        raise ValueError(f"'timeZone' must be a string, got {type(value).__name__}.")
+    tz = value.strip()
+    if not tz or not _IANA_TIMEZONE_RE.fullmatch(tz) or tz in _DISALLOWED_TIMEZONES:
+        raise ValueError(f"Invalid IANA time zone '{value}'.")
+    if _AVAILABLE_TIMEZONES and tz not in _AVAILABLE_TIMEZONES:
+        raise ValueError(f"Unknown IANA time zone '{tz}'.")
+    try:
+        zoneinfo.ZoneInfo(tz)
+    except zoneinfo.ZoneInfoNotFoundError as exc:
+        raise ValueError(f"Unknown IANA time zone '{tz}'.") from exc
+    return tz
+
+
+def _validate_iso_date_literal(value: Any, *, column: str, prefix: str) -> str:
+    """Validates a strict ``YYYY-MM-DD`` calendar date for a ``DATE`` partition floor."""
+    if not isinstance(value, str):
+        raise ValueError(
+            f"{prefix}'partitionPruning.minValue' for DATE partition column '{column}' must be "
+            f"an ISO date string ('YYYY-MM-DD'), got {type(value).__name__}."
+        )
+    if not _ISO_DATE_RE.fullmatch(value):
+        raise ValueError(
+            f"{prefix}'partitionPruning.minValue' for DATE partition column '{column}' must use "
+            f"ISO 'YYYY-MM-DD' format, got {value!r}."
+        )
+    try:
+        datetime.date.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError(
+            f"{prefix}'partitionPruning.minValue' {value!r} is not a valid calendar date for "
+            f"DATE partition column '{column}'."
+        ) from exc
+    return value
+
+
+def _validate_iso_datetime_literal(value: Any, *, column: str, prefix: str) -> str:
+    """Validates a naive ISO date/datetime literal for a ``DATETIME`` partition floor."""
+    if not isinstance(value, str):
+        raise ValueError(
+            f"{prefix}'partitionPruning.minValue' for DATETIME partition column '{column}' must "
+            f"be a naive ISO date/datetime string (e.g. '2025-01-01' or '2025-01-01T00:00:00'), "
+            f"got {type(value).__name__}."
+        )
+    match = _ISO_DATETIME_RE.fullmatch(value)
+    if not match:
+        raise ValueError(
+            f"{prefix}'partitionPruning.minValue' for DATETIME partition column '{column}' must "
+            "use naive ISO format 'YYYY-MM-DD' or 'YYYY-MM-DD[T ]HH:MM:SS[.ffffff]' (without "
+            f"timezone offset), got {value!r}."
+        )
+    try:
+        parsed = datetime.datetime.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError(
+            f"{prefix}'partitionPruning.minValue' {value!r} is not a valid calendar datetime for "
+            f"DATETIME partition column '{column}'."
+        ) from exc
+    if parsed.tzinfo is not None:
+        raise ValueError(
+            f"{prefix}'partitionPruning.minValue' for DATETIME partition column '{column}' must "
+            f"not include a timezone offset, got {value!r}."
+        )
+    return value
+
+
+def _validate_iso_timestamp_literal(value: Any, *, column: str, prefix: str) -> str:
+    """Validates a strict ISO-8601/RFC 3339 timestamp with explicit timezone for ``TIMESTAMP``."""
+    if not isinstance(value, str):
+        raise ValueError(
+            f"{prefix}'partitionPruning.minValue' for TIMESTAMP partition column '{column}' must "
+            "be an ISO-8601 timestamp string with explicit timezone (e.g. "
+            f"'2025-01-01T00:00:00Z'), got {type(value).__name__}."
+        )
+    match = _ISO_TIMESTAMP_RE.fullmatch(value)
+    if not match:
+        raise ValueError(
+            f"{prefix}'partitionPruning.minValue' for TIMESTAMP partition column '{column}' must "
+            "be an ISO-8601/RFC 3339 timestamp with explicit timezone (e.g. "
+            f"'2025-01-01T00:00:00Z'), got {value!r}."
+        )
+    yr, mo, dy, hr, mi, sc, _frac, tz = match.groups()
+    try:
+        datetime.datetime(int(yr), int(mo), int(dy), int(hr), int(mi), int(sc))
+    except ValueError as exc:
+        raise ValueError(
+            f"{prefix}'partitionPruning.minValue' {value!r} is not a valid calendar timestamp "
+            f"for TIMESTAMP partition column '{column}'."
+        ) from exc
+    if tz not in ("Z", "z"):
+        parts = tz[1:].split(":")
+        off_hours = int(parts[0])
+        off_mins = int(parts[1]) if len(parts) == 2 else 0
+        if off_mins > 59 or off_hours * 60 + off_mins > 14 * 60:
+            raise ValueError(
+                f"{prefix}'partitionPruning.minValue' timezone offset must be within "
+                f"-14:00..+14:00 for TIMESTAMP partition column '{column}', got {value!r}."
+            )
+    return f"{value[:-1]}Z" if tz == "z" else value
+
+
+class PartitionPruning(StrictAssertionSchemaModel):
+    """Declarative target partition pruning policy compiled into a BigQuery ``MERGE ON`` predicate.
+
+    Specify exactly one lower bound:
+
+    - ``lookbackDays``: rolling window (snapped down to ``partitionDetails.timeGrain``) for
+      ``DATE``, ``DATETIME``, or ``TIMESTAMP`` partitions.
+    - ``lookbackHours``: rolling window (snapped down to ``partitionDetails.timeGrain``) for
+      ``DATETIME`` or ``TIMESTAMP`` partitions.
+    - ``minValue``: explicit static floor (left unsnapped) for ``INT64``, ``DATE``, ``DATETIME``,
+      or ``TIMESTAMP`` partitions.
+
+    Optional ``timeZone`` (IANA name, default ``"UTC"``) applies only to rolling bounds on
+    ``DATE`` and ``DATETIME`` partitions.
+    """
+
+    lookback_days: (
+        Annotated[
+            pydantic.StrictInt,
+            pydantic.Field(ge=1, le=MAX_PARTITION_PRUNING_LOOKBACK_DAYS),
+        ]
+        | None
+    ) = None
+    lookback_hours: (
+        Annotated[
+            pydantic.StrictInt,
+            pydantic.Field(ge=1, le=MAX_PARTITION_PRUNING_LOOKBACK_HOURS),
+        ]
+        | None
+    ) = None
+    min_value: pydantic.StrictInt | str | None = None
+    time_zone: str | None = None
+
+    @pydantic.field_validator("min_value", mode="before")
+    @classmethod
+    def _normalize_min_value(cls, value: Any) -> int | str | None:
+        if value is None:
+            return None
+        if isinstance(value, bool):
+            raise ValueError("'minValue' cannot be a boolean.")
+        if isinstance(value, datetime.datetime):
+            iso = value.isoformat()
+            if value.tzinfo is not None and iso.endswith("+00:00"):
+                return f"{iso[:-6]}Z"
+            return iso
+        if isinstance(value, datetime.date):
+            return value.isoformat()
+        if isinstance(value, int):
+            if value < _MIN_INT64 or value > _MAX_INT64:
+                raise ValueError(
+                    f"'minValue' integer {value} is outside BigQuery INT64 bounds "
+                    f"[{_MIN_INT64}, {_MAX_INT64}]."
+                )
+            return value
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                raise ValueError("'minValue' must not be empty.")
+            return stripped
+        raise ValueError(
+            "'minValue' must be an integer or ISO date/timestamp string, "
+            f"got {type(value).__name__}."
+        )
+
+    @pydantic.field_validator("time_zone", mode="before")
+    @classmethod
+    def _validate_time_zone(cls, value: Any) -> str | None:
+        if value is None:
+            return None
+        return _validate_iana_timezone(value)
+
+    @pydantic.model_validator(mode="after")
+    def _validate_mutually_exclusive_bounds(self) -> Self:
+        bounds_set = sum(
+            val is not None for val in (self.lookback_days, self.lookback_hours, self.min_value)
+        )
+        if bounds_set != 1:
+            raise ValueError(
+                "'partitionPruning' must specify exactly one of 'lookbackDays', "
+                "'lookbackHours', or 'minValue'."
+            )
+        if self.min_value is not None and self.time_zone is not None:
+            raise ValueError(
+                "'partitionPruning.timeZone' cannot be combined with 'minValue'; it only "
+                "applies to rolling 'lookbackDays' or 'lookbackHours' on DATE/DATETIME partitions."
+            )
+        return self
+
+
+def validate_partition_pruning_lookback_window(
+    pruning: PartitionPruning,
+    effective_lookback_minutes: int,
+    *,
+    table_label: str | None = None,
+) -> None:
+    """Rejects rolling ``partitionPruning`` windows not exceeding ``effective_lookback_minutes``."""
+    if pruning.lookback_days is not None:
+        rolling_minutes = pruning.lookback_days * 24 * 60
+        bound_desc = f"lookbackDays={pruning.lookback_days} ({rolling_minutes} minutes)"
+    elif pruning.lookback_hours is not None:
+        rolling_minutes = pruning.lookback_hours * 60
+        bound_desc = f"lookbackHours={pruning.lookback_hours} ({rolling_minutes} minutes)"
+    else:
+        return
+
+    if rolling_minutes <= effective_lookback_minutes:
+        prefix = f"Table '{table_label}': " if table_label else ""
+        raise ValueError(
+            f"{prefix}'partitionPruning' rolling window ({bound_desc}) must strictly exceed "
+            f"the effective steady-state 'lookbackMinutes' ({effective_lookback_minutes} "
+            "minutes); otherwise incremental runs can re-read rows from outside the pruned "
+            "target window and insert duplicate primary keys (or skip deletes). Increase "
+            "'partitionPruning' or reduce 'lookbackMinutes'."
+        )
+
+
+def compile_partition_pruning_filter(
+    pruning: PartitionPruning,
+    partition: PartitionDetails | None,
+    *,
+    table_label: str | None = None,
+) -> str:
+    """Compiles a declarative ``PartitionPruning`` config into a BigQuery ``MERGE ON`` predicate.
+
+    Rolling bounds (``lookbackDays`` / ``lookbackHours``) are automatically snapped down to the
+    configured ``partitionDetails.timeGrain`` boundary so BigQuery never skips matching rows
+    within a partition that is already scanned. Static ``minValue`` bounds are emitted unsnapped.
+    """
+    prefix = f"Table '{table_label}': " if table_label else ""
+    if partition is None:
+        raise ValueError(f"{prefix}'partitionPruning' requires 'partitionDetails' on the table.")
+
+    col = partition.column
+    col_sql = f"`{col}`"
+
+    if partition.partition_type == PartitionType.INTEGER:
+        if pruning.time_zone is not None:
+            raise ValueError(
+                f"{prefix}'partitionPruning.timeZone' is not supported for INT64 partition "
+                f"column '{col}'."
+            )
+        if pruning.lookback_days is not None or pruning.lookback_hours is not None:
+            raise ValueError(
+                f"{prefix}'partitionPruning.lookbackDays' and 'lookbackHours' are not supported "
+                f"for INT64 partition column '{col}'; use 'minValue' with an integer."
+            )
+        if isinstance(pruning.min_value, bool) or not isinstance(pruning.min_value, int):
+            raise ValueError(
+                f"{prefix}'partitionPruning.minValue' for INT64 partition column '{col}' must be "
+                f"an integer, got {type(pruning.min_value).__name__}."
+            )
+        return f"{col_sql} >= {pruning.min_value}"
+
+    if partition.data_type is None:
+        raise ValueError(
+            f"{prefix}'partitionPruning' requires explicit 'partitionDetails.dataType' "
+            "('DATE', 'DATETIME', or 'TIMESTAMP') when 'partitionType' is 'time'."
+        )
+
+    col_type = partition.data_type.value
+    grain = (partition.time_grain or "DAY").upper()
+
+    if col_type == PartitionDataType.DATE.value:
+        if grain not in ("DAY", "MONTH", "YEAR"):
+            raise ValueError(
+                f"{prefix}Partition column '{col}' (DATE) does not support 'timeGrain' "
+                f"'{partition.time_grain}'; supported time grains for DATE are DAY, MONTH, YEAR."
+            )
+        if pruning.lookback_hours is not None:
+            raise ValueError(
+                f"{prefix}'partitionPruning.lookbackHours' is not supported for DATE partition "
+                f"column '{col}'; use 'lookbackDays' or 'minValue'."
+            )
+        if pruning.lookback_days is not None:
+            tz = pruning.time_zone or "UTC"
+            base = f"DATE_SUB(CURRENT_DATE('{tz}'), INTERVAL {pruning.lookback_days} DAY)"
+            if grain == "DAY":
+                return f"{col_sql} >= {base}"
+            return f"{col_sql} >= DATE_TRUNC({base}, {grain})"
+        lit = _validate_iso_date_literal(pruning.min_value, column=col, prefix=prefix)
+        return f"{col_sql} >= DATE '{lit}'"
+
+    if col_type == PartitionDataType.DATETIME.value:
+        if pruning.lookback_days is not None:
+            tz = pruning.time_zone or "UTC"
+            base = f"DATETIME_SUB(CURRENT_DATETIME('{tz}'), INTERVAL {pruning.lookback_days} DAY)"
+            return f"{col_sql} >= DATETIME_TRUNC({base}, {grain})"
+        if pruning.lookback_hours is not None:
+            tz = pruning.time_zone or "UTC"
+            base = f"DATETIME_SUB(CURRENT_DATETIME('{tz}'), INTERVAL {pruning.lookback_hours} HOUR)"
+            return f"{col_sql} >= DATETIME_TRUNC({base}, {grain})"
+        lit = _validate_iso_datetime_literal(pruning.min_value, column=col, prefix=prefix)
+        return f"{col_sql} >= DATETIME '{lit}'"
+
+    if col_type == PartitionDataType.TIMESTAMP.value:
+        if pruning.time_zone is not None:
+            raise ValueError(
+                f"{prefix}'partitionPruning.timeZone' is not supported for TIMESTAMP partition "
+                f"column '{col}'; TIMESTAMP rolling bounds always evaluate in UTC."
+            )
+        if pruning.lookback_days is not None:
+            hours = pruning.lookback_days * 24
+            base = f"TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL {hours} HOUR)"
+            return f"{col_sql} >= TIMESTAMP_TRUNC({base}, {grain}, 'UTC')"
+        if pruning.lookback_hours is not None:
+            base = f"TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL {pruning.lookback_hours} HOUR)"
+            return f"{col_sql} >= TIMESTAMP_TRUNC({base}, {grain}, 'UTC')"
+        lit = _validate_iso_timestamp_literal(pruning.min_value, column=col, prefix=prefix)
+        return f"{col_sql} >= TIMESTAMP '{lit}'"
+
+    raise ValueError(f"{prefix}Unsupported partition dataType '{col_type}' for column '{col}'.")
+
+
+def _reject_misplaced_partition_pruning(data: Any, *, placement_hint: str) -> None:
+    """Rejects misplaced 'partitionPruning' / 'partition_pruning' keys."""
+    if not isinstance(data, Mapping):
+        return
+    for key in data:
+        if isinstance(key, str) and key.replace("_", "").lower() == "partitionpruning":
+            raise PydanticCustomError(
+                "foundation_misplaced_partition_pruning",
+                "'{bad_key}' cannot be placed here; place it under '{placement_hint}' instead.",
+                {"bad_key": key, "placement_hint": placement_hint},
+            )
+
+
+def _reject_misplaced_lookback_minutes(data: Any, *, placement_hint: str) -> None:
+    """Rejects misplaced 'lookbackMinutes' / 'lookback_minutes' keys."""
+    if not isinstance(data, Mapping):
+        return
+    for key in data:
+        if isinstance(key, str) and key.replace("_", "").lower() == "lookbackminutes":
+            raise PydanticCustomError(
+                "foundation_misplaced_lookback_minutes",
+                "'{bad_key}' cannot be placed here; place it under '{placement_hint}' instead.",
+                {"bad_key": key, "placement_hint": placement_hint},
+            )
+
 
 # Exclude shared fields like ``enabled`` (already valid on ProductTableItem) and derive the
 # security-specific child keys directly from TableSecurityConfig so the list cannot drift.
@@ -341,6 +737,8 @@ class BaseFoundationTarget(BaseSchemaModel):
     dataform_tags: list[str] = pydantic.Field(default_factory=list)
     cluster_details: ClusterDetails | None = None
     partition_details: PartitionDetails | None = None
+    partition_pruning: PartitionPruning | None = None
+    lookback_minutes: LookbackMinutes | None = None
     assertions: TableAssertionsConfig | None = None
     security: TableSecurityConfig | None = None
 
@@ -351,6 +749,19 @@ class BaseFoundationTarget(BaseSchemaModel):
         return reject_misplaced_or_typo_security_keys(
             data, allow_security=True, placement_hint="target"
         )
+
+    @pydantic.model_validator(mode="after")
+    def _validate_partition_pruning(self) -> Self:
+        """Validates target.partitionPruning against partitionDetails, lookback, and assertions."""
+        if self.partition_pruning is not None:
+            compile_partition_pruning_filter(self.partition_pruning, self.partition_details)
+            if self.lookback_minutes is not None:
+                validate_partition_pruning_lookback_window(
+                    self.partition_pruning,
+                    self.lookback_minutes,
+                )
+            validate_unique_key_prune_partition_conflict(self.assertions)
+        return self
 
 
 class BaseFoundationTableItem[TTarget: BaseFoundationTarget = BaseFoundationTarget](
@@ -365,14 +776,20 @@ class BaseFoundationTableItem[TTarget: BaseFoundationTarget = BaseFoundationTarg
     @pydantic.model_validator(mode="before")
     @classmethod
     def reject_root_security(cls, data: Any) -> Any:
-        """Rejects root/source-level or misspelled 'security' on foundation items."""
+        """Rejects misplaced security, partitionPruning, or lookbackMinutes keys."""
         reject_misplaced_or_typo_security_keys(
             data, allow_security=False, placement_hint="target.security"
         )
+        _reject_misplaced_partition_pruning(data, placement_hint="target.partitionPruning")
+        _reject_misplaced_lookback_minutes(data, placement_hint="target.lookbackMinutes")
         if isinstance(data, Mapping) and isinstance(source_data := data.get("source"), Mapping):
             reject_misplaced_or_typo_security_keys(
                 source_data, allow_security=False, placement_hint="target.security"
             )
+            _reject_misplaced_partition_pruning(
+                source_data, placement_hint="target.partitionPruning"
+            )
+            _reject_misplaced_lookback_minutes(source_data, placement_hint="target.lookbackMinutes")
         return data
 
     @pydantic.model_validator(mode="after")
@@ -382,6 +799,25 @@ class BaseFoundationTableItem[TTarget: BaseFoundationTarget = BaseFoundationTarg
             self.target.assertions = self.assertions
         elif self.target.assertions and not self.assertions:
             self.assertions = self.target.assertions
+        return self
+
+    @pydantic.model_validator(mode="after")
+    def _validate_target_incremental_settings(self) -> Self:
+        """Validates CDC-only foundation target settings and assertion compatibility."""
+        is_cdc = getattr(getattr(self, "source", None), "is_cdc", False) is True
+        if self.target.partition_pruning is not None:
+            if not is_cdc:
+                raise ValueError(
+                    "'target.partitionPruning' is only supported for CDC foundation tables "
+                    "('source.isCdc: true'); non-CDC tables materialize as full-refresh tables, "
+                    "not MERGE."
+                )
+            validate_unique_key_prune_partition_conflict(self.target.assertions or self.assertions)
+        if self.target.lookback_minutes is not None and not is_cdc:
+            raise ValueError(
+                "'target.lookbackMinutes' is only supported for CDC foundation tables "
+                "('source.isCdc: true'); non-CDC tables materialize as full-refresh tables."
+            )
         return self
 
 
@@ -394,6 +830,8 @@ class ProductTableItem(BaseSchemaModel):
     big_query_labels: list[BigQueryLabel] = pydantic.Field(default_factory=list)
     cluster_details: ClusterDetails | None = None
     partition_details: PartitionDetails | None = None
+    partition_pruning: PartitionPruning | None = None
+    lookback_minutes: LookbackMinutes | None = None
     assertions: TableAssertionsConfig | None = None
     security: TableSecurityConfig | None = None
     enabled: bool = True
@@ -459,6 +897,70 @@ class ProductTableItem(BaseSchemaModel):
                 {"duplicates": duplicates, "duplicates_str": ", ".join(duplicates)},
             )
         return value
+
+    @pydantic.model_validator(mode="after")
+    def _validate_partition_pruning(self) -> Self:
+        """Validates partitionPruning, lookbackMinutes, and legacy updatePartitionFilter."""
+        if isinstance(self.bigquery, dict):
+            for key in self.bigquery:
+                if isinstance(key, str) and key.replace("_", "").lower() == "partitionpruning":
+                    raise ValueError(
+                        f"'{key}' cannot be placed under 'bigquery'; place 'partitionPruning' "
+                        "directly at the table item root instead."
+                    )
+
+        is_explicit_non_incremental = (
+            "materialization_type" in self.model_fields_set
+            and self.materialization_type != MaterializationType.INCREMENTAL
+        )
+        if self.lookback_minutes is not None and is_explicit_non_incremental:
+            raise ValueError(
+                "'lookbackMinutes' is only supported for 'incremental' "
+                f"materialization, not '{self.materialization_type.value}'."
+            )
+
+        legacy_bq_upf = (
+            self.bigquery.get("updatePartitionFilter") if isinstance(self.bigquery, dict) else None
+        )
+        has_legacy_bq_upf = legacy_bq_upf is not None
+
+        if self.partition_pruning is not None and has_legacy_bq_upf:
+            raise ValueError(
+                "Cannot combine 'partitionPruning' with legacy 'bigquery.updatePartitionFilter'; "
+                "use declarative 'partitionPruning' alone."
+            )
+
+        if has_legacy_bq_upf:
+            msg = (
+                "'bigquery.updatePartitionFilter' is deprecated and will be removed in "
+                "Cortex 8.0; use declarative 'partitionPruning' instead."
+            )
+            logger.warning(msg)
+            warn_deprecated(msg, removal_version="8.0")
+            if not is_explicit_non_incremental and (
+                not isinstance(legacy_bq_upf, str) or legacy_bq_upf.strip()
+            ):
+                validate_unique_key_prune_partition_conflict(
+                    self.assertions,
+                    setting_name="bigquery.updatePartitionFilter",
+                )
+
+        if self.partition_pruning is not None:
+            if is_explicit_non_incremental:
+                raise ValueError(
+                    "'partitionPruning' is only supported for 'incremental' "
+                    f"materialization, not '{self.materialization_type.value}'."
+                )
+            if self.partition_details is not None or "partition_details" in self.model_fields_set:
+                compile_partition_pruning_filter(self.partition_pruning, self.partition_details)
+            if self.lookback_minutes is not None:
+                validate_partition_pruning_lookback_window(
+                    self.partition_pruning,
+                    self.lookback_minutes,
+                )
+            validate_unique_key_prune_partition_conflict(self.assertions)
+
+        return self
 
 
 _PRODUCT_ITEM_KEYS: frozenset[str] = frozenset(
@@ -1085,6 +1587,56 @@ def is_full_copy_override(
     return False
 
 
+def _validate_merged_product_item(table_key: str, item: ProductTableItem) -> None:
+    """Validates partition pruning and assertion invariants on a final merged product item."""
+    legacy_bq_upf = (
+        item.bigquery.get("updatePartitionFilter") if isinstance(item.bigquery, dict) else None
+    )
+    has_legacy_bq_upf = legacy_bq_upf is not None
+
+    if item.partition_pruning is not None and has_legacy_bq_upf:
+        raise ValueError(
+            f"Table '{table_key}': cannot combine 'partitionPruning' with legacy "
+            "'bigquery.updatePartitionFilter'; use declarative 'partitionPruning' alone."
+        )
+
+    if item.partition_pruning is not None:
+        compile_partition_pruning_filter(
+            item.partition_pruning,
+            item.partition_details,
+            table_label=table_key,
+        )
+        if item.lookback_minutes is not None:
+            validate_partition_pruning_lookback_window(
+                item.partition_pruning,
+                item.lookback_minutes,
+                table_label=table_key,
+            )
+        validate_unique_key_prune_partition_conflict(
+            item.assertions,
+            table_label=table_key,
+        )
+    elif has_legacy_bq_upf:
+        is_explicit_non_inc = (
+            "materialization_type" in item.model_fields_set
+            and item.materialization_type != MaterializationType.INCREMENTAL
+        )
+        if not is_explicit_non_inc and (
+            not isinstance(legacy_bq_upf, str) or legacy_bq_upf.strip()
+        ):
+            validate_unique_key_prune_partition_conflict(
+                item.assertions,
+                table_label=table_key,
+                setting_name="bigquery.updatePartitionFilter",
+            )
+
+
+def validate_product_table_map(table_map: Mapping[str, ProductTableItem]) -> None:
+    """Validates every effective product table entry against cross-field partition pruning rules."""
+    for table_key, item in table_map.items():
+        _validate_merged_product_item(table_key, item)
+
+
 def merge_product_table_maps(
     default_map: Mapping[str, ProductTableItem],
     override_map: Mapping[str, ProductTableItem],
@@ -1093,9 +1645,13 @@ def merge_product_table_maps(
 ) -> dict[str, ProductTableItem]:
     """Merges explicit customer ``override_map`` fields onto ``default_map`` entries."""
     if not default_map:
-        return dict(override_map)
+        result = dict(override_map)
+        validate_product_table_map(result)
+        return result
     if not override_map:
-        return dict(default_map)
+        result = dict(default_map)
+        validate_product_table_map(result)
+        return result
 
     merged: dict[str, ProductTableItem] = dict(default_map)
     resolver = _ProductOverrideKeyResolver(
@@ -1115,10 +1671,39 @@ def merge_product_table_maps(
             if def_item.model_extra or over_item.model_extra:
                 explicit_updates.update(def_item.model_extra or {})
                 explicit_updates.update(over_item.model_extra or {})
+
+            merged_mt = explicit_updates.get("materialization_type", def_item.materialization_type)
+            merged_mt_explicit = (
+                "materialization_type" in over_item.model_fields_set
+                or "materialization_type" in def_item.model_fields_set
+            )
+            if merged_mt_explicit and merged_mt != MaterializationType.INCREMENTAL:
+                if (
+                    "partition_pruning" in over_item.model_fields_set
+                    and over_item.partition_pruning is not None
+                ):
+                    raise ValueError(
+                        f"Table '{matched_key}': 'partitionPruning' is only supported for "
+                        f"'incremental' materialization, not '{merged_mt.value}'."
+                    )
+                if def_item.partition_pruning is not None:
+                    explicit_updates["partition_pruning"] = None
+                if (
+                    "lookback_minutes" in over_item.model_fields_set
+                    and over_item.lookback_minutes is not None
+                ):
+                    raise ValueError(
+                        f"Table '{matched_key}': 'lookbackMinutes' is only supported for "
+                        f"'incremental' materialization, not '{merged_mt.value}'."
+                    )
+                if def_item.lookback_minutes is not None:
+                    explicit_updates["lookback_minutes"] = None
+
             merged[matched_key] = def_item.model_copy(update=explicit_updates)
         else:
             merged[over_key] = over_item
 
+    validate_product_table_map(merged)
     return merged
 
 
@@ -1376,6 +1961,9 @@ def diff_foundation_table_items(
 
 __all__ = (
     "MAX_ASSERTION_NAME_LENGTH",
+    "MAX_LOOKBACK_MINUTES",
+    "MAX_PARTITION_PRUNING_LOOKBACK_DAYS",
+    "MAX_PARTITION_PRUNING_LOOKBACK_HOURS",
     "PARTITION_TIME_GRAINS",
     "AllowedValue",
     "BaseFoundationTarget",
@@ -1389,11 +1977,14 @@ __all__ = (
     "FoundationTableOverrideSummary",
     "FoundationTagDrift",
     "GenericProductTableSettings",
+    "LookbackMinutes",
+    "LookbackMinutesAdapter",
     "MaterializationType",
     "NonEmptyString",
     "ParityMetricConfig",
     "PartitionDataType",
     "PartitionDetails",
+    "PartitionPruning",
     "PartitionType",
     "ProductMaterializationOverride",
     "ProductTableItem",
@@ -1407,6 +1998,7 @@ __all__ = (
     "VersionedProductTableSettings",
     "_PRODUCT_ITEM_KEYS",
     "_validate_parity_filter",
+    "compile_partition_pruning_filter",
     "diff_foundation_table_items",
     "diff_product_table_maps",
     "extract_enabled_tables",
@@ -1418,5 +2010,8 @@ __all__ = (
     "validate_column_path",
     "validate_identifier",
     "validate_lookback_days",
+    "validate_partition_pruning_lookback_window",
+    "validate_product_table_map",
     "validate_qualified_name",
+    "validate_unique_key_prune_partition_conflict",
 )

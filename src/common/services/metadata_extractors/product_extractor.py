@@ -59,6 +59,7 @@ from common.services.metadata_extractors.sap_ddic_extractor import SapDdicReport
 from common.services.metadata_manager import MetadataManager, collect_foundation_queries
 from common.services.sql_rewriter import (
     build_inlined_product_query,
+    extract_merge_on_keys_ast,
     format_sql,
     strip_sql_comments,
 )
@@ -677,19 +678,10 @@ def extract_product_metadata(
 
         unique_keys = list(act.unique_key) if act.unique_key else []
         if not unique_keys and act.type.lower() == "operation" and act.query:
-            merge_on_m = re.search(
-                r"\bMERGE\s+(?:INTO\s+)?[`\w.\-%]+\s+(?:AS\s+)?T\s+USING\b.*?\bON\s+(.*?)\bWHEN\b",
-                act.query,
-                flags=re.IGNORECASE | re.DOTALL,
+            unique_keys = extract_merge_on_keys_ast(
+                strip_sql_comments(act.query),
+                target_table=act.target.name or tbl_name,
             )
-            if merge_on_m:
-                for key_col in re.findall(
-                    r"\bT\.`([^`]+)`\s*=\s*S\.`\1`",
-                    merge_on_m.group(1),
-                    flags=re.IGNORECASE,
-                ):
-                    if key_col.lower() not in {k.lower() for k in unique_keys}:
-                        unique_keys.append(key_col)
         uk_set = {k.lower() for k in unique_keys}
 
         cluster_cols: list[str] = []

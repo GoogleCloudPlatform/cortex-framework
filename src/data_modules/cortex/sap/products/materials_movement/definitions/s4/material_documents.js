@@ -32,10 +32,12 @@ const publishConfig = publish_config.getPublishConfig(
   moduleConfig,
   [
     "client_mandt",
-    "document_number_mblnr",
-    "document_year_mjahr",
-    "document_item_zeile",
-    "material_document_record_type"
+    "split_guid_part_1_key1",
+    "split_guid_part_2_key2",
+    "split_guid_part_3_key3",
+    "split_guid_part_4_key4",
+    "split_guid_part_5_key5",
+    "split_guid_part_6_key6"
   ]
 );
 
@@ -49,6 +51,12 @@ currency_decimal AS (
 )
 SELECT
   matdoc.mandt AS client_mandt,
+  matdoc.key1 AS split_guid_part_1_key1,
+  matdoc.key2 AS split_guid_part_2_key2,
+  matdoc.key3 AS split_guid_part_3_key3,
+  matdoc.key4 AS split_guid_part_4_key4,
+  matdoc.key5 AS split_guid_part_5_key5,
+  matdoc.key6 AS split_guid_part_6_key6,
   matdoc.mblnr AS document_number_mblnr,
   matdoc.mjahr AS document_year_mjahr,
   matdoc.zeile AS document_item_zeile,

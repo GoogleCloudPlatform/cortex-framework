@@ -29,10 +29,20 @@ table settings are loaded. This module holds the rules that need the column's ty
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Any
+
+import pydantic
 
 from common.errors import CortexConfigError
 from common.schemas.enums import PartitionType
-from common.schemas.table_settings_schema import PARTITION_TIME_GRAINS, PartitionDetails
+from common.schemas.table_settings_schema import (
+    PARTITION_TIME_GRAINS,
+    PartitionDetails,
+    PartitionPruning,
+)
+from common.schemas.table_settings_schema import (
+    compile_partition_pruning_filter as _compile_partition_pruning_filter,
+)
 
 # INFORMATION_SCHEMA reports INT64; the BigQuery API reports the same type as INTEGER.
 _INTEGER_COLUMN_TYPES = frozenset({"INT64", "INTEGER"})
@@ -113,7 +123,56 @@ def validate_partition_details(
         )
 
 
+def compile_partition_pruning_filter(
+    partition_pruning: PartitionPruning | Mapping[str, Any],
+    partition: PartitionDetails | None,
+    target_name: str,
+) -> str:
+    """Compiles declarative ``partitionPruning`` into a BigQuery ``MERGE ON`` predicate."""
+    pruning_model: PartitionPruning
+    if isinstance(partition_pruning, PartitionPruning):
+        pruning_model = partition_pruning
+    else:
+        try:
+            pruning_model = PartitionPruning.model_validate(partition_pruning)
+        except pydantic.ValidationError as exc:
+            raise CortexConfigError(
+                f"Invalid 'partitionPruning' for table '{target_name}': {exc}",
+                hint=(
+                    "Specify one of 'lookbackDays', 'lookbackHours', or 'minValue' (with "
+                    "optional IANA 'timeZone' for rolling DATE/DATETIME lookbacks)."
+                ),
+            ) from exc
+
+    try:
+        return _compile_partition_pruning_filter(
+            pruning_model,
+            partition,
+            table_label=target_name,
+        )
+    except ValueError as exc:
+        if partition is None:
+            hint = (
+                f"Configure 'partitionDetails' (with explicit 'dataType' for time partitions) on "
+                f"'{target_name}', or remove 'partitionPruning'."
+            )
+        elif declared_column_type(partition) is None:
+            hint = (
+                f"Set 'partitionDetails.dataType' ('DATE', 'DATETIME', or 'TIMESTAMP') on "
+                f"'{target_name}', or remove 'partitionPruning'."
+            )
+        else:
+            hint = (
+                "Specify one of 'lookbackDays' (DATE/DATETIME/TIMESTAMP), 'lookbackHours' "
+                "(DATETIME/TIMESTAMP), or 'minValue' matching the partition column type "
+                "(integer for INT64, ISO date/datetime/timestamp for time columns). Optional "
+                "'timeZone' applies only to rolling lookbacks on DATE/DATETIME partitions."
+            )
+        raise CortexConfigError(str(exc), hint=hint) from exc
+
+
 __all__ = (
+    "compile_partition_pruning_filter",
     "declared_column_type",
     "effective_product_partition",
     "validate_partition_details",

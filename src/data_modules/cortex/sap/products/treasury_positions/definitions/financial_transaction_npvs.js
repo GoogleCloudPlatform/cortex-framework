@@ -31,6 +31,7 @@ const publishConfig = publish_config.getPublishConfig(
   moduleConfig,
   [
     "client_mandt",
+    "contract_type_rantyp",
     "company_code_bukrs",
     "transaction_rfha",
     "contract_number_ranlvd",

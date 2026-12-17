@@ -77,7 +77,7 @@ This section details the critical engineering and design decisions behind the tr
 *   **Incremental Logic:**
 * **delivery_blocking_reasons:** Incremental updates are driven by the `recordstamp` on `tvlst`.
 * **delivery_document_headers:** Incremental logic filters new and modified headers using the `recordstamp` on the `likp` source table.
-* **delivery_document_items:** Incremental logic is based on the `recordstamp` of the primary `lips` item table.
+* **delivery_document_items:** Incremental logic is based on the `GREATEST` `recordstamp` of `lips` and `likp`.
 
 ### D. ERP Source System Differences (ECC vs. S/4HANA)
 
@@ -100,3 +100,4 @@ This section details the critical engineering and design decisions behind the tr
 | :--- | :--- | :--- |
 | 24.06.2026 | Release 7.0 | Release candidate validation completed. |
 | 27.11.2026 | Release 7.1 | - Renamed `delivery_document_headers` columns (ECC: added `bev1_` prefix to 5 `rp*` columns; S/4HANA: renamed 10 `suvk01`–`suvk05`/`suvs01`–`suvs05` suffixes to `uvk*`/`uvs*`).<br>- Renamed 7 `j_1_b*` columns to `j_1b*` on `delivery_document_items` (ECC and S/4HANA).<br>- **IMPORTANT:** Existing 7.0.x deployments require a one-time targeted `--full-refresh` on both tables (or in-place `ALTER TABLE RENAME COLUMN` if raw history is archived). |
+| 16.12.2026 | Bug Fix | Included `likp` in the incremental watermark filter and `source_last_updated_at` expression for ECC and S/4HANA `delivery_document_items` so late-arriving or modified delivery headers trigger item re-merges and currency decimal shifting. Existing 7.0.x deployments taking the full-refresh path are repaired by the one-time targeted refresh required by the 27.11.2026 entry above (`dataform run --actions <headersAction> <itemsAction> --full-refresh`, where the placeholders are the compiled Dataform actions for `delivery_document_headers` and `delivery_document_items`; when Row-Level Security (RLS) or Column-Level Security (CLS) via `data.security` is enabled, pass both `--full-refresh` and `--vars='cortex_full_refresh=delivery_document_headers;delivery_document_items'`). Deployments that used the in-place `ALTER TABLE RENAME COLUMN` path instead of a full refresh should, after the rename, run a one-time scoped `--vars='cortex_watermark_override=<earliest affected timestamp>'` run on `delivery_document_items` to re-merge items whose headers changed under 7.0.x. |

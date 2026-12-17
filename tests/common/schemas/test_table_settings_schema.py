@@ -1089,3 +1089,689 @@ def test_table_settings_submodels_forbid_unknown_keys():
     with pytest.raises(ValidationError) as cluster_exc:
         ClusterDetails.model_validate({"columns": ["mandt"], "extraKey": "x"})
     assert cluster_exc.value.errors()[0]["type"] == "extra_forbidden"
+
+
+def test_partition_pruning_model_and_compiler_validation() -> None:
+    import datetime
+
+    from common.schemas.table_settings_schema import (
+        MAX_PARTITION_PRUNING_LOOKBACK_DAYS,
+        MAX_PARTITION_PRUNING_LOOKBACK_HOURS,
+        PartitionPruning,
+        compile_partition_pruning_filter,
+    )
+
+    # Accepts valid mutually exclusive bounds and normalizes YAML date/datetime objects.
+    p_days = PartitionPruning.model_validate({"lookbackDays": 90, "timeZone": "America/New_York"})
+    assert p_days.lookback_days == 90
+    assert p_days.time_zone == "America/New_York"
+
+    p_min_days = PartitionPruning.model_validate({"lookbackDays": 1})
+    assert p_min_days.lookback_days == 1
+
+    p_min_hours = PartitionPruning.model_validate({"lookbackHours": 1})
+    assert p_min_hours.lookback_hours == 1
+
+    p_max_days = PartitionPruning.model_validate(
+        {"lookbackDays": MAX_PARTITION_PRUNING_LOOKBACK_DAYS}
+    )
+    assert p_max_days.lookback_days == MAX_PARTITION_PRUNING_LOOKBACK_DAYS
+
+    p_max_hours = PartitionPruning.model_validate(
+        {"lookbackHours": MAX_PARTITION_PRUNING_LOOKBACK_HOURS}
+    )
+    assert p_max_hours.lookback_hours == MAX_PARTITION_PRUNING_LOOKBACK_HOURS
+
+    p_yaml_date = PartitionPruning.model_validate({"minValue": datetime.date(2026, 1, 15)})
+    assert p_yaml_date.min_value == "2026-01-15"
+
+    p_yaml_dt_naive = PartitionPruning.model_validate(
+        {"minValue": datetime.datetime(2026, 1, 15, 12, 30, 0)}
+    )
+    assert p_yaml_dt_naive.min_value == "2026-01-15T12:30:00"
+
+    p_yaml_ts_utc = PartitionPruning.model_validate(
+        {"minValue": datetime.datetime(2026, 1, 15, 0, 0, 0, tzinfo=datetime.UTC)}
+    )
+    assert p_yaml_ts_utc.min_value == "2026-01-15T00:00:00Z"
+
+    p_int = PartitionPruning.model_validate({"minValue": 2024})
+    assert p_int.min_value == 2024
+
+    # Rejects empty/multiple bounds, unknown keys, bad bounds, bad timeZone, and timeZone+minValue.
+    for bad_payload in (
+        {},
+        {"lookbackDays": 30, "lookbackHours": 12},
+        {"lookbackDays": 30, "minValue": "2026-01-01"},
+        {"lookbackHours": 12, "minValue": "2026-01-01T00:00:00Z"},
+        {"minValue": "2026-01-01", "timeZone": "UTC"},
+        {"lookbackDays": 0},
+        {"lookbackDays": -1},
+        {"lookbackDays": True},
+        {"lookbackDays": MAX_PARTITION_PRUNING_LOOKBACK_DAYS + 1},
+        {"lookbackHours": 0},
+        {"lookbackHours": -1},
+        {"lookbackHours": MAX_PARTITION_PRUNING_LOOKBACK_HOURS + 1},
+        {"minValue": True},
+        {"minValue": 2025.5},
+        {"minValue": ""},
+        {"minValue": "   "},
+        {"minValue": 2**63},
+        {"lookbackDays": 30, "timeZone": "Not/A_Zone"},
+        {"lookbackDays": 30, "timeZone": "UTC'; DROP TABLE x --"},
+        {"lookbackDays": 30, "timeZone": "Factory"},
+        {"lookbackDays": 30, "timeZone": "localtime"},
+        {"lookbackDays": 30, "timeZone": "posixrules"},
+        {"lookbackDays": 30, "unknownKey": 1},
+    ):
+        with pytest.raises(ValidationError):
+            PartitionPruning.model_validate(bad_payload)
+
+    # Rejects malformed/mismatched minValue formats and incompatible timeGrain/column combos.
+    date_part = PartitionDetails.model_validate(
+        {"column": "budat", "partitionType": "time", "dataType": "DATE", "timeGrain": "month"}
+    )
+    dt_part = PartitionDetails.model_validate(
+        {"column": "created_dt", "partitionType": "time", "dataType": "DATETIME"}
+    )
+    ts_part = PartitionDetails.model_validate(
+        {"column": "created_ts", "partitionType": "time", "dataType": "TIMESTAMP"}
+    )
+    int_part = PartitionDetails.model_validate(
+        {
+            "column": "fiscal_year",
+            "partitionType": "integer",
+            "rangeStart": 2020,
+            "rangeEnd": 2030,
+            "rangeInterval": 1,
+        }
+    )
+
+    assert compile_partition_pruning_filter(
+        PartitionPruning.model_validate({"lookbackDays": 60, "timeZone": "Europe/Berlin"}),
+        date_part,
+    ) == ("`budat` >= DATE_TRUNC(DATE_SUB(CURRENT_DATE('Europe/Berlin'), INTERVAL 60 DAY), MONTH)")
+    assert compile_partition_pruning_filter(
+        PartitionPruning.model_validate({"minValue": "2026-01-01"}),
+        dt_part,
+    ) == ("`created_dt` >= DATETIME '2026-01-01'")
+    assert compile_partition_pruning_filter(
+        PartitionPruning.model_validate({"minValue": "2026-01-01 12:30:00+02:00"}),
+        ts_part,
+    ) == ("`created_ts` >= TIMESTAMP '2026-01-01 12:30:00+02:00'")
+    assert (
+        compile_partition_pruning_filter(
+            PartitionPruning.model_validate({"minValue": 2024}),
+            int_part,
+        )
+        == "`fiscal_year` >= 2024"
+    )
+
+    for bad_pruning, part in (
+        ({"minValue": "2025-02-30"}, date_part),
+        ({"minValue": "2026-01-01T00:00:00Z"}, date_part),
+        ({"minValue": 20260101}, date_part),
+        ({"minValue": "2026-01-01' OR 1=1 --"}, date_part),
+        ({"lookbackHours": 24}, date_part),
+        ({"minValue": "2026-01-01T00:00:00Z"}, dt_part),
+        ({"minValue": "2025-02-30T00:00:00"}, dt_part),
+        ({"minValue": "2026-01-01"}, ts_part),
+        ({"minValue": "2026-01-01T00:00:00"}, ts_part),
+        ({"minValue": "2026-01-01T00:00:00+14:01"}, ts_part),
+        ({"minValue": "2025-02-29T00:00:00Z"}, ts_part),
+        ({"lookbackDays": 30, "timeZone": "UTC"}, ts_part),
+        ({"minValue": "2024"}, int_part),
+        ({"lookbackDays": 30}, int_part),
+        (
+            {"lookbackDays": 30},
+            PartitionDetails.model_validate(
+                {
+                    "column": "budat",
+                    "partitionType": "time",
+                    "dataType": "DATE",
+                    "timeGrain": "hour",
+                }
+            ),
+        ),
+    ):
+        with pytest.raises(ValueError):
+            compile_partition_pruning_filter(PartitionPruning.model_validate(bad_pruning), part)
+
+
+def test_unique_key_prune_partition_conflict_with_partition_pruning() -> None:
+    from cortex.schemas.sap_foundation_schemas import SapFoundationTableItem
+
+    from common.schemas.table_settings_schema import merge_product_table_maps
+
+    part = {"column": "budat", "partitionType": "time", "dataType": "DATE"}
+    pruned_uk_assertions = {
+        "enabled": True,
+        "standardRules": [
+            {"ruleType": "unique_key", "columns": ["id"], "prunePartition": True},
+        ],
+    }
+    unpruned_uk_assertions = {
+        "enabled": True,
+        "standardRules": [
+            {"ruleType": "unique_key", "columns": ["id"], "prunePartition": False},
+            {"ruleType": "non_null", "columns": ["id"], "prunePartition": True},
+        ],
+    }
+
+    # Rejected directly on ProductTableItem when active unique_key has prunePartition: true.
+    with pytest.raises(ValidationError, match="prunePartition: true"):
+        ProductTableItem.model_validate(
+            {
+                "materializationType": "incremental",
+                "partitionDetails": part,
+                "partitionPruning": {"minValue": "2026-01-01"},
+                "assertions": pruned_uk_assertions,
+            }
+        )
+
+    # Allowed when unique_key has prunePartition: false (other rules may set prunePartition: true).
+    ok_prod = ProductTableItem.model_validate(
+        {
+            "materializationType": "incremental",
+            "partitionDetails": part,
+            "partitionPruning": {"minValue": "2026-01-01"},
+            "assertions": unpruned_uk_assertions,
+        }
+    )
+    assert ok_prod.partition_pruning is not None
+    assert ok_prod.partition_pruning.min_value == "2026-01-01"
+
+    # Rejected on sparse merge when default has pruned unique_key and override adds pruning.
+    def_with_pruned_uk = ProductTableItem.model_validate(
+        {
+            "materializationType": "incremental",
+            "partitionDetails": part,
+            "assertions": pruned_uk_assertions,
+        }
+    )
+    over_pruning = ProductTableItem.model_validate({"partitionPruning": {"lookbackDays": 30}})
+    with pytest.raises(ValueError, match="prunePartition: true"):
+        merge_product_table_maps({"journal": def_with_pruned_uk}, {"journal": over_pruning})
+
+    # Rejected on override-only entries in merge_product_table_maps too (missing partitionDetails
+    # or unique_key conflict).
+    with pytest.raises(ValueError, match="partitionDetails"):
+        merge_product_table_maps(
+            {"other": ProductTableItem.model_validate({})},
+            {"new_tbl": over_pruning},
+        )
+    with pytest.raises(ValueError, match="partitionDetails"):
+        merge_product_table_maps({}, {"new_tbl": over_pruning})
+    override_only_conflict = ProductTableItem.model_construct(
+        materialization_type=MaterializationType.INCREMENTAL,
+        partition_details=PartitionDetails.model_validate(part),
+        partition_pruning=ok_prod.partition_pruning,
+        assertions=def_with_pruned_uk.assertions,
+    )
+    with pytest.raises(ValueError, match="prunePartition: true"):
+        merge_product_table_maps(
+            {"other": ProductTableItem.model_validate({})},
+            {"new_tbl": override_only_conflict},
+        )
+
+    # Rejected on foundation items (both target.assertions and item-level assertions).
+    for foundation_payload in (
+        {
+            "source": {"tableName": "ACDOCA", "isCdc": True},
+            "target": {
+                "tableName": "acdoca",
+                "partitionDetails": part,
+                "partitionPruning": {"minValue": "2026-01-01"},
+                "assertions": pruned_uk_assertions,
+            },
+        },
+        {
+            "source": {"tableName": "ACDOCA", "isCdc": True},
+            "assertions": pruned_uk_assertions,
+            "target": {
+                "tableName": "acdoca",
+                "partitionDetails": part,
+                "partitionPruning": {"minValue": "2026-01-01"},
+            },
+        },
+    ):
+        with pytest.raises(ValidationError, match="prunePartition: true"):
+            SapFoundationTableItem.model_validate(foundation_payload)
+
+
+def test_declarative_lookback_minutes_schema_and_sparse_merge() -> None:
+    from cortex.schemas.sap_foundation_schemas import SapFoundationTableItem
+
+    from common.schemas.table_settings_schema import (
+        MAX_LOOKBACK_MINUTES,
+        merge_product_table_maps,
+    )
+
+    assert MAX_LOOKBACK_MINUTES == 5_259_600
+
+    # Any integer within [0, MAX_LOOKBACK_MINUTES] is accepted.
+    for val in (0, 30, 1440, 600_000, MAX_LOOKBACK_MINUTES):
+        p_item = ProductTableItem.model_validate({"lookbackMinutes": val})
+        assert p_item.lookback_minutes == val
+        f_item = SapFoundationTableItem.model_validate(
+            {
+                "source": {"tableName": "ACDOCA", "isCdc": True},
+                "target": {"tableName": "acdoca", "lookbackMinutes": val},
+            }
+        )
+        assert f_item.target.lookback_minutes == val
+
+    # Rejects bool, negative, >10-year cap, float, and string values.
+    for bad in (True, False, -1, MAX_LOOKBACK_MINUTES + 1, 1.5, "30"):
+        with pytest.raises(ValidationError, match="lookbackMinutes"):
+            ProductTableItem.model_validate({"lookbackMinutes": bad})
+        with pytest.raises(ValidationError, match="lookbackMinutes"):
+            SapFoundationTableItem.model_validate(
+                {
+                    "source": {"tableName": "ACDOCA", "isCdc": True},
+                    "target": {"tableName": "acdoca", "lookbackMinutes": bad},
+                }
+            )
+
+    # Rejects misplaced lookbackMinutes on foundation root/source and non-CDC foundations.
+    with pytest.raises(ValidationError, match=r"target\.lookbackMinutes"):
+        SapFoundationTableItem.model_validate(
+            {
+                "source": {"tableName": "ACDOCA", "isCdc": True},
+                "lookbackMinutes": 60,
+                "target": {"tableName": "acdoca"},
+            }
+        )
+    with pytest.raises(ValidationError, match="CDC foundation"):
+        SapFoundationTableItem.model_validate(
+            {
+                "source": {"tableName": "T001", "isCdc": False},
+                "target": {"tableName": "t001", "lookbackMinutes": 60},
+            }
+        )
+
+    # Rejects non-incremental product items; clears inherited lookbackMinutes on table switch.
+    with pytest.raises(ValidationError, match="incremental"):
+        ProductTableItem.model_validate({"materializationType": "table", "lookbackMinutes": 60})
+
+    default_inc = ProductTableItem.model_validate(
+        {"materializationType": "incremental", "lookbackMinutes": 1440}
+    )
+    switched = merge_product_table_maps(
+        {"journal": default_inc},
+        {"journal": ProductTableItem.model_validate({"materializationType": "table"})},
+    )
+    assert switched["journal"].lookback_minutes is None
+
+    overridden = merge_product_table_maps(
+        {"journal": default_inc},
+        {"journal": ProductTableItem.model_validate({"lookbackMinutes": 60})},
+    )
+    assert overridden["journal"].lookback_minutes == 60
+
+
+def test_foundation_partition_pruning_schema_validation() -> None:
+    from cortex.schemas.sap_foundation_schemas import SapFoundationTableItem
+    from cortex.schemas.sfdc_schemas import SfdcFoundationTableConfig
+
+    valid = SapFoundationTableItem.model_validate(
+        {
+            "source": {"tableName": "ACDOCA", "isCdc": True},
+            "target": {
+                "tableName": "acdoca",
+                "partitionDetails": {
+                    "column": "budat",
+                    "partitionType": "time",
+                    "dataType": "DATE",
+                    "timeGrain": "month",
+                },
+                "partitionPruning": {"lookbackDays": 365},
+            },
+        }
+    )
+    assert valid.target.partition_pruning is not None
+    assert valid.target.partition_pruning.lookback_days == 365
+
+    valid_sfdc = SfdcFoundationTableConfig.model_validate(
+        {
+            "source": {"tableName": "Opportunity", "isCdc": True},
+            "target": {
+                "tableName": "opportunity",
+                "partitionDetails": {
+                    "column": "CreatedDate",
+                    "partitionType": "time",
+                    "dataType": "TIMESTAMP",
+                },
+                "partitionPruning": {"lookbackHours": 720},
+            },
+        }
+    )
+    assert valid_sfdc.target.partition_pruning is not None
+    assert valid_sfdc.target.partition_pruning.lookback_hours == 720
+
+    # Misplaced on root or source -> rejected with placement hint.
+    with pytest.raises(ValidationError, match=r"target\.partitionPruning"):
+        SapFoundationTableItem.model_validate(
+            {
+                "source": {"tableName": "ACDOCA"},
+                "partitionPruning": {"lookbackDays": 30},
+                "target": {"tableName": "acdoca"},
+            }
+        )
+    with pytest.raises(ValidationError, match=r"target\.partitionPruning"):
+        SapFoundationTableItem.model_validate(
+            {
+                "source": {"tableName": "ACDOCA", "partition_pruning": {"lookbackDays": 30}},
+                "target": {"tableName": "acdoca"},
+            }
+        )
+
+    # Legacy target.updatePartitionFilter is rejected on foundation targets (extra="forbid").
+    with pytest.raises(ValidationError) as extra_exc:
+        SapFoundationTableItem.model_validate(
+            {
+                "source": {"tableName": "ACDOCA", "isCdc": True},
+                "target": {
+                    "tableName": "acdoca",
+                    "partitionDetails": {
+                        "column": "budat",
+                        "partitionType": "time",
+                        "dataType": "DATE",
+                    },
+                    "updatePartitionFilter": "budat >= DATE '2026-01-01'",
+                },
+            }
+        )
+    assert extra_exc.value.errors()[0]["type"] == "extra_forbidden"
+
+    # Unpartitioned foundation target or missing dataType -> rejected.
+    with pytest.raises(ValidationError, match="partitionDetails"):
+        SapFoundationTableItem.model_validate(
+            {
+                "source": {"tableName": "ACDOCA", "isCdc": True},
+                "target": {
+                    "tableName": "acdoca",
+                    "partitionPruning": {"lookbackDays": 30},
+                },
+            }
+        )
+    with pytest.raises(ValidationError, match="dataType"):
+        SapFoundationTableItem.model_validate(
+            {
+                "source": {"tableName": "ACDOCA", "isCdc": True},
+                "target": {
+                    "tableName": "acdoca",
+                    "partitionDetails": {"column": "budat", "partitionType": "time"},
+                    "partitionPruning": {"lookbackDays": 30},
+                },
+            }
+        )
+
+    # Non-CDC or sourceless foundation -> rejected.
+    with pytest.raises(ValidationError, match="CDC foundation"):
+        SapFoundationTableItem.model_validate(
+            {
+                "source": {"tableName": "T001", "isCdc": False},
+                "target": {
+                    "tableName": "t001",
+                    "partitionDetails": {
+                        "column": "budat",
+                        "partitionType": "time",
+                        "dataType": "DATE",
+                    },
+                    "partitionPruning": {"lookbackDays": 30},
+                },
+            }
+        )
+    with pytest.raises(ValidationError, match="CDC foundation"):
+        SapFoundationTableItem.model_validate(
+            {
+                "target": {
+                    "tableName": "acdoca",
+                    "partitionDetails": {
+                        "column": "budat",
+                        "partitionType": "time",
+                        "dataType": "DATE",
+                    },
+                    "partitionPruning": {"lookbackDays": 30},
+                }
+            }
+        )
+
+
+def test_product_table_item_partition_pruning_and_legacy_deprecation() -> None:
+    part = {"column": "budat", "partitionType": "time", "dataType": "DATE"}
+
+    # Declarative partitionPruning is validated cleanly with partitionDetails.
+    item = ProductTableItem.model_validate(
+        {
+            "materializationType": "incremental",
+            "partitionDetails": part,
+            "partitionPruning": {"lookbackDays": 90, "timeZone": "UTC"},
+        }
+    )
+    assert item.partition_pruning is not None
+    assert item.partition_pruning.lookback_days == 90
+
+    # Misplaced partitionPruning inside bigquery -> rejected.
+    with pytest.raises(ValidationError, match="directly at the table item root"):
+        ProductTableItem.model_validate(
+            {
+                "partitionDetails": part,
+                "bigquery": {"partitionPruning": {"lookbackDays": 30}},
+            }
+        )
+
+    # Legacy bigquery.updatePartitionFilter emits deprecation warning (removal 8.0) and stays
+    # untouched as a 7.0 pass-through.
+    with pytest.warns(DeprecationWarning, match="bigquery.updatePartitionFilter"):
+        legacy = ProductTableItem.model_validate(
+            {
+                "partitionDetails": part,
+                "bigquery": {
+                    "requirePartitionFilter": True,
+                    "updatePartitionFilter": "budat >= DATE '2026-01-01'",
+                },
+            }
+        )
+    assert legacy.partition_pruning is None
+    assert legacy.bigquery == {
+        "requirePartitionFilter": True,
+        "updatePartitionFilter": "budat >= DATE '2026-01-01'",
+    }
+
+    # Combining declarative partitionPruning with legacy bigquery.updatePartitionFilter is rejected.
+    with pytest.raises(ValidationError, match="Cannot combine 'partitionPruning'"):
+        ProductTableItem.model_validate(
+            {
+                "partitionDetails": part,
+                "partitionPruning": {"lookbackDays": 30},
+                "bigquery": {"updatePartitionFilter": "budat >= DATE '2026-01-01'"},
+            }
+        )
+
+    # Explicit non-incremental materialization rejects partitionPruning.
+    for mt in ("table", "view"):
+        with pytest.raises(ValidationError, match="incremental"):
+            ProductTableItem.model_validate(
+                {
+                    "materializationType": mt,
+                    "partitionDetails": part,
+                    "partitionPruning": {"lookbackDays": 30},
+                }
+            )
+
+    # Time partition without dataType or explicit partitionDetails: null is rejected.
+    with pytest.raises(ValidationError, match="dataType"):
+        ProductTableItem.model_validate(
+            {
+                "partitionDetails": {"column": "budat", "partitionType": "time"},
+                "partitionPruning": {"lookbackDays": 30},
+            }
+        )
+    with pytest.raises(ValidationError, match="partitionDetails"):
+        ProductTableItem.model_validate(
+            {
+                "partitionDetails": None,
+                "partitionPruning": {"lookbackDays": 30},
+            }
+        )
+
+
+def test_merge_product_table_maps_reconciles_partition_pruning_overrides() -> None:
+    from common.schemas.table_settings_schema import merge_product_table_maps
+
+    part = {"column": "budat", "partitionType": "time", "dataType": "DATE", "timeGrain": "month"}
+    default_item = ProductTableItem.model_validate(
+        {
+            "materializationType": "incremental",
+            "partitionDetails": part,
+            "partitionPruning": {"lookbackDays": 30},
+            "bigquery": {"requirePartitionFilter": True},
+        }
+    )
+
+    # Sparse override updates partitionPruning while inheriting partitionDetails and bigquery.
+    override_pruning = ProductTableItem.model_validate({"partitionPruning": {"lookbackDays": 90}})
+    merged = merge_product_table_maps({"journal": default_item}, {"journal": override_pruning})
+    assert merged["journal"].partition_pruning is not None
+    assert merged["journal"].partition_pruning.lookback_days == 90
+    assert merged["journal"].bigquery == {"requirePartitionFilter": True}
+
+    # Explicit null clears inherited partitionPruning while preserving bigquery.
+    clear_override = ProductTableItem.model_validate({"partitionPruning": None})
+    cleared = merge_product_table_maps({"journal": default_item}, {"journal": clear_override})
+    assert cleared["journal"].partition_pruning is None
+    assert cleared["journal"].bigquery == {"requirePartitionFilter": True}
+
+    # Switching materializationType to table or view clears inherited partitionPruning cleanly,
+    # while explicitly requesting partitionPruning on table/view fails.
+    for mt in ("table", "view"):
+        switched = merge_product_table_maps(
+            {"journal": default_item},
+            {"journal": ProductTableItem.model_validate({"materializationType": mt})},
+        )
+        assert switched["journal"].materialization_type.value == mt
+        assert switched["journal"].partition_pruning is None
+
+    # Incompatible bound against inherited partitionDetails (lookbackHours on DATE) fails merge.
+    bad_hours_override = ProductTableItem.model_validate(
+        {"partitionPruning": {"lookbackHours": 24}}
+    )
+    with pytest.raises(ValueError, match="lookbackHours"):
+        merge_product_table_maps({"journal": default_item}, {"journal": bad_hours_override})
+
+    # Unpartitioned default fails during merge when override requests partitionPruning.
+    unpart_default = ProductTableItem.model_validate({"materializationType": "incremental"})
+    with pytest.raises(ValueError, match="partitionDetails"):
+        merge_product_table_maps({"journal": unpart_default}, {"journal": override_pruning})
+
+    # Combining inherited partitionPruning with legacy bigquery.updatePartitionFilter fails.
+    with pytest.warns(DeprecationWarning, match="bigquery.updatePartitionFilter"):
+        legacy_override = ProductTableItem.model_validate(
+            {"bigquery": {"updatePartitionFilter": "budat >= DATE '2026-01-01'"}}
+        )
+    with pytest.raises(ValueError, match="cannot combine 'partitionPruning'"):
+        merge_product_table_maps({"journal": default_item}, {"journal": legacy_override})
+
+    # Rolling window <= lookbackMinutes fails on direct models and across sparse merges.
+    ts_part = {"column": "created_ts", "partitionType": "time", "dataType": "TIMESTAMP"}
+    for bad_prod_payload in (
+        {
+            "partitionDetails": part,
+            "partitionPruning": {"lookbackDays": 1},
+            "lookbackMinutes": 1440,
+        },
+        {
+            "partitionDetails": part,
+            "partitionPruning": {"lookbackDays": 1},
+            "lookbackMinutes": 2880,
+        },
+        {
+            "partitionDetails": ts_part,
+            "partitionPruning": {"lookbackHours": 1},
+            "lookbackMinutes": 60,
+        },
+    ):
+        with pytest.raises(ValidationError, match="must strictly exceed"):
+            ProductTableItem.model_validate(bad_prod_payload)
+
+    # Strictly wider rolling window and static minValue with any lookbackMinutes are accepted.
+    assert (
+        ProductTableItem.model_validate(
+            {
+                "partitionDetails": part,
+                "partitionPruning": {"lookbackDays": 2},
+                "lookbackMinutes": 1440,
+            }
+        ).lookback_minutes
+        == 1440
+    )
+    assert (
+        ProductTableItem.model_validate(
+            {
+                "partitionDetails": part,
+                "partitionPruning": {"minValue": "2026-01-01"},
+                "lookbackMinutes": 2880,
+            }
+        ).lookback_minutes
+        == 2880
+    )
+
+    from cortex.schemas.sap_foundation_schemas import SapFoundationTableItem
+    from cortex.schemas.sfdc_schemas import SfdcFoundationTableConfig
+
+    with pytest.raises(ValidationError, match="must strictly exceed"):
+        SapFoundationTableItem.model_validate(
+            {
+                "source": {"tableName": "ACDOCA", "isCdc": True},
+                "target": {
+                    "tableName": "acdoca",
+                    "partitionDetails": part,
+                    "partitionPruning": {"lookbackDays": 1},
+                    "lookbackMinutes": 2880,
+                },
+            }
+        )
+    with pytest.raises(ValidationError, match="must strictly exceed"):
+        SfdcFoundationTableConfig.model_validate(
+            {
+                "source": {"tableName": "Case", "isCdc": True},
+                "target": {
+                    "tableName": "case",
+                    "partitionDetails": ts_part,
+                    "partitionPruning": {"lookbackHours": 1},
+                    "lookbackMinutes": 60,
+                },
+            }
+        )
+
+    # Sparse merge rejects rolling window <= inherited or overridden lookbackMinutes.
+    wide_lb_default = ProductTableItem.model_validate(
+        {
+            "materializationType": "incremental",
+            "partitionDetails": part,
+            "lookbackMinutes": 2880,
+        }
+    )
+    narrow_pruning_override = ProductTableItem.model_validate(
+        {"partitionPruning": {"lookbackDays": 1}}
+    )
+    with pytest.raises(ValueError, match="must strictly exceed"):
+        merge_product_table_maps(
+            {"journal": wide_lb_default},
+            {"journal": narrow_pruning_override},
+        )
+
+    # Untouched default entries are validated both when override_map is empty and when overrides
+    # touch other tables.
+    unpart_pruning_default = ProductTableItem.model_validate(
+        {"partitionPruning": {"lookbackDays": 30}}
+    )
+    with pytest.raises(ValueError, match=r"Table 'journal'.*partitionDetails"):
+        merge_product_table_maps({"journal": unpart_pruning_default}, {})
+    with pytest.raises(ValueError, match=r"Table 'journal'.*partitionDetails"):
+        merge_product_table_maps(
+            {"journal": unpart_pruning_default, "other": default_item},
+            {"other": ProductTableItem.model_validate({"lookbackMinutes": 60})},
+        )

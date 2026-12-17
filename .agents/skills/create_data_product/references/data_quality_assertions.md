@@ -71,8 +71,15 @@ Common optional keys: `name` (action-name suffix; default derived from rule type
 
 ## Blocking vs. non-blocking
 
-- `blocking: true`: tables that read this table through `ctx.ref(...)` wait for the assertion, so a failure stops them (this only works when the definition publishes through `publisher.publish(...)`, rule 3 in [definitions_rules.md](../assets/definitions_rules.md)). Tag `blocking_assertion`.
-- `blocking: false` (default): audit only; the run continues. Tag `non_blocking_audit`.
+- `blocking: true`: tables that read this table through `ctx.ref(...)` wait for the assertion, so a failure stops them (this only works when the definition publishes through `publisher.publish(...)` or `publisher.operate(...)`, rule 3 in [definitions_rules.md](../assets/definitions_rules.md)). Tag `blocking_assertion`.
+- `blocking: false` (default): audit only; the run continues and zero downstream dependency edges are added. Tag `non_blocking_audit`.
 - Every assertion also carries the table's `dataformTags` plus `data_quality` and `assertion`.
+
+### Dependency fan-in and the 50-dependency limit
+
+- At compile time, `includes/blocking_assertions.js` attaches `ctx.dependencies(<assertion_name>)` to every downstream action published via `publisher.publish(...)` or `publisher.operate(...)` that calls `ctx.ref(...)` on an upstream table carrying `blocking: true` rules.
+- Google Cloud Dataform sets a **maximum of 50 direct dependencies per action** ([Dataform quotas and limits](https://cloud.google.com/dataform/docs/quotas#compilation-limits)), counting both referenced tables and upstream `blocking: true` assertions in the compiled graph. Exactly 50 is allowed; if an action exceeds 50 effective dependencies in a workflow run, local CLI compilation can still succeed, while starting the workflow invocation in Dataform fails (`FAILED_PRECONDITION`: `"Action '<id>' has <N> dependencies, but the limit is 50."`). For example, a model reading 20 upstream tables that each declare 2 `blocking: true` assertions has `20 + 40 = 60` direct dependencies and fails when invoked with all of them included.
+- **Default recommendation:** keep assertions `blocking: false` (non-blocking audit) by default—especially on widely shared foundation tables. Enable `blocking: true` selectively only where downstream consumers stay comfortably at or below 50 direct dependencies.
+- **Mitigation:** when a wide model or assertion approaches or exceeds 50 direct dependencies, split intermediate joins into dedicated intermediate views or switch non-critical upstream assertions back to `blocking: false`.
 
 Assertion action names are `<moduleId>_<table_name>_assert_<rule_name>`, so a clone with its own `moduleId` never collides with the baseline's assertions.

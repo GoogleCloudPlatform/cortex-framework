@@ -19,6 +19,7 @@ const assert = require("node:assert/strict");
 
 const publisher = require("../../src/dataform_includes/publisher.js");
 const blocking_assertions = require("../../src/dataform_includes/blocking_assertions.js");
+const incremental = require("../../src/dataform_includes/incremental.js");
 
 /**
  * Minimal stand-in for a Dataform table context: records ref() and dependencies()
@@ -758,4 +759,253 @@ test("publish ensures trailing semicolons on preOps and postOps statements", () 
   assert.ok(incStmts.every(s => s.endsWith(";")), "every postOps statement must end with ';'");
   assert.ok(incStmts.includes("SELECT 'inc_post_1';"));
   assert.ok(incStmts.includes("SELECT 'inc_post_2';"));
+});
+
+test("governed and native incremental MERGE honor cortex_partition_filter_mode, lookbackMinutes, and requirePartitionFilter", () => {
+  const publish_config = require("../../src/dataform_includes/publish_config.js");
+  installFakePublish([]);
+  installFakeOperate([]);
+  const hadDataform = Object.prototype.hasOwnProperty.call(global, "dataform");
+  const prevDataform = global.dataform;
+
+  const moduleCfg = { targetProjectId: "proj", targetDatasetId: "ds" };
+  const baseTableCfg = {
+    tableName: "gov_pruned",
+    partitionDetails: { column: "budat", partitionType: "time", dataType: "DATE" },
+    lookbackMinutes: 720,
+    bigquery: {
+      updatePartitionFilter: "budat >= DATE '2026-01-01'\nAND T.budat <= DATE '2026-12-31'",
+    },
+    security: {
+      rowAccessPolicies: [
+        {
+          name: "rls_pol",
+          grantees: ["group:all@example.com"],
+          filterPredicate: "TRUE",
+        },
+      ],
+    },
+  };
+
+  try {
+    delete global.dataform;
+    const enabledCfg = publish_config.getPublishConfig("incremental", baseTableCfg, moduleCfg, ["id"]);
+    const enabledOp = publisher
+      .publish("mod_gov_pruned", enabledCfg)
+      .query(
+        (ctx) =>
+          `SELECT 1 AS id, DATE '2026-01-02' AS budat, '1000' AS bukrs FROM src ` +
+          `${ctx.when(ctx.incremental(), `WHERE ${incremental.getFilter(ctx, ["src"])}`, "")}`
+      );
+    const enabledScript = enabledOp.stored.queries(fakeOperationContext());
+    assert.match(
+      enabledScript,
+      /AND T\.budat >= DATE '2026-01-01'\\nAND T\.budat <= DATE '2026-12-31'/,
+      "governed MERGE should include updatePartitionFilter with escaped newline inside FORMAT literal"
+    );
+    assert.match(enabledScript, /INTERVAL 720 MINUTE/, "tableConfig.lookbackMinutes propagated");
+
+    // Runtime vars.cortex_lookback_minutes > 0 auto-suppresses updatePartitionFilter on governed models.
+    global.dataform = { projectConfig: { vars: { cortex_lookback_minutes: "10080" } } };
+    const lbSuppressedCfg = publish_config.getPublishConfig("incremental", baseTableCfg, moduleCfg, ["id"]);
+    const lbSuppressedOp = publisher
+      .publish("mod_gov_lb_suppressed", lbSuppressedCfg)
+      .query(
+        (ctx) =>
+          `SELECT 1 AS id, DATE '2026-01-02' AS budat, '1000' AS bukrs FROM src ` +
+          `${ctx.when(ctx.incremental(), `WHERE ${incremental.getFilter(ctx, ["src"])}`, "")}`
+      );
+    const lbSuppressedScript = lbSuppressedOp.stored.queries(fakeOperationContext());
+    assert.doesNotMatch(lbSuppressedScript, /AND T\.budat >= DATE '2026-01-01'/);
+    assert.match(lbSuppressedScript, /INTERVAL 10080 MINUTE/);
+
+    global.dataform = { projectConfig: { vars: { cortex_partition_filter_mode: "disabled" } } };
+    const disabledCfg = publish_config.getPublishConfig("incremental", baseTableCfg, moduleCfg, ["id"]);
+    const disabledOp = publisher
+      .publish("mod_gov_pruned_disabled", disabledCfg)
+      .query(() => "SELECT 1 AS id, DATE '2026-01-02' AS budat, '1000' AS bukrs");
+    const disabledScript = disabledOp.stored.queries(fakeOperationContext());
+    assert.doesNotMatch(disabledScript, /AND T\.budat >= DATE '2026-01-01'/);
+
+    // Governed incremental with requirePartitionFilter: true emits all-partitions MERGE ON
+    // and self-table MAX WHERE filter when updatePartitionFilter is suppressed.
+    const rpfGovTableCfg = Object.assign({}, baseTableCfg, {
+      bigquery: {
+        requirePartitionFilter: true,
+        updatePartitionFilter: "budat >= DATE '2026-01-01'",
+      },
+    });
+    const rpfGovCfg = publish_config.getPublishConfig(
+      "incremental",
+      rpfGovTableCfg,
+      moduleCfg,
+      ["id"]
+    );
+    const rpfGovOp = publisher
+      .publish("mod_gov_rpf_disabled", rpfGovCfg)
+      .query(
+        (ctx) =>
+          `SELECT 1 AS id, DATE '2026-01-02' AS budat FROM src ` +
+          `${ctx.when(ctx.incremental(), `WHERE ${incremental.getFilter(ctx, ["src"])}`, "")}`
+      );
+    const rpfGovScript = rpfGovOp.stored.queries(fakeOperationContext());
+    assert.doesNotMatch(rpfGovScript, /AND T\.budat >= DATE '2026-01-01'/);
+    assert.ok(
+      rpfGovScript.includes("AND (T.`budat` IS NOT NULL OR T.`budat` IS NULL)"),
+      "governed MERGE must satisfy requirePartitionFilter when updatePartitionFilter is suppressed"
+    );
+    assert.ok(
+      rpfGovScript.includes("WHERE (`budat` IS NOT NULL OR `budat` IS NULL)"),
+      "incremental.getFilter MAX subquery must satisfy requirePartitionFilter"
+    );
+
+    // Direct publisher.publish() callers (bypassing publish_config.js) also strip
+    // bigquery.updatePartitionFilter (or substitute all-partitions when requirePartitionFilter is true)
+    // under vars.cortex_watermark_override or vars.cortex_partition_filter_mode=disabled without mutating config.
+    const pubLog = [];
+    installFakePublish(pubLog);
+    global.dataform = {
+      projectConfig: { vars: { cortex_watermark_override: "2025-01-01T00:00:00Z" } },
+    };
+    const directNativeCfg = {
+      type: "incremental",
+      uniqueKey: ["id"],
+      lookbackMinutes: 1440,
+      bigquery: { updatePartitionFilter: "budat >= DATE '2026-01-01'" },
+    };
+    const directNativeSnap = JSON.stringify(directNativeCfg);
+    const directNativeAction = publisher
+      .publish("direct_native", directNativeCfg)
+      .query((ctx) => `SELECT 1 AS id FROM src WHERE ${incremental.getFilter(ctx, "recordstamp")}`);
+    assert.equal(JSON.stringify(directNativeCfg), directNativeSnap);
+    assert.equal("bigquery" in pubLog[0].config, false);
+    assert.equal("lookbackMinutes" in pubLog[0].config, false);
+    const directNativeSql = directNativeAction.stored.query(fakeContext());
+    assert.match(directNativeSql, /LEAST\(\s*TIMESTAMP\('2025-01-01T00:00:00Z'\),/);
+    assert.match(directNativeSql, /INTERVAL 1440 MINUTE/);
+
+    // Direct native caller with requirePartitionFilter: true gets all-partitions fallback.
+    const directRpfNativeCfg = {
+      type: "incremental",
+      uniqueKey: ["id"],
+      bigquery: {
+        partitionBy: "DATE_TRUNC(DATE(budat), MONTH)",
+        requirePartitionFilter: true,
+        updatePartitionFilter: "budat >= DATE '2026-01-01'",
+      },
+    };
+    const directRpfAction = publisher
+      .publish("direct_rpf_native", directRpfNativeCfg)
+      .query((ctx) => `SELECT 1 AS id FROM src WHERE ${incremental.getFilter(ctx, "recordstamp")}`);
+    assert.equal(
+      pubLog[1].config.bigquery.updatePartitionFilter,
+      "`budat` IS NOT DISTINCT FROM T.`budat` AND (T.`budat` IS NOT NULL OR T.`budat` IS NULL)"
+    );
+    const directRpfSql = directRpfAction.stored.query(fakeContext());
+    assert.ok(directRpfSql.includes("WHERE (`budat` IS NOT NULL OR `budat` IS NULL)"));
+
+    // Native incremental with requirePartitionFilter: true and NO updatePartitionFilter also gets
+    // the all-partitions fallback automatically so BI consumer guardrails do not block ETL merges.
+    delete global.dataform;
+    const rpfNoUpfCfg = {
+      type: "incremental",
+      uniqueKey: ["id"],
+      bigquery: {
+        partitionBy: "DATE_TRUNC(DATE(budat), MONTH)",
+        requirePartitionFilter: true,
+      },
+    };
+    const rpfNoUpfSnap = JSON.stringify(rpfNoUpfCfg);
+    publisher.publish("rpf_no_upf_native", rpfNoUpfCfg);
+    assert.equal(JSON.stringify(rpfNoUpfCfg), rpfNoUpfSnap);
+    assert.equal(
+      pubLog[2].config.bigquery.updatePartitionFilter,
+      "`budat` IS NOT DISTINCT FROM T.`budat` AND (T.`budat` IS NOT NULL OR T.`budat` IS NULL)"
+    );
+
+    // Invalid cortex_partition_filter_mode and invalid watermark override fail closed on opted-in
+    // incremental tables, while views/tables and un-filtered incremental tables skip mode evaluation.
+    for (const badVal of ["true", "false", "yes", true]) {
+      global.dataform = { projectConfig: { vars: { cortex_partition_filter_mode: badVal } } };
+      assert.throws(
+        () => publisher.publish("bad_mode_inc", directNativeCfg),
+        /cortex_partition_filter_mode/
+      );
+      assert.doesNotThrow(() =>
+        publisher.publish("bad_mode_view", { type: "view", bigquery: directNativeCfg.bigquery })
+      );
+    }
+    global.dataform = { projectConfig: { vars: { cortex_watermark_override: "not-a-timestamp" } } };
+    assert.throws(
+      () => publisher.publish("bad_wm_inc", directNativeCfg),
+      /'vars\.cortex_watermark_override'/
+    );
+
+    // Invalid lookbackMinutes and unparseable partitionBy with requirePartitionFilter fail fast up front.
+    delete global.dataform;
+    assert.throws(
+      () => publisher.publish("bad_lb", { type: "incremental", lookbackMinutes: -5 }),
+      /must be an integer between 0 and 5259600/
+    );
+    assert.throws(
+      () => publisher.publish("bad_lb_cap", { type: "incremental", lookbackMinutes: 5259601 }),
+      /must be an integer between 0 and 5259600/
+    );
+    // Non-incremental tables and views ignore lookbackMinutes (do not parse or attach
+    // incrementalMeta) while still stripping lookbackMinutes before Dataform publish().
+    const nonIncPubLog = [];
+    installFakePublish(nonIncPubLog);
+    for (const nonIncType of ["table", "view"]) {
+      assert.doesNotThrow(() =>
+        publisher
+          .publish(`non_inc_${nonIncType}`, { type: nonIncType, lookbackMinutes: -5 })
+          .query(() => "SELECT 1 AS id")
+      );
+      assert.equal(
+        "lookbackMinutes" in nonIncPubLog[nonIncPubLog.length - 1].config,
+        false,
+        `lookbackMinutes must be stripped for type=${nonIncType}`
+      );
+    }
+    installFakePublish(pubLog);
+    assert.throws(
+      () =>
+        publisher.publish("bad_rpf", {
+          type: "incremental",
+          bigquery: { partitionBy: "DATE(CURRENT_TIMESTAMP())", requirePartitionFilter: true },
+        }),
+      /requirePartitionFilter is enabled, but no partition column could be resolved/
+    );
+
+    const directGovCfg = {
+      type: "incremental",
+      name: "direct_gov",
+      database: "proj",
+      schema: "ds",
+      uniqueKey: ["id"],
+      bigquery: { updatePartitionFilter: "budat >= DATE '2026-01-01'" },
+      security: baseTableCfg.security,
+    };
+    global.dataform = { projectConfig: { vars: { cortex_partition_filter_mode: "disabled" } } };
+    const directGovOp = publisher
+      .publish("direct_gov", directGovCfg)
+      .query(() => "SELECT 1 AS id, DATE '2026-01-02' AS budat");
+    assert.doesNotMatch(directGovOp.stored.queries(fakeOperationContext()), /AND T\.budat/);
+
+    // ctx.ref() inside incremental .preOps() invokes REF_HOOKS exactly once.
+    blocking_assertions.load(configWith([["ds", "parent", "parent_assert_a"]]));
+    const refPreOpAction = publisher
+      .publish("ref_preop_inc", { type: "incremental", schema: "ds" })
+      .preOps((c) => `SELECT * FROM ${c.ref("ds", "parent")}`)
+      .query(() => "SELECT 1 AS id");
+    const refCtx = fakeContext();
+    refPreOpAction.stored.preOps(refCtx);
+    assert.deepEqual(refCtx.deps, ["parent_assert_a"]);
+  } finally {
+    if (hadDataform) {
+      global.dataform = prevDataform;
+    } else {
+      delete global.dataform;
+    }
+  }
 });

@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-displayName: Sales Performance
+displayName: SAP BDC Sales Performance
 description: This data product includes information about sales performance
   and is based on SAP S/4HANA data shared through SAP Business Data Cloud
   (SAP BDC) catalog sharing. It combines data from multiple SAP BDC data

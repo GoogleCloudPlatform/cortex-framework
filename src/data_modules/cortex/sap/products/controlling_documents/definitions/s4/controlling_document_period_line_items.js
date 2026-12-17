@@ -33,11 +33,6 @@ const publishConfig = publish_config.getPublishConfig(
     "controlling_area_kokrs",
     "document_number_belnr",
     "posting_row_buzei",
-    "period_perio",
-    "ledger_lednr",
-    "object_number_objnr",
-    "fiscal_year_gjahr",
-    "version_versn",
   ]
 );
 

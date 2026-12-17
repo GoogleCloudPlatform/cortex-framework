@@ -46,6 +46,8 @@ Task arrives
     │
     ├── Conversational Analytics agent / register agents in Gemini? ────────────→ deploy_conversational_agents
     │
+    ├── Report / dashboard / visualization on Cortex data (Data Studio only)? ─→ create_bi_report
+    │
     ├── ER diagram / data model graph? ─────────────────────────────────────────→ generate_er_diagram
     │
     ├── Review a model against modeling standards? ─────────────────────────────→ data_modeling_standards
@@ -67,6 +69,8 @@ Task arrives
 > Before writing any data product SQL (definitions/*.js or .sqlx), read .agents/skills/data_modeling_standards/SKILL.md; never report completion without the validate_data_product ledger.
 
 Global switches live in `<config_path>` (`configure_cortex`): `data.assertionsEnabled` for all data quality assertions and `data.security` for Row- and Column-Level Security; per-table assertions and security overrides are part of the product work. Conversational Analytics agents (`deploy_conversational_agents`) need the referenced data products deployed **and executed** first.
+
+Reports and dashboards on Cortex data are built **only** in Data Studio with `create_bi_report`: route there directly, never ask the user to choose a deliverable type and never offer custom web dashboards, LookML or other BI tools.
 
 ---
 
@@ -105,8 +109,9 @@ When you encounter inconsistencies, conflicting requirements, or unclear specifi
 *   **Working Directory & Skill Paths:** Run all commands from the project root (the folder containing `config/` and `.agents/`). Skills live in `.agents/skills/`; run skill scripts with `uv run python .agents/skills/<skill>/scripts/<script>.py`. Never write project artifacts (data modules, config, tests) into `.agents/`.
 *   **Active Config File:** Before the first tool call, determine `<config_path>` (the config file the user works with, which may differ from the tools' default file) as described in `AGENTS.md` "Active Config File", and pass `--config <config_path>` to every `cortex-*` command and skill script.
 *   **No Hallucination:** Do not hallucinate business logic or SAP table fields.
-*   **SAP Target Version & Live System Inspection:** When implementing SAP-related data models:
-    - You **MUST** explicitly establish and confirm with the user whether the data product targets **ECC**, **S/4HANA**, or **Both**. Proper implementation is impossible without confirming this target version.
+*   **SAP Target Version & Live System Inspection:** When implementing (authoring) SAP-related data models (`create_data_product`, `extend_data_product`, `update_data_product`, `add_source_tables`):
+    - You **MUST** establish whether the data product targets **ECC**, **S/4HANA**, or **Both**. Read it from `<config_path>` first (`moduleSettings.sapVersion` of the enabled SAP foundations) and confirm it in one line; ask an open question only when the config has no SAP foundation version, the enabled SAP foundations differ, or the product must support both. Proper implementation is impossible without the target version.
+    - Do **not** raise the SAP version for work that does not author SAP models (for example reports with `create_bi_report`, Salesforce-only or BDC-only work, metadata lookups).
     - You **MUST** retrieve the exact field schemas, data types, key flags, and check table relations for **all** involved SAP tables directly from the replicated SAP Data Dictionary (DDIC) tables in BigQuery using `inspect_cortex_metadata` (`.agents/skills/inspect_cortex_metadata/references/sap_ddic.md`; via `uv run cortex-metadata fetch --config <config_path> --module-id <sap_data_source_id> --table <raw_table> --strict`, then `show` with the same flags and `--format yaml`).
     - You **MUST** explicitly identify and document any structural, field name, or data type differences between ECC and S/4HANA, and handle these differences explicitly in your plan and code (e.g., using version-specific directories like `annotations/ecc/` and `annotations/s4/`, or conditional SQL logic).
 *   **Extensibility & Namespace:** Custom development **MUST** prefer custom namespaces (e.g., `custom`, `myorg`). If the user has not explicitly specified a namespace, you **MUST** ask for a custom namespace before proposing a plan or writing code. Proceed with the standard `cortex` namespace **ONLY** after explicitly warning the user of overwrite/upgrade conflicts and getting their explicit confirmation.

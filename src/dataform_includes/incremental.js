@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+const sql_helper = require("./sql_helper.js");
+
 const SOURCE_TIMESTAMP_COLUMNS = new Map([
   ["sap", "recordstamp"],
   ["sfdc", "SystemModstamp"],
@@ -22,7 +24,15 @@ const SOURCE_TIMESTAMP_COLUMNS = new Map([
 
 const DEFAULT_SOURCE_TYPE = "sap";
 const DEFAULT_TARGET_COLUMN = "source_last_updated_at";
-const OPTION_KEYS = new Set(["sourceType", "timestampColumn", "targetColumn"]);
+const DEFAULT_LOOKBACK_MINUTES = "30";
+const EMPTY_TARGET_FALLBACK_TIMESTAMP = "1900-12-25 05:30:00+00";
+
+const OPTION_KEYS = new Set([
+  "sourceType",
+  "timestampColumn",
+  "targetColumn",
+  "lookbackMinutes",
+]);
 
 const KNOWN_TIMESTAMP_COLS = new Set([
   "recordstamp",
@@ -37,8 +47,8 @@ function fail(message) {
 }
 
 /**
- * Checks that a value inserted into the SQL is a non-empty string. The name itself is not
- * inspected: BigQuery is the authority on column names.
+ * Checks that a column or alias inserted into SQL is a non-empty string. BigQuery remains the
+ * authority on column names.
  */
 function sqlName(label, value) {
   if (typeof value !== "string" || value.trim() === "") {
@@ -67,12 +77,14 @@ function isTimestampColumn(col, defaultCol) {
 }
 
 /**
- * Resolves the target column and the default source timestamp column from `options`.
- * Anything that is not recognised is an error; defaults apply only to what was omitted.
+ * Resolves options, table-level context defaults, and runtime `dataform.projectConfig.vars`
+ * (`vars` > per-call `options` > table-level `ctx` lookback > defaults). Anything unrecognized
+ * or invalid fails immediately at compile time.
  * @param {string|!Object} [options] Options object or source type shorthand, see getFilter().
- * @returns {{targetColumn: string, defaultCol: string}}
+ * @param {?Object} [ctx] Optional Dataform context carrying table-level defaults from publisher.js.
+ * @returns {{targetColumn: string, defaultCol: string, watermark: ?string, lookbackMinutes: string}}
  */
-function resolveOptions(options) {
+function resolveOptions(options, ctx = null) {
   if (typeof options === "string") {
     if (!SOURCE_TIMESTAMP_COLUMNS.has(options.toLowerCase())) {
       fail(
@@ -93,10 +105,18 @@ function resolveOptions(options) {
     fail(`unknown option(s) ${unknownKeys.join(", ")} (known: ${[...OPTION_KEYS].join(", ")}).`);
   }
 
-  const { sourceType, timestampColumn, targetColumn } = options;
+  const sourceType = sql_helper.ownOption(options, "sourceType");
+  const timestampColumn = sql_helper.ownOption(options, "timestampColumn");
+  const targetColumn = sql_helper.ownOption(options, "targetColumn");
   if (sourceType !== undefined && timestampColumn !== undefined) {
     fail("pass either 'sourceType' or 'timestampColumn', not both.");
   }
+
+  const { watermark, lookbackMinutes } = sql_helper.resolveIncrementalOverrides(options, {
+    callerLabel: "incremental.getFilter",
+    defaultLookbackMinutes: DEFAULT_LOOKBACK_MINUTES,
+    ctx,
+  });
 
   return {
     targetColumn: targetColumn === undefined
@@ -105,13 +125,15 @@ function resolveOptions(options) {
     defaultCol: timestampColumn === undefined
       ? sourceTimestampColumn(sourceType === undefined ? DEFAULT_SOURCE_TYPE : sourceType)
       : sqlName("'timestampColumn'", timestampColumn),
+    watermark,
+    lookbackMinutes,
   };
 }
 
 /**
  * Generates a condition string for incremental updates based on timestamp columns.
  * Returns an empty string if not an incremental run.
- * 
+ *
  * Column resolution rules:
  * - If a column contains a dot (e.g. "acc.SystemModstamp"), is a known timestamp column, or
  *   equals the default timestamp column, it is used directly without modification.
@@ -121,49 +143,86 @@ function resolveOptions(options) {
  *
  * The default timestamp column is `options.timestampColumn` when given, otherwise the column
  * of the source type ('sap' -> recordstamp, 'sfdc' -> SystemModstamp; 'sap' when omitted).
- * Column names, aliases, `timestampColumn` and `targetColumn` are inserted into the SQL as
- * given; they only have to be non-empty strings.
+ * Single-column predicates compare the bare column (`col >= ...`) so BigQuery can apply dynamic
+ * partition pruning when a source table is partitioned on that timestamp column; multi-column
+ * predicates keep `GREATEST(IFNULL(...))` so outer-joined `NULL`s do not suppress updates.
+ *
+ * Runtime watermark and lookback overrides (`vars` > per-call `options` > table config > defaults):
+ * - `vars.cortex_watermark_override`: validated at compile time as a strict ISO-8601/RFC 3339
+ *   timestamp with explicit UTC (`Z`) or numeric timezone offset (`±HH` / `±HH:MM`), strictly
+ *   after `1900-01-01 00:00:00+00` (use `--full-refresh`, or `--vars='cortex_full_refresh=<table>'`
+ *   for governed RLS/CLS incremental models, to reload rows with `NULL` source timestamps) and
+ *   not in the future. Clamps the incremental lower bound via
+ *   `LEAST(TIMESTAMP('<value>'), <default_lower_bound>)` so an override can only widen the
+ *   default window, never narrow it—even on quiet, lagging, or empty targets during multi-table
+ *   `--tags` or `--include-dependents` runs. Pair `vars.cortex_watermark_override` with targeted
+ *   backfill runs rather than persisting it in `workflow_settings.yaml`.
+ * - `vars.cortex_lookback_minutes` / `options.lookbackMinutes` / table `lookbackMinutes`:
+ *   integer in `0..5259600` (up to 10 years) overriding the default 30-minute lookback window
+ *   (`INTERVAL <n> MINUTE`).
  *
  * @param {!Object} ctx The Dataform context object.
  * @param {string|!Array<string>} [timestampColumns] Timestamp column(s) or table alias(es).
  * @param {string|!Object} [options={}] Options object or shorthand:
  *   - string: Source type ('sap', 'sfdc', 'salesforce'), same as { sourceType: <string> }.
- *   - object: { sourceType?: 'sap' | 'sfdc', timestampColumn?: string, targetColumn?: string }.
- *     Use `timestampColumn` for any other source; it cannot be combined with `sourceType`.
- *     `targetColumn` is the timestamp column of the target table (default
- *     `source_last_updated_at`).
+ *   - object: { sourceType?: 'sap' | 'sfdc', timestampColumn?: string, targetColumn?: string,
+ *     lookbackMinutes?: number | string }.
  * @returns {string} The condition string or empty string.
- * @throws {Error} On an unknown source type or option, on `sourceType` together with
- *   `timestampColumn`, and on a column, alias or option value that is not a non-empty string.
+ * @throws {Error} On an unknown source type or option, on conflicting options (`sourceType` with
+ *   `timestampColumn`), on an invalid `vars.cortex_watermark_override` or non-integer/negative
+ *   `lookbackMinutes`, and on a column, alias, or string option value that is not a non-empty
+ *   string.
  */
 function getFilter(ctx, timestampColumns, options = {}) {
-  const { targetColumn, defaultCol } = resolveOptions(options);
+  const { targetColumn, defaultCol, watermark, lookbackMinutes } = resolveOptions(options, ctx);
 
   const noColumns = timestampColumns === undefined || timestampColumns === null ||
     (Array.isArray(timestampColumns) && timestampColumns.length === 0);
   const columns = noColumns ? [defaultCol] : [].concat(timestampColumns);
 
-  const timestampChecks = columns.map((entry) => {
+  const resolvedCols = columns.map((entry) => {
     const col = sqlName("each timestamp column or alias", entry);
-    const fullCol = isTimestampColumn(col, defaultCol) ? col : `${col}.${defaultCol}`;
-    return `IFNULL(${fullCol}, TIMESTAMP('1900-01-01 00:00:00+00'))`;
+    return isTimestampColumn(col, defaultCol) ? col : `${col}.${defaultCol}`;
   });
 
-  const greatestTimestamp = timestampChecks.length > 1
-    ? `GREATEST(${timestampChecks.join(', ')})`
-    : timestampChecks[0];
+  const lhs = resolvedCols.length > 1
+    ? `GREATEST(${resolvedCols
+        .map((col) => `IFNULL(${col}, TIMESTAMP('${sql_helper.NULL_SENTINEL_TIMESTAMP}'))`)
+        .join(", ")})`
+    : resolvedCols[0];
 
-  return ctx.when(
-    ctx.incremental(),
-    `${greatestTimestamp} >= (
-      SELECT TIMESTAMP_SUB(
-        IFNULL(MAX(${targetColumn}), TIMESTAMP("1900-12-25 05:30:00+00")),
-        INTERVAL 30 MINUTE
+  const isIncremental = Boolean(ctx.incremental());
+  if (!isIncremental) {
+    return ctx.when(false, "", "");
+  }
+
+  const incMeta = sql_helper.getIncrementalContext(ctx);
+  const selfPartitionFilter =
+    incMeta &&
+    typeof incMeta.selfPartitionFilter === "string" &&
+    incMeta.selfPartitionFilter.trim() !== ""
+      ? incMeta.selfPartitionFilter.trim()
+      : "";
+  const selfWhereClause = selfPartitionFilter ? `\n      WHERE ${selfPartitionFilter}` : "";
+
+  const defaultSubquery = `(
+      SELECT IF(
+        MAX(${targetColumn}) IS NULL,
+        TIMESTAMP("${EMPTY_TARGET_FALLBACK_TIMESTAMP}"),
+        TIMESTAMP_SUB(MAX(${targetColumn}), INTERVAL ${lookbackMinutes} MINUTE)
       )
-      FROM ${ctx.self()}
-    )`,
-    ""
-  );
+      FROM ${ctx.self()}${selfWhereClause}
+    )`;
+
+  if (watermark !== null) {
+    return ctx.when(
+      true,
+      `${lhs} >= LEAST(\n      TIMESTAMP('${watermark}'),\n      ${defaultSubquery}\n    )`,
+      ""
+    );
+  }
+
+  return ctx.when(true, `${lhs} >= ${defaultSubquery}`, "");
 }
 
 /**

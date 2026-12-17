@@ -127,5 +127,4 @@ To build these assets, the following source tables must be available in the data
 | :--- | :--- | :--- |
 | 26.06.2026 | Release | Initial release of Material Ledger Data Product, including `material_valuation` (current only) and `material_valuation_history` (historical values). |
 | 29.07.2026 | Bug Fix | Added anti-join filter (mbew_check.matnr IS NULL) between MBEWH and live MBEW in material_valuation_history to eliminate period record duplication. |
-
-
+| 15.12.2026 | Bug Fix | Made the `mbewh LEFT JOIN mbew` anti-join predicate on `bwtar` null-safe (`COALESCE(..., '') = COALESCE(..., '')`) in ECC `material_valuation_history` so current-period rows with `NULL` valuation type are deduplicated properly (DDIC primary key projections remain raw and rely on SAP Data Foundation `nullPrimaryKeyHandling` for key-level normalization). Existing deployments should run a one-time full refresh to purge any prior duplicates: run `dataform run --full-refresh` (scoped via `--actions` or `--tags`) for ungoverned tables, or pass shell-quoted `--vars='cortex_full_refresh=<table>;<table2>'` (or `true`/`1`/`all`/`*`) for RLS/CLS-governed tables. |

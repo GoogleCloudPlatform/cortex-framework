@@ -62,11 +62,57 @@ class SapModule(StrEnum):
     SAP_TRM = "sap_trm"
 
 
+class NullPrimaryKeyHandlingMode(StrEnum):
+    """Policy controlling how SQL NULL primary keys in SAP source tables are handled."""
+
+    PRESERVE = "preserve"
+    SAP_INITIAL_VALUE = "sap_initial_value"
+
+
+class NullPrimaryKeyHandlingConfig(CortexBaseModel):
+    """Scoped null primary-key handling configuration for SAP foundation modules."""
+
+    mode: NullPrimaryKeyHandlingMode = NullPrimaryKeyHandlingMode.PRESERVE
+    include_tables: list[NonEmptyString] | None = None
+    exclude_tables: list[NonEmptyString] | None = None
+
+    @pydantic.model_validator(mode="after")
+    def validate_table_scoping(self) -> NullPrimaryKeyHandlingConfig:
+        if self.include_tables is not None:
+            self.include_tables = list(
+                dict.fromkeys(str(t).strip().lower() for t in self.include_tables if str(t).strip())
+            )
+            if not self.include_tables:
+                raise ValueError("'includeTables' cannot be empty when specified.")
+        if self.exclude_tables is not None:
+            self.exclude_tables = list(
+                dict.fromkeys(str(t).strip().lower() for t in self.exclude_tables if str(t).strip())
+            )
+            if not self.exclude_tables:
+                raise ValueError("'excludeTables' cannot be empty when specified.")
+        if self.include_tables is not None and self.exclude_tables is not None:
+            raise ValueError(
+                "Cannot specify both 'includeTables' and 'excludeTables' under "
+                "'nullPrimaryKeyHandling'."
+            )
+        if self.mode == NullPrimaryKeyHandlingMode.PRESERVE and (
+            self.include_tables is not None or self.exclude_tables is not None
+        ):
+            raise ValueError(
+                "'includeTables' and 'excludeTables' require "
+                "nullPrimaryKeyHandling.mode='sap_initial_value'."
+            )
+        return self
+
+
 class SAPModuleSettings(CortexBaseModel):
     """SAP-specific foundation module settings."""
 
     sap_version: SapVersion
     mandt: NonEmptyString
+    null_primary_key_handling: NullPrimaryKeyHandlingMode | NullPrimaryKeyHandlingConfig = (
+        NullPrimaryKeyHandlingMode.PRESERVE
+    )
 
 
 class SapFoundationSource(BaseSchemaModel):
@@ -86,6 +132,8 @@ class SapFoundationSource(BaseSchemaModel):
 
 class SapFoundationTarget(BaseFoundationTarget):
     """Publish targeting settings for SAP Data Foundation."""
+
+    null_primary_key_handling: NullPrimaryKeyHandlingMode | None = None
 
 
 class SapFoundationTableItem(BaseFoundationTableItem[SapFoundationTarget]):

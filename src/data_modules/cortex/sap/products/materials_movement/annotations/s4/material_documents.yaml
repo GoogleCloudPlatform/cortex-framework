@@ -12,14 +12,26 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-description: This view is based on SAP S/4HANA or SAP ECC Materials Management (MM) module in the Supply
-  Chain domain and provides SAP operational goods movements, tracking receipts, issues, plant-to-plant
-  transfers, and inventory adjustments from transactional logs MSEG and MATDOC. The data is captured at
-  the granularity of Client (System), Material Document Year, Material Document Number, and Material Document
-  Item, ensuring a unique audit trail for every record.
+description: This data asset is based on the SAP S/4HANA Materials Management (MM) module in the Supply Chain
+  domain and provides SAP operational goods movements, tracking receipts, issues, plant-to-plant
+  transfers, inventory adjustments, and stock-balance rows from MATDOC across all record types. The data
+  is captured at the physical MATDOC primary key granularity of Client (System) and Split GUID Parts 1
+  through 6 (KEY1 through KEY6), ensuring a unique audit trail for every record.
 fields:
   - name: client_mandt
     description: Client (Mandant)
+  - name: split_guid_part_1_key1
+    description: Split GUID Part 1
+  - name: split_guid_part_2_key2
+    description: Split GUID Part 2
+  - name: split_guid_part_3_key3
+    description: Split GUID Part 3
+  - name: split_guid_part_4_key4
+    description: Split GUID Part 4
+  - name: split_guid_part_5_key5
+    description: Split GUID Part 5
+  - name: split_guid_part_6_key6
+    description: Split GUID Part 6
   - name: document_number_mblnr
     description: Number of Material Document
   - name: document_year_mjahr

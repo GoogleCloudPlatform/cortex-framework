@@ -96,7 +96,66 @@ def test_foundation_source_config_exposes_module_settings_as_literal(
     module_settings = source["moduleSettings"]
     assert isinstance(module_settings, DataformVar)
     assert module_settings.fallbacks == []
-    assert module_settings.value == {"sapVersion": "s4", "mandt": "250"}
+    assert module_settings.value == {
+        "sapVersion": "s4",
+        "mandt": "250",
+        "nullPrimaryKeyHandling": "preserve",
+    }
+
+
+def test_foundation_source_config_exposes_enabled_null_primary_key_handling(
+    tmp_path: pathlib.Path,
+) -> None:
+    settings = SAPModuleSettings.model_validate(
+        {
+            "sapVersion": "s4",
+            "mandt": "250",
+            "nullPrimaryKeyHandling": "sap_initial_value",
+        }
+    )
+
+    source = _foundation(tmp_path, settings).build_source_config(
+        dep_key="sapModule", dep_info=_dep_info(), consumer_variant=lambda _: None
+    )
+
+    module_settings = source["moduleSettings"]
+    assert isinstance(module_settings, DataformVar)
+    assert module_settings.value == {
+        "sapVersion": "s4",
+        "mandt": "250",
+        "nullPrimaryKeyHandling": "sap_initial_value",
+    }
+
+
+def test_foundation_source_config_exposes_scoped_null_primary_key_handling(
+    tmp_path: pathlib.Path,
+) -> None:
+    settings = SAPModuleSettings.model_validate(
+        {
+            "sapVersion": "s4",
+            "mandt": "250",
+            "nullPrimaryKeyHandling": {
+                "mode": "sap_initial_value",
+                "excludeTables": ["ekbe"],
+            },
+        }
+    )
+
+    source = _foundation(tmp_path, settings).build_source_config(
+        dep_key="sapModule", dep_info=_dep_info(), consumer_variant=lambda _: None
+    )
+
+    module_settings = source["moduleSettings"]
+    assert isinstance(module_settings, DataformVar)
+    assert module_settings.value == {
+        "sapVersion": "s4",
+        "mandt": "250",
+        "nullPrimaryKeyHandling": {
+            "mode": "sap_initial_value",
+            "includeTables": None,
+            "excludeTables": ["ekbe"],
+        },
+    }
 
 
 def test_foundation_source_config_omits_module_settings_when_none(tmp_path: pathlib.Path) -> None:

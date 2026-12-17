@@ -24,6 +24,11 @@ import re
 from collections.abc import Collection, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Final
 
+from common.builders.foundation_table_filter import (
+    extract_foundation_item_match_names,
+    extract_foundation_item_target_name,
+    resolve_active_foundation_table_items,
+)
 from common.errors import CortexConfigError
 from common.schemas.config_schema import (
     BaseModuleConfig,
@@ -46,7 +51,7 @@ from common.schemas.table_settings_schema import (
     extract_foundation_table_items,
     iter_enabled_product_table_items,
 )
-from common.schemas.workspace_schema import Source
+from common.schemas.workspace_schema import Source, resolve_product_table_materialization
 from common.utils.id_utils import sanitize_bq_identifier
 
 if TYPE_CHECKING:
@@ -976,12 +981,10 @@ def _product_item_is_view(
     item: ProductTableItem | None,
 ) -> bool:
     """Returns True if the resolved product table materializes as a BigQuery VIEW."""
-    mat_map = getattr(p_mod, "table_materializations", None)
-    if mat_map and pub_name in mat_map:
-        return str(mat_map[pub_name]).lower() == MaterializationType.VIEW.value
-    if item is not None:
-        return item.materialization_type == MaterializationType.VIEW
-    return False
+    return (
+        resolve_product_table_materialization(p_mod, pub_name, item)
+        == MaterializationType.VIEW.value
+    )
 
 
 def _match_product_table(
@@ -1023,36 +1026,24 @@ def _match_product_table(
 def _is_foundation_table_retained(
     f_node: Any,
     lookup_lower: str,
+    *,
+    workspace: Any = None,
 ) -> bool:
-    """Returns True when ``lookup_lower`` is retained in ``f_node``."""
+    """Returns True when ``lookup_lower`` is a retained published target table in ``f_node``."""
     req = getattr(f_node, "required_tables", None)
-    if req is None or lookup_lower in req:
+    if req is None:
         return True
+    precomputed = getattr(f_node, "active_table_items", None)
+    has_precomputed = isinstance(precomputed, (tuple, list))
     ts = getattr(f_node, "table_settings", None)
-    if ts is None:
-        return False
-    active_ver = getattr(f_node, "active_variant", None)
-    for f_item in extract_foundation_table_items(ts, version=active_ver):
-        if getattr(f_item, "enabled", True) is False:
-            continue
-        match_names = getattr(f_item, "match_names", None)
-        item_names = (
-            {str(n).lower() for n in match_names if str(n)}
-            if match_names is not None
-            else {
-                str(n).lower()
-                for n in (
-                    getattr(f_item, "resolved_target_table_name", None),
-                    getattr(f_item, "resolved_source_table_name", None),
-                )
-                if isinstance(n, str) and n
-            }
-        )
-        if (
-            getattr(f_item, "deploy_always", False) or bool(item_names & req)
-        ) and lookup_lower in item_names:
-            return True
-    return False
+    if not has_precomputed and ts is None:
+        return isinstance(req, (set, frozenset, list, tuple)) and lookup_lower in {
+            str(t).lower() for t in req
+        }
+    active_items = resolve_active_foundation_table_items(f_node, workspace=workspace)
+    return any(
+        extract_foundation_item_target_name(f_item) == lookup_lower for f_item in active_items
+    )
 
 
 def _inspect_dag_target(
@@ -1086,7 +1077,7 @@ def _inspect_dag_target(
             )
             for t_name in enabled_targets:
                 if t_name.lower() == lookup_lower:
-                    if not _is_foundation_table_retained(f_mod, lookup_lower):
+                    if not _is_foundation_table_retained(f_mod, lookup_lower, workspace=workspace):
                         raise CortexConfigError(
                             f"Table '{lookup_table}' in foundation '{f_mod.module_id}' referenced "
                             f"in Row Access Policy '{policy_name}' on table '{table_name}' "
@@ -1253,7 +1244,7 @@ def resolve_predicate_refs(
                         f"Row Access Policy '{policy_name}' on table '{table_name}' (module "
                         f"'{module_id}') is not an enabled target table in foundation '{bound_id}'."
                     )
-                if not _is_foundation_table_retained(f_node, lookup_lower):
+                if not _is_foundation_table_retained(f_node, lookup_lower, workspace=workspace):
                     raise CortexConfigError(
                         f'Table \'{raw_tbl}\' referenced via ${{ref("{key}", "{raw_tbl}")}} in '
                         f"Row Access Policy '{policy_name}' on table '{table_name}' (module "
@@ -2490,19 +2481,10 @@ def collect_module_security_refs(
         for f_item in extract_foundation_table_items(table_settings, version=active_variant):
             if getattr(f_item, "enabled", True) is False:
                 continue
-            if retained_lower is not None:
-                match_names = getattr(f_item, "match_names", None)
-                if match_names is not None:
-                    if not ({str(n).lower() for n in match_names} & retained_lower):
-                        continue
-                else:
-                    tgt_name = getattr(f_item, "resolved_target_table_name", None)
-                    src_name = getattr(f_item, "resolved_source_table_name", None)
-                    item_names = {
-                        str(n).lower() for n in (tgt_name, src_name) if isinstance(n, str) and n
-                    }
-                    if not (item_names & retained_lower):
-                        continue
+            if retained_lower is not None and not (
+                extract_foundation_item_match_names(f_item) & retained_lower
+            ):
+                continue
             target = getattr(f_item, "target", None)
             t_sec = target.security if target is not None else None
             _extend_refs_from_policies(refs, t_sec)

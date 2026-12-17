@@ -26,10 +26,11 @@ from __future__ import annotations
 import dataclasses
 import itertools
 import logging
+import pathlib
 import re
 import urllib.parse
 from collections.abc import Collection, Mapping, Sequence
-from typing import Any, Final
+from typing import Any, Final, NoReturn
 
 from google.api_core import exceptions as api_exceptions
 from google.api_core import retry as api_retry
@@ -38,7 +39,7 @@ from google.cloud import bigquery
 from google.cloud.bigquery import retry as bq_retry
 from requests import exceptions as requests_exceptions
 
-from common.builders.foundation_builder import FoundationBuilder
+from common.builders.foundation_table_filter import resolve_active_foundation_table_items
 from common.builders.security_resolver import (
     column_matches_tag_rule,
     domain_rule_matches_module,
@@ -46,7 +47,7 @@ from common.builders.security_resolver import (
     resolve_table_security,
 )
 from common.clients.bq import bigquery as bq_client
-from common.errors import CortexGcpError
+from common.errors import CortexConfigError, CortexError, CortexGcpError
 from common.schemas.config_schema import BaseModuleConfig, GlobalConfig
 from common.schemas.enums import MaterializationType
 from common.schemas.security_schema import (
@@ -56,11 +57,11 @@ from common.schemas.security_schema import (
     GlobalSecurityConfig,
     TableSecurityConfig,
 )
-from common.schemas.table_settings_schema import (
-    extract_foundation_table_items,
-    iter_enabled_product_table_items,
+from common.schemas.table_settings_schema import iter_enabled_product_table_items
+from common.schemas.workspace_schema import (
+    ResolvedWorkspace,
+    resolve_product_table_materialization,
 )
-from common.schemas.workspace_schema import ResolvedWorkspace
 from common.services.catalog_service import CatalogService
 
 logger = logging.getLogger(__name__)
@@ -205,6 +206,7 @@ def _collect_policy_tag_candidates(workspace: ResolvedWorkspace) -> list[_Policy
     has_managed_tag_catalog = bool(managed_uris)
     candidates: list[_PolicyTagTableCandidate] = []
     seen_targets: set[tuple[str, str, str]] = set()
+    warned_legacy_assertion_dirs: set[pathlib.Path] = set()
 
     for f_node in getattr(workspace, "foundations", ()):
         if (
@@ -230,12 +232,10 @@ def _collect_policy_tag_candidates(workspace: ResolvedWorkspace) -> list[_Policy
             rule.enabled and any(rf.enabled for rf in rule.mandatory_row_filters)
             for rule in matching_rules
         )
-        raw_items = FoundationBuilder.filter_required_tables(
-            extract_foundation_table_items(
-                f_node.table_settings,
-                version=f_node.active_variant,
-            ),
-            getattr(f_node, "required_tables", None),
+        raw_items = resolve_active_foundation_table_items(
+            f_node,
+            workspace=workspace,
+            warned_legacy_dirs=warned_legacy_assertion_dirs,
         )
 
         for f_item in raw_items:
@@ -334,10 +334,8 @@ def _collect_policy_tag_candidates(workspace: ResolvedWorkspace) -> list[_Policy
             )
 
         for stem_name, p_item in product_items:
-            mat_type = getattr(p_item, "materialization_type", MaterializationType.TABLE)
-            norm_mt = (
-                mat_type.value if isinstance(mat_type, MaterializationType) else str(mat_type)
-            ).lower()
+            pub_name = str(getattr(p_item, "table_name", None) or stem_name)
+            norm_mt = resolve_product_table_materialization(p_node, pub_name, p_item)
             if norm_mt == MaterializationType.VIEW.value:
                 continue
             t_sec = getattr(p_item, "security", None)
@@ -365,7 +363,6 @@ def _collect_policy_tag_candidates(workspace: ResolvedWorkspace) -> list[_Policy
             table_active_rls = (t_sec is None or t_sec.enabled) and (
                 has_active_domain_rls or has_active_table_rls
             )
-            pub_name = str(getattr(p_item, "table_name", None) or stem_name)
             dedup_key = (
                 p_node.target_dataset.project_id,
                 p_node.target_dataset.dataset_id,
@@ -909,8 +906,69 @@ class SecuritySchemaReconciler:
         raw_catalogs = getattr(workspace, "catalogs", None)
         catalog_service = CatalogService(raw_catalogs) if raw_catalogs else None
 
+        succeeded_count = 0
         patched_count = 0
         missing_governed_tables: list[str] = []
+        failed_tables: list[tuple[str, CortexGcpError, bool]] = []
+
+        def _format_partial_note() -> str:
+            if dry_run:
+                action = "would be cleared" if global_disabled else "would be patched"
+            else:
+                action = "already cleared" if global_disabled else "already patched"
+            return f" (CLS policy tags {action}; RLS reconciliation failed)"
+
+        def _format_counts(partially_patched: int) -> str:
+            patched_label = "would be patched" if dry_run else "patched"
+            counts = f"{succeeded_count} succeeded, {patched_count} {patched_label}"
+            if partially_patched:
+                partial_label = "would be partially patched" if dry_run else "partially patched"
+                counts += f", {partially_patched} {partial_label}"
+            return counts
+
+        def _format_failure_line(tbl_ref: str, err: CortexError, *, partial: bool) -> str:
+            suffix = _format_partial_note() if partial else ""
+            return f"  - {tbl_ref}: {err.message}{suffix}"
+
+        def _raise_with_prior_failures(
+            abort_table_ref: str,
+            abort_exc: CortexConfigError | CortexGcpError,
+            *,
+            partial: bool = False,
+        ) -> NoReturn:
+            if not failed_tables:
+                if not partial:
+                    raise abort_exc
+                msg = f"{abort_exc.message}{_format_partial_note()}"
+                if isinstance(abort_exc, CortexConfigError):
+                    raise CortexConfigError(msg, hint=abort_exc.hint) from abort_exc
+                raise CortexGcpError(msg, hint=abort_exc.hint) from abort_exc
+            all_failures: list[tuple[str, CortexError, bool]] = [
+                *failed_tables,
+                (abort_table_ref, abort_exc, partial),
+            ]
+            partially_patched = sum(1 for _, _, is_partial in all_failures if is_partial)
+            failure_lines = "\n".join(
+                _format_failure_line(tbl_ref, err, partial=is_partial)
+                for tbl_ref, err, is_partial in all_failures
+            )
+            unique_hints = list(dict.fromkeys(err.hint for _, err, _ in all_failures if err.hint))
+            combined_hint = (
+                " ".join(unique_hints)
+                if unique_hints
+                else (
+                    "Resolve the per-table BigQuery permission, authentication, or configuration "
+                    "errors listed above, then re-run 'cortex-apply-security'."
+                )
+            )
+            summary_msg = (
+                f"Security reconciliation aborted on '{abort_table_ref}' after "
+                f"{len(failed_tables)} prior failure(s) "
+                f"({_format_counts(partially_patched)}):\n{failure_lines}"
+            )
+            if isinstance(abort_exc, CortexConfigError):
+                raise CortexConfigError(summary_msg, hint=combined_hint) from abort_exc
+            raise CortexGcpError(summary_msg, hint=combined_hint) from abort_exc
 
         for cand in candidates:
             table_ref = f"{cand.project_id}.{cand.dataset_id}.{cand.table_name}"
@@ -928,12 +986,14 @@ class SecuritySchemaReconciler:
                     )
                 continue
             except _AUTH_ERRORS as exc:
-                raise CortexGcpError(
+                auth_err = CortexGcpError(
                     f"Authentication failed while inspecting BigQuery table '{table_ref}': {exc}",
                     hint=_ADC_REMEDIATION_HINT,
-                ) from exc
+                )
+                auth_err.__cause__ = exc
+                _raise_with_prior_failures(table_ref, auth_err)
             except api_exceptions.Forbidden as exc:
-                raise CortexGcpError(
+                err = CortexGcpError(
                     f"Unable to inspect BigQuery table '{table_ref}' due to insufficient IAM "
                     f"permissions: {exc}",
                     hint=(
@@ -941,15 +1001,29 @@ class SecuritySchemaReconciler:
                         "or 'roles/bigquery.dataViewer') on the target dataset/table before "
                         "running 'cortex-apply-security'."
                     ),
-                ) from exc
+                )
+                err.__cause__ = exc
+                logger.error("Failed to reconcile security on '%s': %s", table_ref, err.message)
+                failed_tables.append((table_ref, err, False))
+                continue
             except _BQ_FALLBACK_ERRORS as exc:
-                raise CortexGcpError(
+                err = CortexGcpError(
                     f"BigQuery API error while inspecting table '{table_ref}': {exc}",
                     hint=(
                         "Verify BigQuery API availability, network connectivity, and permissions "
                         "on the target dataset, then re-run 'cortex-apply-security'."
                     ),
-                ) from exc
+                )
+                err.__cause__ = exc
+                logger.error("Failed to reconcile security on '%s': %s", table_ref, err.message)
+                failed_tables.append((table_ref, err, False))
+                continue
+            except CortexGcpError as exc:
+                if isinstance(exc.__cause__, _AUTH_ERRORS):
+                    _raise_with_prior_failures(table_ref, exc)
+                logger.error("Failed to reconcile security on '%s': %s", table_ref, exc.message)
+                failed_tables.append((table_ref, exc, False))
+                continue
 
             raw_table_type = getattr(table, "table_type", None)
             if isinstance(raw_table_type, str) and raw_table_type.upper() != "TABLE":
@@ -980,132 +1054,177 @@ class SecuritySchemaReconciler:
             desired_rls: tuple[str, ...] = ()
             dropped_rls: tuple[str, ...] = ()
 
-            if global_disabled:
-                if cand.reconcile_cls:
-                    new_schema, changed = apply_policy_tags_to_schema(
-                        table.schema,
-                        column_tags={},
-                        cleared_columns=explicit_null_cols,
-                        clear_all=False,
-                        managed_tag_uris=table_managed_uris,
+            try:
+                if global_disabled:
+                    if cand.reconcile_cls:
+                        new_schema, changed = apply_policy_tags_to_schema(
+                            table.schema,
+                            column_tags={},
+                            cleared_columns=explicit_null_cols,
+                            clear_all=False,
+                            managed_tag_uris=table_managed_uris,
+                        )
+                        if changed:
+                            if dry_run:
+                                logger.info(
+                                    "[DRY-RUN] Would clear Cortex column policy tags on %s.",
+                                    table_ref,
+                                )
+                            else:
+                                table.schema = new_schema
+                                _update_table_schema(client, table, table_ref=table_ref)
+                                logger.info("Cleared Cortex column policy tags on %s.", table_ref)
+                            table_updated = True
+                else:
+                    live_columns = _collect_schema_column_names(table.schema)
+                    live_lower = {c.lower() for c in live_columns}
+                    pending_t3_cols = (
+                        list(cand.table_security.column_tags.keys())
+                        if cand.table_security is not None
+                        else []
                     )
-                    if changed:
-                        if dry_run:
-                            logger.info(
-                                "[DRY-RUN] Would clear Cortex column policy tags on %s.",
-                                table_ref,
-                            )
-                        else:
-                            table.schema = new_schema
-                            _update_table_schema(client, table, table_ref=table_ref)
-                            logger.info("Cleared Cortex column policy tags on %s.", table_ref)
+                    missing_active_t3 = (
+                        [
+                            k
+                            for k, v in cand.table_security.column_tags.items()
+                            if _extract_override_policy_tag(v) is not None
+                            and k.lower() not in live_lower
+                        ]
+                        if cand.table_security is not None and cand.table_security.enabled
+                        else []
+                    )
+                    if missing_active_t3:
+                        logger.warning(
+                            "Column(s) %s declared in security.columnTags for %s do not yet exist "
+                            "on the live BigQuery table. Execute your Dataform workflow first, "
+                            "then re-run 'cortex-apply-security --config <config.yaml>'.",
+                            missing_active_t3,
+                            table_ref,
+                        )
+                    resolution_cols: list[str] = []
+                    seen_lower: set[str] = set()
+                    for col_name in (*live_columns, *pending_t3_cols):
+                        cl = col_name.lower()
+                        if cl not in seen_lower:
+                            seen_lower.add(cl)
+                            resolution_cols.append(col_name)
+
+                    resolved = resolve_table_security(
+                        module_id=cand.module_id,
+                        module_config=cand.module_config,
+                        global_config=workspace.global_config,
+                        workspace=workspace,
+                        catalog_service=catalog_service,
+                        table_name=cand.table_name,
+                        columns=resolution_cols,
+                        materialization_type=cand.materialization_type,
+                        table_security=cand.table_security,
+                    )
+                    active_tag_map = (
+                        dict(resolved.column_tags)
+                        if resolved is not None and resolved.enabled
+                        else {}
+                    )
+
+                    if resolved is not None and resolved.enabled:
+                        desired_rls = tuple(p.name for p in resolved.row_access_policies)
+                        dropped_rls = resolved.dropped_row_access_policies
+                    elif resolved is not None:
+                        dropped_rls = resolved.dropped_row_access_policies
+
+                    active_domain_tag_rules = (
+                        tuple(
+                            tr
+                            for rule in cand.matching_rules
+                            if rule.enabled
+                            for tr in rule.column_tags
+                            if tr.enabled
+                        )
+                        if (resolved is None or resolved.enabled)
+                        else ()
+                    )
+
+                    if cand.reconcile_cls:
+                        cleared_cols = (
+                            resolved.cleared_column_tags
+                            if resolved is not None
+                            else explicit_null_cols
+                        )
+                        new_schema, changed = apply_policy_tags_to_schema(
+                            table.schema,
+                            column_tags=active_tag_map,
+                            cleared_columns=cleared_cols,
+                            clear_all=False,
+                            managed_tag_uris=table_managed_uris,
+                            active_domain_tag_rules=active_domain_tag_rules,
+                        )
+                        if changed:
+                            if dry_run:
+                                logger.info(
+                                    "[DRY-RUN] Would patch column policy tags on %s.",
+                                    table_ref,
+                                )
+                            else:
+                                table.schema = new_schema
+                                _update_table_schema(client, table, table_ref=table_ref)
+                                logger.info("Patched column policy tags on %s.", table_ref)
+                            table_updated = True
+
+                if cand.reconcile_rls:
+                    managed_rls = _collect_managed_rls_policy_names(cand, dropped_rls)
+                    rls_changed = _reconcile_table_row_access_policies(
+                        client,
+                        project_id=cand.project_id,
+                        dataset_id=cand.dataset_id,
+                        table_name=cand.table_name,
+                        desired_policy_names=desired_rls,
+                        managed_policy_names=managed_rls,
+                        location=table_location,
+                        dry_run=dry_run,
+                    )
+                    if rls_changed:
                         table_updated = True
-            else:
-                live_columns = _collect_schema_column_names(table.schema)
-                live_lower = {c.lower() for c in live_columns}
-                pending_t3_cols = (
-                    list(cand.table_security.column_tags.keys())
-                    if cand.table_security is not None
-                    else []
+            except _AUTH_ERRORS as exc:
+                auth_err = CortexGcpError(
+                    f"Authentication failed while reconciling security on '{table_ref}': {exc}",
+                    hint=_ADC_REMEDIATION_HINT,
                 )
-                missing_active_t3 = (
-                    [
-                        k
-                        for k, v in cand.table_security.column_tags.items()
-                        if _extract_override_policy_tag(v) is not None
-                        and k.lower() not in live_lower
-                    ]
-                    if cand.table_security is not None and cand.table_security.enabled
-                    else []
+                auth_err.__cause__ = exc
+                _raise_with_prior_failures(table_ref, auth_err, partial=table_updated)
+            except CortexConfigError as exc:
+                _raise_with_prior_failures(table_ref, exc, partial=table_updated)
+            except CortexGcpError as exc:
+                if isinstance(exc.__cause__, _AUTH_ERRORS):
+                    _raise_with_prior_failures(table_ref, exc, partial=table_updated)
+                partial_suffix = _format_partial_note() if table_updated else ""
+                logger.error(
+                    "Failed to reconcile security on '%s': %s%s",
+                    table_ref,
+                    exc.message,
+                    partial_suffix,
                 )
-                if missing_active_t3:
-                    logger.warning(
-                        "Column(s) %s declared in security.columnTags for %s do not yet exist "
-                        "on the live BigQuery table. Execute your Dataform workflow first, then "
-                        "re-run 'cortex-apply-security --config <config.yaml>'.",
-                        missing_active_t3,
-                        table_ref,
-                    )
-                resolution_cols: list[str] = []
-                seen_lower: set[str] = set()
-                for col_name in (*live_columns, *pending_t3_cols):
-                    cl = col_name.lower()
-                    if cl not in seen_lower:
-                        seen_lower.add(cl)
-                        resolution_cols.append(col_name)
-
-                resolved = resolve_table_security(
-                    module_id=cand.module_id,
-                    module_config=cand.module_config,
-                    global_config=workspace.global_config,
-                    workspace=workspace,
-                    catalog_service=catalog_service,
-                    table_name=cand.table_name,
-                    columns=resolution_cols,
-                    materialization_type=cand.materialization_type,
-                    table_security=cand.table_security,
+                failed_tables.append((table_ref, exc, table_updated))
+                continue
+            except _BQ_FALLBACK_ERRORS as exc:
+                err = CortexGcpError(
+                    f"BigQuery API error while reconciling security on '{table_ref}': {exc}",
+                    hint=(
+                        "Verify BigQuery API availability, network connectivity, and permissions "
+                        "on the target dataset, then re-run 'cortex-apply-security'."
+                    ),
                 )
-                active_tag_map = (
-                    dict(resolved.column_tags) if resolved is not None and resolved.enabled else {}
+                err.__cause__ = exc
+                partial_suffix = _format_partial_note() if table_updated else ""
+                logger.error(
+                    "Failed to reconcile security on '%s': %s%s",
+                    table_ref,
+                    err.message,
+                    partial_suffix,
                 )
+                failed_tables.append((table_ref, err, table_updated))
+                continue
 
-                if resolved is not None and resolved.enabled:
-                    desired_rls = tuple(p.name for p in resolved.row_access_policies)
-                    dropped_rls = resolved.dropped_row_access_policies
-                elif resolved is not None:
-                    dropped_rls = resolved.dropped_row_access_policies
-
-                active_domain_tag_rules = (
-                    tuple(
-                        tr
-                        for rule in cand.matching_rules
-                        if rule.enabled
-                        for tr in rule.column_tags
-                        if tr.enabled
-                    )
-                    if (resolved is None or resolved.enabled)
-                    else ()
-                )
-
-                if cand.reconcile_cls:
-                    cleared_cols = (
-                        resolved.cleared_column_tags if resolved is not None else explicit_null_cols
-                    )
-                    new_schema, changed = apply_policy_tags_to_schema(
-                        table.schema,
-                        column_tags=active_tag_map,
-                        cleared_columns=cleared_cols,
-                        clear_all=False,
-                        managed_tag_uris=table_managed_uris,
-                        active_domain_tag_rules=active_domain_tag_rules,
-                    )
-                    if changed:
-                        if dry_run:
-                            logger.info(
-                                "[DRY-RUN] Would patch column policy tags on %s.",
-                                table_ref,
-                            )
-                        else:
-                            table.schema = new_schema
-                            _update_table_schema(client, table, table_ref=table_ref)
-                            logger.info("Patched column policy tags on %s.", table_ref)
-                        table_updated = True
-
-            if cand.reconcile_rls:
-                managed_rls = _collect_managed_rls_policy_names(cand, dropped_rls)
-                rls_changed = _reconcile_table_row_access_policies(
-                    client,
-                    project_id=cand.project_id,
-                    dataset_id=cand.dataset_id,
-                    table_name=cand.table_name,
-                    desired_policy_names=desired_rls,
-                    managed_policy_names=managed_rls,
-                    location=table_location,
-                    dry_run=dry_run,
-                )
-                if rls_changed:
-                    table_updated = True
-
+            succeeded_count += 1
             if table_updated:
                 patched_count += 1
 
@@ -1124,5 +1243,30 @@ class SecuritySchemaReconciler:
                 preview,
                 suffix,
             )
+
+        if failed_tables:
+            if len(failed_tables) == 1 and succeeded_count == 0 and not failed_tables[0][2]:
+                raise failed_tables[0][1]
+
+            partially_patched = sum(1 for _, _, is_partial in failed_tables if is_partial)
+            failure_lines = "\n".join(
+                _format_failure_line(tbl_ref, err, partial=is_partial)
+                for tbl_ref, err, is_partial in failed_tables
+            )
+            unique_hints = list(dict.fromkeys(err.hint for _, err, _ in failed_tables if err.hint))
+            combined_hint = (
+                " ".join(unique_hints)
+                if unique_hints
+                else (
+                    "Resolve the per-table BigQuery permission or API errors listed above, "
+                    "then re-run 'cortex-apply-security'."
+                )
+            )
+            first_cause = failed_tables[0][1].__cause__ or failed_tables[0][1]
+            raise CortexGcpError(
+                f"Security reconciliation failed for {len(failed_tables)} table(s) "
+                f"({_format_counts(partially_patched)}):\n{failure_lines}",
+                hint=combined_hint,
+            ) from first_cause
 
         return patched_count

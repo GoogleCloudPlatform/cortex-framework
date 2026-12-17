@@ -65,6 +65,39 @@ function getPublishConfig(materializationType, tableConfig, moduleConfig, unique
   if (bqConfig && "labels" in bqConfig) {
     delete bqConfig.labels;
   }
+  // The partition expression comes from the same helper the foundations use. The build has
+  // validated `partitionDetails`; a product states the column's type in `dataType`
+  // (`partitionType: integer` implies INT64). A view is not partitioned.
+  const isTable = materializationType === "incremental" || materializationType === "table";
+  const partitionBy = isTable
+    ? sql_helper.getPartitionExpression(tableConfig.partitionDetails)
+    : null;
+  if (partitionBy) {
+    bqConfig = bqConfig || {};
+    bqConfig.partitionBy = partitionBy;
+  }
+  if (isTable && sql_helper.hasRequirePartitionFilter(null, tableConfig.partitionDetails)) {
+    bqConfig = bqConfig || {};
+    bqConfig.requirePartitionFilter = true;
+  }
+
+  const rawUpdatePartitionFilter =
+    tableConfig &&
+    typeof tableConfig.updatePartitionFilter === "string" &&
+    tableConfig.updatePartitionFilter.trim() !== ""
+      ? tableConfig.updatePartitionFilter.trim()
+      : bqConfig &&
+          typeof bqConfig.updatePartitionFilter === "string" &&
+          bqConfig.updatePartitionFilter.trim() !== ""
+        ? bqConfig.updatePartitionFilter.trim()
+        : null;
+  if (bqConfig && "updatePartitionFilter" in bqConfig) {
+    delete bqConfig.updatePartitionFilter;
+  }
+  if (materializationType === "incremental" && rawUpdatePartitionFilter) {
+    bqConfig = bqConfig || {};
+    bqConfig.updatePartitionFilter = rawUpdatePartitionFilter;
+  }
   if (hasTopLevelLabels || hasBqLabels) {
     const mergedRawLabels = Object.assign(
       {},
@@ -79,17 +112,6 @@ function getPublishConfig(materializationType, tableConfig, moduleConfig, unique
       bqConfig = bqConfig || {};
       bqConfig.labels = mergedLabels;
     }
-  }
-  // The partition expression comes from the same helper the foundations use. The build has
-  // validated `partitionDetails`; a product states the column's type in `dataType`
-  // (`partitionType: integer` implies INT64). A view is not partitioned.
-  const isTable = materializationType === "incremental" || materializationType === "table";
-  const partitionBy = isTable
-    ? sql_helper.getPartitionExpression(tableConfig.partitionDetails)
-    : null;
-  if (partitionBy) {
-    bqConfig = bqConfig || {};
-    bqConfig.partitionBy = partitionBy;
   }
   if (bqConfig && Object.keys(bqConfig).length === 0) {
     bqConfig = null;
@@ -111,6 +133,19 @@ function getPublishConfig(materializationType, tableConfig, moduleConfig, unique
     }
     config.onSchemaChange = "EXTEND";
     config.uniqueKey = uniqueKeys;
+    if (
+      tableConfig &&
+      tableConfig.lookbackMinutes !== undefined &&
+      tableConfig.lookbackMinutes !== null
+    ) {
+      config.lookbackMinutes = Number(
+        sql_helper.parseLookbackMinutes(
+          "publish_config.getPublishConfig",
+          "'tableConfig.lookbackMinutes'",
+          tableConfig.lookbackMinutes
+        )
+      );
+    }
   }
 
   // Register declarative assertions when configured

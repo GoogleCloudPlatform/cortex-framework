@@ -1077,7 +1077,7 @@ def test_shared_sfdc_assertion_templates_resolve_and_render():
     )
     assert '${ref("dated_conversion_rate")}' in resolved_acm["sqlExpression"]
     assert '${ref("currency_type")}' in resolved_acm["sqlExpression"]
-    assert "> 0.01" in resolved_acm["sqlExpression"]
+    assert "> CAST(0.01 AS NUMERIC)" in resolved_acm["sqlExpression"]
 
     owner_rule = CustomRuleConfig(
         name="polymorphic_owner_integrity",
@@ -1146,7 +1146,7 @@ def test_shared_sfdc_assertion_templates_resolve_and_render():
         "t.history_snapshot_count IS DISTINCT FROM COALESCE(ARRAY_LENGTH(t.stage_history), 0)"
         in resolved_opp_pipeline["sqlExpression"]
     )
-    assert "> 0.01" in resolved_opp_pipeline["sqlExpression"]
+    assert "> CAST(0.01 AS NUMERIC)" in resolved_opp_pipeline["sqlExpression"]
 
     sales_act_search_dirs = build_assertion_search_dirs(
         annotations_dir=repo_root

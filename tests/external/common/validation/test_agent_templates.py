@@ -77,6 +77,9 @@ _COLLAPSE_AGG_TYPES: tuple[type[exp.Expression], ...] = (
     exp.Min,
     exp.FirstValue,
     exp.LastValue,
+    exp.ArgMax,
+    exp.ArgMin,
+    exp.NthValue,
 )
 # Wrappers whose result is (a transformation of) their `this` argument.
 _VALUE_PASSTHROUGH_TYPES: tuple[type[exp.Expression], ...] = (
@@ -87,6 +90,7 @@ _VALUE_PASSTHROUGH_TYPES: tuple[type[exp.Expression], ...] = (
     exp.Upper,
     exp.Lower,
     exp.Nullif,
+    # Represents both `HAVING MAX` (max=True) and `HAVING MIN` (max=False) in sqlglot.
     exp.HavingMax,
     exp.IgnoreNulls,
     exp.RespectNulls,
@@ -310,6 +314,13 @@ def _value_leaf_columns(node: exp.Expr | None) -> list[exp.Column]:
         return [node]
     if isinstance(node, _VALUE_PASSTHROUGH_TYPES):
         return _value_leaf_columns(node.this)
+    if isinstance(node, exp.PropertyEQ):
+        return _value_leaf_columns(node.expression)
+    if isinstance(node, (exp.Struct, exp.Tuple, exp.Concat)):
+        leaves: list[exp.Column] = []
+        for arg in node.expressions:
+            leaves.extend(_value_leaf_columns(arg))
+        return leaves
     if isinstance(node, exp.Coalesce):
         leaves = _value_leaf_columns(node.this)
         for arg in node.expressions:
@@ -333,13 +344,36 @@ def _value_leaf_columns(node: exp.Expr | None) -> list[exp.Column]:
     return []
 
 
+def _is_single_or_unknown_limit(node: exp.Expr | None) -> bool:
+    """True when `node` is a `LIMIT` that is not a literal integer > 1 (fails closed)."""
+    if not isinstance(node, exp.Limit):
+        return False
+    limit_expr = node.expression
+    while isinstance(limit_expr, exp.Paren):
+        limit_expr = limit_expr.this
+    if isinstance(limit_expr, exp.Literal) and not limit_expr.is_string:
+        try:
+            return int(limit_expr.this) <= 1
+        except ValueError:
+            return True
+    return True
+
+
 def _is_collapse_aggregate(node: exp.Expr) -> bool:
     """True for aggregates that keep one arbitrary/extreme value of their argument per group."""
     if isinstance(node, _COLLAPSE_AGG_TYPES):
         return True
+    if isinstance(node, exp.GroupConcat):
+        return _is_single_or_unknown_limit(node.this)
     if isinstance(node, exp.ArrayAgg):
-        # ARRAY_AGG(x LIMIT 1) or ARRAY_AGG(x ...)[SAFE_OFFSET(0)] picks a single value.
-        return isinstance(node.this, exp.Limit) or isinstance(node.parent, exp.Bracket)
+        # ARRAY_AGG(x LIMIT 1), ARRAY_AGG(x LIMIT @n), or subscripted/ARRAY_FIRST/ARRAY_LAST
+        # extracts a single value.
+        if _is_single_or_unknown_limit(node.this):
+            return True
+        parent = node.parent
+        while isinstance(parent, (exp.Paren, exp.IgnoreNulls, exp.RespectNulls)):
+            parent = parent.parent
+        return isinstance(parent, (exp.Bracket, exp.ArrayFirst, exp.ArrayLast))
     return False
 
 
@@ -359,6 +393,31 @@ def _currency_alias_lineage(ast: exp.Expr, currency_columns: frozenset[str]) -> 
     return names
 
 
+def _currency_array_alias_lineage(ast: exp.Expr, currency_names: set[str]) -> set[str]:
+    """Tracks CTE/subquery aliases produced by `ARRAY_AGG` over a currency key column."""
+    array_aliases: set[str] = set()
+    changed = True
+    while changed:
+        changed = False
+        for alias in ast.find_all(exp.Alias):
+            alias_name = (alias.alias or "").lower()
+            if not alias_name or alias_name in array_aliases:
+                continue
+            expr = alias.this
+            while isinstance(expr, (exp.Paren, exp.IgnoreNulls, exp.RespectNulls)):
+                expr = expr.this
+            if isinstance(expr, exp.ArrayAgg):
+                if any(
+                    col.name.lower() in currency_names for col in _value_leaf_columns(expr.this)
+                ):
+                    array_aliases.add(alias_name)
+                    changed = True
+            elif any(col.name.lower() in array_aliases for col in _value_leaf_columns(expr)):
+                array_aliases.add(alias_name)
+                changed = True
+    return array_aliases
+
+
 def _is_scalar_corporate_currency_lookup(agg_node: exp.Expr, leaf_names: set[str]) -> bool:
     """True for an ungrouped, measure-free 1-row lookup of the org-wide corporate currency.
 
@@ -372,12 +431,17 @@ def _is_scalar_corporate_currency_lookup(agg_node: exp.Expr, leaf_names: set[str
     select = agg_node.find_ancestor(exp.Select)
     if select is None or select.args.get("group") is not None:
         return False
+    for clause_name in ("having", "order"):
+        clause = select.args.get(clause_name)
+        if clause is not None and clause.find(exp.AggFunc) is not None:
+            return False
     for projection in select.expressions:
         value = projection.this if isinstance(projection, exp.Alias) else projection
         if not _is_collapse_aggregate(value):
             return False
         names = {col.name.lower() for col in _value_leaf_columns(value.this)}
-        if not names or not names <= _SCALAR_LOOKUP_CURRENCY_COLUMNS:
+        all_cols = {col.name.lower() for col in value.find_all(exp.Column)}
+        if not names or not all_cols <= _SCALAR_LOOKUP_CURRENCY_COLUMNS:
             return False
     return True
 
@@ -387,14 +451,21 @@ def _find_currency_collapse_violations(
 ) -> list[str]:
     """Lists aggregates that collapse a currency key column (or its CTE alias) to one value."""
     names = _currency_alias_lineage(ast, currency_columns)
+    array_aliases = _currency_array_alias_lineage(ast, names)
     violations: list[str] = []
     for node in ast.walk():
-        if not _is_collapse_aggregate(node):
-            continue
-        leaf_names = {col.name.lower() for col in _value_leaf_columns(node.this)} & names
-        if not leaf_names or _is_scalar_corporate_currency_lookup(node, leaf_names):
-            continue
-        violations.append(f"`{node.sql(dialect='bigquery')}` ({', '.join(sorted(leaf_names))})")
+        if _is_collapse_aggregate(node):
+            leaf_names = {col.name.lower() for col in _value_leaf_columns(node.this)} & names
+            if not leaf_names or _is_scalar_corporate_currency_lookup(node, leaf_names):
+                continue
+            violations.append(f"`{node.sql(dialect='bigquery')}` ({', '.join(sorted(leaf_names))})")
+        elif isinstance(node, (exp.Bracket, exp.ArrayFirst, exp.ArrayLast)):
+            target_cols = {col.name.lower() for col in _value_leaf_columns(node.this)}
+            matched = target_cols & array_aliases
+            if matched:
+                violations.append(
+                    f"`{node.sql(dialect='bigquery')}` ({', '.join(sorted(matched))})"
+                )
     return violations
 
 
@@ -947,6 +1018,96 @@ def _currency_violations(sql_text: str) -> list[str]:
             "SELECT MAX(document_currency_waerk) AS ccy FROM sp",
             id="scalar_lookup_on_sap_currency",
         ),
+        pytest.param(
+            "SELECT kunnr, ARRAY_AGG(document_currency_waerk IGNORE NULLS)[SAFE_OFFSET(0)] AS ccy "
+            "FROM sp GROUP BY 1",
+            id="array_agg_ignore_nulls_safe_offset",
+        ),
+        pytest.param(
+            "SELECT kunnr, ARRAY_AGG(STRUCT(document_currency_waerk AS ccy, netwr) "
+            "ORDER BY netwr DESC LIMIT 1)[SAFE_OFFSET(0)].ccy AS ccy, SUM(netwr) AS v "
+            "FROM sp GROUP BY 1",
+            id="array_agg_struct_safe_offset",
+        ),
+        pytest.param(
+            "SELECT kunnr, ANY_VALUE(STRUCT(document_currency_waerk AS ccy, netwr)).ccy AS ccy, "
+            "SUM(netwr) AS v FROM sp GROUP BY 1",
+            id="any_value_struct",
+        ),
+        pytest.param(
+            "SELECT kunnr, MAX_BY(document_currency_waerk, netwr) AS ccy, SUM(netwr) AS v "
+            "FROM sp GROUP BY 1",
+            id="max_by_currency",
+        ),
+        pytest.param(
+            "SELECT kunnr, MIN_BY(document_currency_waerk, netwr) AS ccy, SUM(netwr) AS v "
+            "FROM sp GROUP BY 1",
+            id="min_by_currency",
+        ),
+        pytest.param(
+            "SELECT kunnr, NTH_VALUE(document_currency_waerk, 1) OVER ("
+            "PARTITION BY kunnr ORDER BY netwr DESC) AS ccy FROM sp",
+            id="nth_value_window",
+        ),
+        pytest.param(
+            "SELECT kunnr, ANY_VALUE(document_currency_waerk HAVING MIN netwr) AS ccy "
+            "FROM sp GROUP BY 1",
+            id="any_value_having_min",
+        ),
+        pytest.param(
+            "SELECT kunnr, (ARRAY_AGG(document_currency_waerk ORDER BY netwr DESC))"
+            "[SAFE_OFFSET(0)] AS ccy FROM sp GROUP BY 1",
+            id="parenthesized_array_agg_safe_offset",
+        ),
+        pytest.param(
+            "SELECT MAX(corporate_currency_code) AS ccy FROM accounts HAVING SUM(amount) > 0",
+            id="scalar_lookup_with_having_agg",
+        ),
+        pytest.param(
+            "SELECT MAX(corporate_currency_code) AS ccy FROM accounts ORDER BY SUM(amount) DESC",
+            id="scalar_lookup_with_order_by_agg",
+        ),
+        pytest.param(
+            "SELECT MAX_BY(corporate_currency_code, amount) AS ccy FROM accounts",
+            id="scalar_lookup_with_measure_order_key",
+        ),
+        pytest.param(
+            "SELECT kunnr, STRING_AGG(document_currency_waerk, ',' ORDER BY netwr DESC LIMIT 1) "
+            "AS ccy FROM sp GROUP BY 1",
+            id="string_agg_limit_1",
+        ),
+        pytest.param(
+            "SELECT kunnr, ARRAY_AGG(document_currency_waerk ORDER BY netwr DESC LIMIT 5)"
+            "[SAFE_OFFSET(0)] AS ccy FROM sp GROUP BY 1",
+            id="array_agg_limit_5_safe_offset",
+        ),
+        pytest.param(
+            "SELECT kunnr, STRING_AGG(document_currency_waerk, ',' LIMIT @n) AS ccy "
+            "FROM sp GROUP BY 1",
+            id="string_agg_limit_param",
+        ),
+        pytest.param(
+            "SELECT kunnr, ARRAY_FIRST(ARRAY_AGG(document_currency_waerk ORDER BY netwr DESC "
+            "LIMIT 5)) AS ccy FROM sp GROUP BY 1",
+            id="array_first_array_agg_limit_5",
+        ),
+        pytest.param(
+            "WITH a AS (SELECT kunnr, ARRAY_AGG(document_currency_waerk ORDER BY netwr DESC "
+            "LIMIT 5) AS ccys, SUM(netwr) AS amt FROM sp GROUP BY 1) "
+            "SELECT kunnr, ccys[SAFE_OFFSET(0)] AS ccy, amt FROM a",
+            id="array_agg_limit_5_cte_then_safe_offset",
+        ),
+        pytest.param(
+            "WITH a AS (SELECT kunnr, ARRAY_AGG(document_currency_waerk ORDER BY netwr DESC "
+            "LIMIT 5) AS ccys, SUM(netwr) AS amt FROM sp GROUP BY 1) "
+            "SELECT kunnr, ARRAY_FIRST(ccys) AS ccy, amt FROM a",
+            id="array_agg_limit_5_cte_then_array_first",
+        ),
+        pytest.param(
+            "SELECT kunnr, ANY_VALUE(CONCAT(document_currency_waerk, '')) AS ccy "
+            "FROM sp GROUP BY 1",
+            id="any_value_concat",
+        ),
     ],
 )
 def test_currency_collapse_guard_rejects_collapsed_currency(sql_text: str) -> None:
@@ -984,6 +1145,25 @@ def test_currency_collapse_guard_rejects_collapsed_currency(sql_text: str) -> No
             "SELECT kunnr, ARRAY_AGG(material_number_matnr ORDER BY netwr DESC LIMIT 1)"
             "[SAFE_OFFSET(0)] AS top_material FROM sp GROUP BY 1",
             id="array_agg_non_currency",
+        ),
+        pytest.param(
+            "SELECT kunnr, MAX_BY(netwr, document_currency_waerk) AS top_val FROM sp GROUP BY 1",
+            id="max_by_non_currency_ordered_by_currency",
+        ),
+        pytest.param(
+            "SELECT kunnr, STRING_AGG(DISTINCT document_currency_waerk, ',') AS currencies "
+            "FROM sp GROUP BY 1",
+            id="string_agg_distinct_all_currencies",
+        ),
+        pytest.param(
+            "SELECT kunnr, STRING_AGG(document_currency_waerk, ',' ORDER BY netwr DESC LIMIT 5) "
+            "AS currencies FROM sp GROUP BY 1",
+            id="string_agg_limit_5",
+        ),
+        pytest.param(
+            "SELECT kunnr, ARRAY_AGG(document_currency_waerk ORDER BY netwr DESC LIMIT 5) "
+            "AS currencies FROM sp GROUP BY 1",
+            id="array_agg_limit_5",
         ),
     ],
 )

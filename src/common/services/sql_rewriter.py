@@ -16,6 +16,7 @@
 
 import logging
 import re
+from collections.abc import Sequence
 from typing import Any
 
 import sqlglot
@@ -24,12 +25,38 @@ from sqlglot import exp
 logger = logging.getLogger(__name__)
 
 
+_SQL_COMMENT_OR_LITERAL_RE = re.compile(
+    r"(?:"
+    r"\"\"\"(?:\\.|(?!\"\"\")[\s\S])*\"\"\""
+    r"|'''(?:\\.|(?!''')[\s\S])*'''"
+    r"|'(?:\\.|''|[^'\\])*'"
+    r"|\"(?:\\.|\"\"|[^\"\\])*\""
+    r"|`(?:\\.|[^`\\])*`"
+    r")|(/\*[\s\S]*?\*/|--[^\r\n]*)"
+)
+
+_STRING_LITERAL_RE = re.compile(
+    r"\"\"\"(?:\\.|(?!\"\"\")[\s\S])*\"\"\""
+    r"|'''(?:\\.|(?!''')[\s\S])*'''"
+    r"|'(?:\\.|''|[^'\\])*'"
+    r"|\"(?:\\.|\"\"|[^\"\\])*\""
+)
+_STMT_SPLIT_RE = re.compile(rf"{_SQL_COMMENT_OR_LITERAL_RE.pattern}|([();])")
+_CTRL_THEN_RE = re.compile(
+    rf"{_SQL_COMMENT_OR_LITERAL_RE.pattern}|([()])|\b(CASE|END|THEN)\b",
+    re.IGNORECASE,
+)
+_WHERE_FALSE_END_RE = re.compile(r"\bWHERE\s+FALSE(?:\s*\))*\s*$", re.IGNORECASE)
+
+
 def strip_sql_comments(sql: str | None) -> str:
-    """Strips SQL comments from query text."""
+    """Strips SQL comments while preserving comment-like tokens inside literals and backticks."""
     if not sql:
         return ""
-    clean = re.sub(r"/\*.*?\*/", "", sql, flags=re.DOTALL)
-    return re.sub(r"--[^\r\n]*", "", clean).strip()
+    return _SQL_COMMENT_OR_LITERAL_RE.sub(
+        lambda m: "" if m.group(1) is not None else m.group(0),
+        sql,
+    ).strip()
 
 
 def format_sql(query: str | None) -> str | None:
@@ -87,12 +114,17 @@ def extract_underlying_select_ast(stmt: Any) -> exp.Expression | None:
     if not stmt or not isinstance(stmt, exp.Expression):
         return None
 
+    while isinstance(stmt, exp.Subquery):
+        stmt = stmt.this
+
     # 1. CTAS / CREATE VIEW
     if isinstance(stmt, exp.Create):
-        if isinstance(stmt.expression, (exp.Select, exp.Union)):
-            return stmt.expression
-        if isinstance(stmt.this, (exp.Select, exp.Union)):
-            return stmt.this
+        for candidate in (stmt.expression, stmt.this):
+            inner = candidate
+            while isinstance(inner, exp.Subquery):
+                inner = inner.this
+            if isinstance(inner, (exp.Select, exp.Union)):
+                return inner
 
     # 2. MERGE INTO ... USING (subquery | table)
     elif isinstance(stmt, exp.Merge):
@@ -108,10 +140,12 @@ def extract_underlying_select_ast(stmt: Any) -> exp.Expression | None:
 
     # 3. INSERT INTO ... SELECT
     elif isinstance(stmt, exp.Insert):
-        if isinstance(stmt.expression, (exp.Select, exp.Union)):
-            return stmt.expression
-        if isinstance(stmt.this, (exp.Select, exp.Union)):
-            return stmt.this
+        for candidate in (stmt.expression, stmt.this):
+            inner = candidate
+            while isinstance(inner, exp.Subquery):
+                inner = inner.this
+            if isinstance(inner, (exp.Select, exp.Union)):
+                return inner
 
     # 4. Standalone SELECT or UNION or WITH
     elif isinstance(stmt, (exp.Select, exp.Union)):
@@ -122,6 +156,199 @@ def extract_underlying_select_ast(stmt: Any) -> exp.Expression | None:
     if inner_select:
         return inner_select
 
+    return None
+
+
+def _mask_string_literals(sql_text: str) -> str:
+    """Replaces string literals with single spaces while keeping backtick identifiers intact."""
+    return _STRING_LITERAL_RE.sub(" ", sql_text)
+
+
+def _is_where_false_stmt(stmt: str) -> bool:
+    """Returns True when a statement terminates with a schema-only ``WHERE FALSE`` filter."""
+    masked = _mask_string_literals(stmt).rstrip().rstrip(";").rstrip()
+    return bool(_WHERE_FALSE_END_RE.search(masked))
+
+
+def _split_sql_statements(sql_text: str) -> list[str]:
+    """Splits SQL on top-level semicolons outside literals, backticks, comments, and parens."""
+    statements: list[str] = []
+    start = 0
+    paren_depth = 0
+    for match in _STMT_SPLIT_RE.finditer(sql_text):
+        delim = match.group(2)
+        if delim is None:
+            continue
+        if delim == "(":
+            paren_depth += 1
+        elif delim == ")":
+            paren_depth = max(0, paren_depth - 1)
+        elif delim == ";" and paren_depth == 0:
+            stmt = sql_text[start : match.start()].strip()
+            if stmt:
+                statements.append(stmt)
+            start = match.end()
+    tail = sql_text[start:].strip()
+    if tail:
+        statements.append(tail)
+    return statements
+
+
+def _unwrap_control_flow_prefix(stmt: str) -> str:
+    """Strips leading BigQuery procedural prefixes (BEGIN, ELSE, IF...THEN, EXCEPTION...THEN)."""
+    current = stmt.strip()
+    while current:
+        block_m = re.match(
+            r"^(?:BEGIN(?!\s+TRANSACTION\b)|ELSE|LOOP)\b\s*",
+            current,
+            re.IGNORECASE,
+        )
+        if block_m:
+            current = current[block_m.end() :].lstrip()
+            continue
+        cond_m = re.match(r"^(?:IF|ELSEIF|EXCEPTION|WHEN)\s+", current, re.IGNORECASE)
+        if cond_m:
+            paren_depth = 0
+            case_depth = 0
+            then_end: int | None = None
+            for match in _CTRL_THEN_RE.finditer(current, cond_m.end()):
+                delim = match.group(2)
+                kw = match.group(3)
+                if delim == "(":
+                    paren_depth += 1
+                elif delim == ")":
+                    paren_depth = max(0, paren_depth - 1)
+                elif kw and paren_depth == 0:
+                    kw_upper = kw.upper()
+                    if kw_upper == "CASE":
+                        case_depth += 1
+                    elif kw_upper == "END" and case_depth > 0:
+                        case_depth -= 1
+                    elif kw_upper == "THEN" and case_depth == 0:
+                        then_end = match.end()
+                        break
+            if then_end is not None:
+                current = current[then_end:].lstrip()
+                continue
+        break
+    return current
+
+
+def _select_target_statement(clean: str) -> tuple[str, list[str]]:
+    """Selects the primary executable SQL statement and fallback candidates for a script."""
+    stmts = [u for raw in _split_sql_statements(clean) if (u := _unwrap_control_flow_prefix(raw))]
+    if len(stmts) <= 1 and not any(
+        k in clean.upper() for k in ("BEGIN", "EXCEPTION", "ALTER TABLE", "ALTER COLUMN", "END;")
+    ):
+        single = stmts[0] if stmts else clean
+        return single, ([] if _is_where_false_stmt(single) else [single])
+
+    target_ident = r"[`\w.:\-]+"
+    typed_insert_re = re.compile(
+        rf"^\s*INSERT\s+INTO\s+{target_ident}(?:\s*\([^)]*\))?\s+(?:\(\s*)?(?:WITH|SELECT)\b",
+        re.IGNORECASE | re.DOTALL,
+    )
+    temp_staging_re = re.compile(
+        r"^\s*CREATE\s+(?:OR\s+REPLACE\s+)?TEMP(?:ORARY)?\s+TABLE\s+_cortex_refresh_staging\s+AS\s+(.+)$",
+        re.IGNORECASE | re.DOTALL,
+    )
+    populated_ddl_or_merge_re = re.compile(
+        r"^\s*(?:CREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMP(?:ORARY)?\s+)?(?:TABLE|VIEW)|MERGE)\b",
+        re.IGNORECASE,
+    )
+
+    non_cold_start: list[str] = []
+    cold_start_insert: str | None = None
+    saw_where_false = False
+    saw_populated_ddl_or_merge = False
+    for stmt in stmts:
+        if _is_where_false_stmt(stmt):
+            saw_where_false = True
+            continue
+        non_cold_start.append(stmt)
+        if (
+            saw_where_false
+            and not saw_populated_ddl_or_merge
+            and cold_start_insert is None
+            and typed_insert_re.match(stmt)
+        ):
+            cold_start_insert = stmt
+        elif not temp_staging_re.match(stmt) and populated_ddl_or_merge_re.match(stmt):
+            saw_populated_ddl_or_merge = True
+
+    if not non_cold_start:
+        return clean, []
+
+    if cold_start_insert is not None:
+        return cold_start_insert, [cold_start_insert]
+
+    for stmt in non_cold_start:
+        temp_m = temp_staging_re.match(stmt)
+        if temp_m:
+            selected = temp_m.group(1).strip()
+            return selected, [selected]
+
+    fallback_patterns = (
+        rf"^\s*MERGE\s+(?:INTO\s+)?{target_ident}\s+(?:(?:AS\s+)?\w+\s+)?USING\b",
+        typed_insert_re.pattern,
+        r"^\s*CREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMP(?:ORARY)?\s+)?(?:TABLE|VIEW)\b.*?\bAS\s+(?:\(\s*)?(?:WITH|SELECT)\b",
+        r"^\s*INSERT\s+INTO\b.*?\bSELECT\b",
+        r"^\s*(?:\(\s*)*(?:WITH|SELECT)\b",
+    )
+    for pattern in fallback_patterns:
+        compiled = re.compile(pattern, re.IGNORECASE | re.DOTALL)
+        for stmt in non_cold_start:
+            if compiled.match(_mask_string_literals(stmt)):
+                rest = [s for s in non_cold_start if s != stmt]
+                return stmt, [stmt, *rest]
+
+    return clean, non_cold_start
+
+
+def _extract_fallback_select(candidates: Sequence[str]) -> str | None:
+    """Extracts a fallback SELECT/WITH clause from non-cold-start statements if AST parse fails."""
+    for cand in candidates:
+        if _is_where_false_stmt(cand):
+            continue
+        stripped = cand.strip()
+        if re.match(r"^\s*CREATE\b", stripped, re.IGNORECASE):
+            create_paren_m = re.search(
+                r"\bAS\s*\(\s*((?:WITH|SELECT)\b.*)\)\s*$",
+                stripped,
+                re.IGNORECASE | re.DOTALL,
+            )
+            if create_paren_m:
+                return create_paren_m.group(1).strip()
+            create_simple_m = re.search(
+                r"\bAS\s+((?:WITH|SELECT)\b.*)",
+                stripped,
+                re.IGNORECASE | re.DOTALL,
+            )
+            if create_simple_m:
+                return create_simple_m.group(1).strip()
+        elif re.match(r"^\s*INSERT\b", stripped, re.IGNORECASE):
+            ins_m = re.search(
+                r"^\s*INSERT\s+INTO\s+[`\w.:\-]+(?:\s*\([^)]*\))?\s*\(?\s*((?:WITH|SELECT)\b.*)",
+                stripped,
+                re.IGNORECASE | re.DOTALL,
+            ) or re.search(r"\s((?:WITH|SELECT)\b.*)", stripped, re.IGNORECASE | re.DOTALL)
+            if ins_m:
+                extracted = ins_m.group(1).strip()
+                if stripped.rstrip().endswith(")") and extracted.count(")") > extracted.count("("):
+                    extracted = extracted[:-1].strip()
+                return extracted
+        elif re.match(r"^\s*MERGE\b", stripped, re.IGNORECASE):
+            using_m = re.search(
+                r"\bUSING\s*\(\s*((?:WITH|SELECT)\b.*)\)\s*(?:AS\s+)?\w+\s+ON\b",
+                stripped,
+                re.IGNORECASE | re.DOTALL,
+            )
+            if using_m:
+                return using_m.group(1).strip()
+        elif re.match(r"^\s*(?:\(\s*)*(?:WITH|SELECT)\b", stripped, re.IGNORECASE):
+            if stripped.startswith("(") and stripped.endswith(")"):
+                return stripped[1:-1].strip()
+            return stripped
     return None
 
 
@@ -149,49 +376,7 @@ def extract_executable_query(query: str | None) -> str | None:
         return None
 
     clean = strip_sql_comments(query)
-    target_sql = clean
-
-    # If the script contains procedural or multi-statement blocks,
-    # isolate the declarative statement first
-    if any(
-        k in clean.upper() for k in ("BEGIN", "EXCEPTION", "ALTER TABLE", "ALTER COLUMN", "END;")
-    ):
-        cold_start_insert_m = re.search(
-            r"\bWHERE\s+FALSE\s*;.*?\bINSERT\s+INTO\s+[`\w.\-]+\s+(?:WITH\b|SELECT\b)(.*?);",
-            clean,
-            re.IGNORECASE | re.DOTALL,
-        )
-        temp_staging_m = (
-            None
-            if cold_start_insert_m
-            else re.search(
-                r"\bCREATE\s+(?:OR\s+REPLACE\s+)?TEMP(?:ORARY)?\s+TABLE\s+_cortex_refresh_staging\s+AS\s+(.*?);",
-                clean,
-                re.IGNORECASE | re.DOTALL,
-            )
-        )
-        if cold_start_insert_m:
-            full_match = cold_start_insert_m.group(0)
-            ins_sel_m = re.search(
-                r"\bINSERT\s+INTO\s+[`\w.\-]+\s+((?:WITH|SELECT)\b.*);$",
-                full_match,
-                re.IGNORECASE | re.DOTALL,
-            )
-            target_sql = ins_sel_m.group(1).strip() if ins_sel_m else clean
-        elif temp_staging_m:
-            target_sql = temp_staging_m.group(1).strip()
-        else:
-            for pattern in (
-                r"(\bMERGE\s+[`\w.\-]+\s+(?:AS\s+)?\w+\s+USING\b.*?;)",
-                r"(\bINSERT\s+INTO\b\s+[`\w.\-]+\s+(?:WITH|SELECT)\b.*?;)",
-                r"(\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:TABLE|VIEW)\b(?:(?!\bWHERE\s+FALSE\s*;).)*?AS\s+(?:SELECT|\(SELECT\b).*?;)",
-                r"(\bINSERT\s+INTO\b.*?SELECT\b.*?;)",
-                r"(\b(?:WITH|SELECT)\b.*?;)",
-            ):
-                m = re.search(pattern, clean, re.IGNORECASE | re.DOTALL)
-                if m:
-                    target_sql = m.group(1).rstrip(";").strip()
-                    break
+    target_sql, fallback_candidates = _select_target_statement(clean)
 
     try:
         parsed = sqlglot.parse_one(target_sql, read="bigquery")
@@ -202,20 +387,208 @@ def extract_executable_query(query: str | None) -> str | None:
     except Exception as e:
         logger.debug("sqlglot AST parse failed for executable query extraction: %s", e)
 
-    # Fallback to regex if AST parsing failed
-    create_as_m = re.search(r"\bAS\s*\(\s*(SELECT\b.*)\)", clean, re.IGNORECASE | re.DOTALL)
-    if create_as_m:
-        return create_as_m.group(1).split(";")[0].strip()
-
-    create_as_simple = re.search(r"\bAS\s+(SELECT\b.*)", clean, re.IGNORECASE | re.DOTALL)
-    if create_as_simple:
-        return create_as_simple.group(1).split(";")[0].strip()
-
-    select_m = re.search(r"(\bSELECT\b.*)", clean, re.IGNORECASE | re.DOTALL)
-    if select_m:
-        return select_m.group(1).split(";")[0].strip()
+    fallback = _extract_fallback_select(fallback_candidates)
+    if fallback is not None:
+        return fallback
 
     return target_sql
+
+
+def _unwrap_merge_key_column(expr_node: Any) -> Any:
+    """Extracts the base ``exp.Column`` node from a ``MERGE ... ON`` predicate operand."""
+    return expr_node if isinstance(expr_node, exp.Column) else None
+
+
+def _truncate_merge_to_on_stub(merge_sql: str) -> str:
+    """Truncates a ``MERGE`` template at its top-level ``WHEN`` so format placeholders parse."""
+    try:
+        tokens = sqlglot.tokenize(merge_sql, read="bigquery")
+    except sqlglot.errors.SqlglotError as e:
+        logger.debug("sqlglot MERGE stub tokenization skipped: %s", e)
+        return merge_sql
+
+    depth = 0
+    case_depth = 0
+    for tok in tokens:
+        if tok.token_type == sqlglot.TokenType.L_PAREN:
+            depth += 1
+        elif tok.token_type == sqlglot.TokenType.R_PAREN:
+            depth = max(0, depth - 1)
+        elif tok.token_type == sqlglot.TokenType.CASE:
+            case_depth += 1
+        elif tok.token_type == sqlglot.TokenType.END:
+            case_depth = max(0, case_depth - 1)
+        elif depth == 0 and case_depth == 0 and tok.token_type == sqlglot.TokenType.WHEN:
+            return f"{merge_sql[: tok.start]}WHEN MATCHED THEN DELETE"
+    return merge_sql
+
+
+def _collect_merge_statements_from_text(
+    sql_text: str,
+    statements: list[str],
+    *,
+    depth: int = 0,
+) -> None:
+    """Recursively slices ``MERGE`` statements, unwrapping BigQuery ``BEGIN``/``EXECUTE`` tokens."""
+    if depth > 8:
+        return
+    try:
+        tokens = sqlglot.tokenize(sql_text, read="bigquery")
+    except sqlglot.errors.SqlglotError as e:
+        logger.debug("sqlglot tokenization skipped in MERGE statement collection: %s", e)
+        return
+
+    stmt_start: int | None = None
+    prev_tok: Any = None
+    in_exec_immediate = False
+    boundary_types = {
+        sqlglot.TokenType.SEMICOLON,
+        sqlglot.TokenType.BEGIN,
+        sqlglot.TokenType.THEN,
+        sqlglot.TokenType.ELSE,
+    }
+    exec_stop_types = {
+        sqlglot.TokenType.SEMICOLON,
+        sqlglot.TokenType.END,
+        sqlglot.TokenType.ELSE,
+    }
+    for tok in tokens:
+        # sqlglot's BigQuery tokenizer folds the body after `EXECUTE` or `COMMAND` (`BEGIN`) into a
+        # single STRING token up to the next `;` / block boundary. Unwrap those payloads so nested
+        # `MERGE` statements (both static and inside `EXECUTE IMMEDIATE FORMAT(...)`) are parsed.
+        if (
+            prev_tok is not None
+            and prev_tok.token_type == sqlglot.TokenType.COMMAND
+            and tok.token_type == sqlglot.TokenType.STRING
+            and prev_tok.text.upper() in {"BEGIN", "DECLARE", "EXCEPTION", "WHEN"}
+        ):
+            _collect_merge_statements_from_text(tok.text, statements, depth=depth + 1)
+            prev_tok = tok
+            continue
+
+        if (
+            prev_tok is not None
+            and prev_tok.token_type == sqlglot.TokenType.EXECUTE
+            and tok.token_type == sqlglot.TokenType.STRING
+            and tok.text.lstrip().upper().startswith("IMMEDIATE")
+        ):
+            try:
+                inner_tokens = sqlglot.tokenize(tok.text, read="bigquery")
+            except sqlglot.errors.SqlglotError as e:
+                logger.debug("sqlglot EXECUTE IMMEDIATE tokenization skipped: %s", e)
+            else:
+                for inner_tok in inner_tokens:
+                    if (
+                        inner_tok.token_type == sqlglot.TokenType.STRING
+                        and inner_tok.text.lstrip().upper().startswith("MERGE")
+                    ):
+                        # Unescape BigQuery FORMAT '%%' literals before parsing the ON predicate.
+                        statements.append(
+                            _truncate_merge_to_on_stub(inner_tok.text.replace("%%", "%"))
+                        )
+        elif (
+            prev_tok is not None
+            and prev_tok.token_type == sqlglot.TokenType.EXECUTE
+            and tok.token_type == sqlglot.TokenType.VAR
+            and tok.text.upper() == "IMMEDIATE"
+        ):
+            in_exec_immediate = True
+        elif in_exec_immediate:
+            if tok.token_type in exec_stop_types:
+                in_exec_immediate = False
+            elif tok.token_type == sqlglot.TokenType.STRING:
+                if tok.text.lstrip().upper().startswith("MERGE"):
+                    statements.append(_truncate_merge_to_on_stub(tok.text.replace("%%", "%")))
+                in_exec_immediate = False
+
+        if (
+            stmt_start is None
+            and tok.token_type == sqlglot.TokenType.MERGE
+            and (
+                prev_tok is None
+                or prev_tok.token_type in boundary_types
+                or prev_tok.token_type == sqlglot.TokenType.END
+                or str(prev_tok.text).upper() in {"BEGIN", "THEN", "ELSE", "END"}
+            )
+        ):
+            stmt_start = tok.start
+        elif stmt_start is not None and tok.token_type == sqlglot.TokenType.SEMICOLON:
+            statements.append(sql_text[stmt_start : tok.end + 1])
+            stmt_start = None
+        prev_tok = tok
+    if stmt_start is not None:
+        statements.append(sql_text[stmt_start:])
+
+
+def _extract_merge_statements_via_tokens(clean_query: str) -> list[str]:
+    """Slices individual ``MERGE`` statements, including ``BEGIN`` and ``EXECUTE IMMEDIATE``."""
+    statements: list[str] = []
+    _collect_merge_statements_from_text(clean_query, statements)
+    return statements
+
+
+def extract_merge_on_keys_ast(
+    clean_query: str,
+    target_table: str | None = None,
+) -> list[str]:
+    """Extracts primary key names from ``MERGE ... ON`` predicates via ``sqlglot`` AST.
+
+    Args:
+        clean_query: Comment-stripped SQL query or script.
+        target_table: Optional unqualified or qualified target table name used to restrict
+            extraction when a script contains multiple ``MERGE`` statements.
+    """
+    expected_table = target_table.strip("`").split(".")[-1].lower() if target_table else None
+    try:
+        merge_statements = _extract_merge_statements_via_tokens(clean_query)
+    except sqlglot.errors.SqlglotError as e:
+        logger.debug("sqlglot MERGE tokenization skipped: %s", e)
+        return []
+
+    keys: list[str] = []
+    seen_lower: set[str] = set()
+    for merge_sql in merge_statements:
+        try:
+            parsed = sqlglot.parse_one(merge_sql, read="bigquery")
+        except Exception as e:
+            logger.debug("sqlglot MERGE AST parse skipped: %s", e)
+            continue
+        if not isinstance(parsed, exp.Merge):
+            continue
+        target_node = parsed.this
+        if (
+            expected_table
+            and isinstance(target_node, exp.Table)
+            and target_node.name
+            and "%" not in target_node.name
+            and target_node.name.lower() != expected_table
+        ):
+            continue
+        on_expr = parsed.args.get("on")
+        if on_expr is None:
+            continue
+        using_node = parsed.args.get("using")
+        target_alias = (target_node.alias_or_name if target_node else "").lower()
+        source_alias = (using_node.alias_or_name if using_node else "").lower()
+
+        for eq_node in on_expr.find_all(exp.EQ, bfs=False):
+            left_col = _unwrap_merge_key_column(eq_node.left)
+            right_col = _unwrap_merge_key_column(eq_node.right)
+            if left_col is None or right_col is None:
+                continue
+            left_name = left_col.name
+            right_name = right_col.name
+            if not left_name or left_name.lower() != right_name.lower():
+                continue
+            left_tbl = (left_col.table or "").lower()
+            right_tbl = (right_col.table or "").lower()
+            alias_pair = {left_tbl, right_tbl}
+            if target_alias and source_alias and alias_pair != {target_alias, source_alias}:
+                continue
+            if left_name.lower() not in seen_lower:
+                seen_lower.add(left_name.lower())
+                keys.append(left_name)
+    return keys
 
 
 def _normalize_foundation_queries(

@@ -25,7 +25,7 @@ ecc:
     dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata, 
         monthly]
   fiscal_year_variant_periods:
-    materializationType: incremental
+    materializationType: table
     bigQueryLabels:
     - key: line_of_business
       value: finance
@@ -48,7 +48,7 @@ s4:
     dataformTags: [sap, finance, sap_fi, source_aligned_product, masterdata, 
         monthly]
   fiscal_year_variant_periods:
-    materializationType: incremental
+    materializationType: table
     bigQueryLabels:
     - key: line_of_business
       value: finance

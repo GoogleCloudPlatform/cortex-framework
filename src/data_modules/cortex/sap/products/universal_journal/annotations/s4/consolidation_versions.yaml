@@ -1,0 +1,108 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+description: This view is based on SAP S/4HANA Financial Accounting (FI), Controlling (CO)
+  module in the Finance domain and provides a master list of consolidation versions defined in S/4HANA
+  from TF200, enriched with multi-lingual text descriptions from TF201 and reference version group
+  currencies from FINCS_REF_VERS_R. The data is captured at the granularity of Client (System),
+  Consolidation Version, and Language Key, ensuring a unique audit trail for every record.
+fields:
+  - name: client_mandt
+    description: Client (Mandant)
+  - name: version_rvers
+    description: Consolidation Version
+  - name: language_key_langu
+    description: Language Key
+  - name: version_description_txt
+    description: Version Description
+  - name: structure_version_strvs
+    description: 'Version: Structures'
+  - name: data_entry_version_inpvs
+    description: Data Entry Version
+  - name: translation_method_version_ctrvs
+    description: 'Version: Translation Method'
+  - name: exchange_rate_version_curvs
+    description: Version Exchange Rates
+  - name: ledger_version_ldrvs
+    description: Ledger Version
+  - name: fix_version_fixvs
+    description: Fix Version
+  - name: tax_rate_version_taxvs
+    description: 'Version: Tax Rate'
+  - name: consolidation_of_investments_version_coivs
+    description: 'Version: C/I Method'
+  - name: invest_version_invvs
+    description: 'Version: Changes in Investments'
+  - name: equity_change_version_equvs
+    description: 'Version: Changes in Equity'
+  - name: goodwill_version_gwavs
+    description: 'Version: Goodwill'
+  - name: hidden_reserves_version_hirvs
+    description: 'Version: Hidden Reserves'
+  - name: hidden_reserves_reversal_version_rhrvs
+    description: Hidden Reserves Reversal Version
+  - name: equity_holding_version_assvs
+    description: 'Version: Equity Holding'
+  - name: reclassification_version_rclvs
+    description: 'Version: Reclassification'
+  - name: ipi_version_ipivs
+    description: 'Version: IPI'
+  - name: attribute_version_atrvs
+    description: 'Version: Attributes'
+  - name: report_rule_version_rrlvs
+    description: Report Rule Version
+  - name: fs_item_mapping_version_impvs
+    description: FS Item Mapping Version
+  - name: fs_item_attribute_version_iatvs
+    description: FS Item Attributes Version
+  - name: base_version_dbsvs
+    description: Base Version
+  - name: carry_forward_version_bcfind
+    description: Carry Version Forward
+  - name: copy_version_cpyrd
+    description: Copy Version
+  - name: copy_consolidation_entries_version_cpyce
+    description: Copy Consolidation Entries Version
+  - name: overwrite_version_ovrrd
+    description: Overwrite Version
+  - name: overwrite_consolidation_entries_version_ovrce
+    description: Overwrite Consolidation Entries Version
+  - name: plan_version_planvers
+    description: Version for Plan Data
+  - name: source_category_category_src
+    description: Source Category for Plan Consolidation
+  - name: source_ledger_rldnr_src
+    description: Source Ledger for Plan Consolidation
+  - name: fiscal_year_variant_periv
+    description: Fiscal Year Variant
+  - name: reference_version_ref_version
+    description: Reference Version
+  - name: external_version_type_ext_version_type
+    description: Version Type
+  - name: execution_mode_exec_mode
+    description: Run Mode
+  - name: version_group_currency_group_curr
+    description: Consolidation Version Group Currency
+  - name: source_ledger_rldnr_source
+    description: Source Ledger
+  - name: consolidation_ledger_rldnr_cons
+    description: Consolidation Version Ledger
+  - name: consolidation_unit_attributes_cuavs
+    description: Consolidation Unit Attributes
+  - name: reference_version_group_currency_group_curr
+    description: Group Currency of Consolidation Version
+  - name: source_last_updated_at
+    description: Source Last Updated At
+  - name: bq_loaded_at
+    description: BigQuery Loaded At

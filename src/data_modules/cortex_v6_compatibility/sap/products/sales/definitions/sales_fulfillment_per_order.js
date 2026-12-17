@@ -62,9 +62,9 @@ SELECT
   -- document flow) keep their identity instead of collapsing into NULL keys.
   COALESCE(SO.Client_MANDT, vbap.Client_MANDT) AS Client_MANDT,
   COALESCE(SO.SalesOrder_VBELV, vbap.SalesDocument_VBELN) AS SalesOrder_VBELV,
-  -- Replicated VBFA.POSNV is INT64 while VBAP.POSNR is STRING (both NUMC 6 in
-  -- SAP); keep the published INT64 type of SalesItem_POSNV.
-  COALESCE(SO.SalesItem_POSNV, SAFE_CAST(vbap.Item_POSNR AS INT64)) AS SalesItem_POSNV,
+  -- VBFA.POSNV and VBAP.POSNR are both NUMC 6 in SAP; replicated VBFA.POSNV
+  -- may arrive as INT64 or STRING. Keep the published INT64 type of SalesItem_POSNV.
+  COALESCE(SAFE_CAST(SO.SalesItem_POSNV AS INT64), SAFE_CAST(vbap.Item_POSNR AS INT64)) AS SalesItem_POSNV,
   COALESCE(SO.MaterialNumber_MATNR, vbap.MaterialNumber_MATNR) AS MaterialNumber_MATNR,
   SO.MaterialText_MAKTX,
   vbap.SalesUnit_VRKME,
@@ -89,7 +89,7 @@ LEFT OUTER JOIN SO
 GROUP BY
   COALESCE(SO.Client_MANDT, vbap.Client_MANDT),
   COALESCE(SO.SalesOrder_VBELV, vbap.SalesDocument_VBELN),
-  COALESCE(SO.SalesItem_POSNV, SAFE_CAST(vbap.Item_POSNR AS INT64)),
+  COALESCE(SAFE_CAST(SO.SalesItem_POSNV AS INT64), SAFE_CAST(vbap.Item_POSNR AS INT64)),
   vbap.SalesUnit_VRKME, vbap.Currency_WAERK,
   COALESCE(SO.MaterialNumber_MATNR, vbap.MaterialNumber_MATNR), SO.MaterialText_MAKTX,
   SO.DeliveredUoM_MEINS, SO.DeliveredQty,

@@ -210,6 +210,7 @@ data:
         moduleSettings: # Type: map. Purpose: Module-specific configuration properties and parameters.
           sapVersion: s4 # Type: string. Purpose: Specific SAP version being ingested (e.g., ecc, s4).
           mandt: "100" # Type: string. Purpose: Required SAP client identifier (MANDT) exposed to downstream modules (used by cortex_v6_compatibility views and cortex-demo). Native cortex.sap.* foundation and product tables are multi-client and do not filter rows by mandt; use data.security rowAccessPolicies or replication filters for single-client isolation.
+          # nullPrimaryKeyHandling: preserve # Optional. Values: 'preserve' (default), 'sap_initial_value', or {mode: sap_initial_value, includeTables|excludeTables: [...]} (non-empty; disallowed on external: true). Coalesces NULL DD03L CHAR/NUMC primary keys (STRING) to SAP initial values, requires --vars='cortex_full_refresh=true' (or table list) when toggling modes or defaults, and checks INFORMATION_SCHEMA.TABLE_OPTIONS (requires bigquery.tables.list on dataTargetId).
         # Optional fields for foundation modules:
         # enabled: true # Type: boolean. Purpose: Whether this module instance is enabled during build execution. Defaults to true.
         # external: false # Type: boolean. Purpose: Controls whether foundation CDC is Cortex-managed or external. Defaults to false.

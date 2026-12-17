@@ -186,7 +186,14 @@ class ManifestConfig(pydantic.BaseModel):
     builder: str | None = None
     display_name: str | None = None
     description: str | None = None
-    documentation: str | None = None
+    documentation: str | None = pydantic.Field(
+        default=None,
+        description=(
+            "Optional documentation metadata for the module. Currently not persisted "
+            "on Dataplex DataProduct resources and ignored during Knowledge Catalog "
+            "sync diffing."
+        ),
+    )
     labels: dict[str, str | list[str]] | None = None
 
     @pydantic.model_validator(mode="before")

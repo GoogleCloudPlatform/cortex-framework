@@ -117,10 +117,11 @@ fields:
   - name: issuing_storage_location_for_stock_transport_order_reslo
     description: Issuing Storage Location for Stock Transport Order
   - name: open_quantity
-    description: Difference Between Scheduled Quantity and Goods Issued Quantity When Purchase Order Is
-      Not Completed
+    description: Difference Between Scheduled Quantity and Quantity of Goods Received When Purchasing Document Item Is Active and Delivery Is Not Completed
+  - name: currency_key_waers
+    description: Currency Key
   - name: open_quantity_amount
-    description: Open Quantity Multiplied by Unit Price in the Document Currency
+    description: Open Quantity Valued at Normalized Net Price in Document Currency
   - name: in_transit_quantity
     description: Difference Between Issued Quantity and Quantity of Goods Received
   - name: source_last_updated_at

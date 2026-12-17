@@ -81,6 +81,15 @@ EXCLUDED_SAP_ADDON_PREFIXES: tuple[str, ...] = (
     "dsd_",  # /DSD/: Direct Store Delivery (DSD_MP; normalized from '/DSD/')
 )
 
+# ACDOCA Profitability Analysis (CO-PA) characteristic columns. SAP generates every characteristic
+# of every account-based CO-PA operating concern (KEA0) into the append ``APPEND_EEW_ACDOC_COPA``,
+# which ACDOCA includes via ``INCL_EEW_ACDOC_COPA`` with the structural suffix ``_PA``. The set
+# differs per SAP system (e.g. ``kmbrnd_pa``, ``ww001_pa``, ``werks_pa``), so no ``*_pa`` field may
+# be shipped in baseline SAP foundation annotations or first-party SAP data products. Only the
+# SAP-delivered placeholder of ``INCL_EEW_ACDOC_COPA`` itself exists on every S/4HANA system.
+SAP_COPA_CHARACTERISTIC_SUFFIX = "_pa"
+ALLOWED_SAP_PA_SUFFIX_FIELDS: tuple[str, ...] = ("acdoc_copa_eew_dummy_pa",)
+
 
 def _iter_shipped_namespace_dirs(repo_root: pathlib.Path) -> list[pathlib.Path]:
     data_modules_dir = repo_root / "src" / "data_modules"
@@ -580,6 +589,25 @@ def find_excluded_sap_addon_prefix(
     return None
 
 
+def find_excluded_sap_generated_copa_field(
+    field_name: str,
+    allowed_fields: tuple[str, ...] = ALLOWED_SAP_PA_SUFFIX_FIELDS,
+) -> str | None:
+    """Returns the normalized name if it is a system-specific ACDOCA CO-PA ``*_pa`` field.
+
+    Any raw technical name (``kmbrnd_pa``, ``ww001_pa``) or Cortex alias (``brand_kmbrnd_pa``)
+    ending in ``_pa`` matches, except names that are (or end with ``_`` plus) an allowlisted
+    SAP-delivered field such as ``acdoc_copa_eew_dummy_pa``.
+    """
+    normalized_name = field_name.strip().lower()
+    if not normalized_name.endswith(SAP_COPA_CHARACTERISTIC_SUFFIX):
+        return None
+    for allowed in allowed_fields:
+        if normalized_name == allowed or normalized_name.endswith(f"_{allowed}"):
+            return None
+    return normalized_name
+
+
 def _collect_invalid_bq_column_names(
     fields_list: list, rel_path: pathlib.Path, violations: list[str]
 ) -> None:
@@ -843,6 +871,180 @@ def test_find_excluded_sap_addon_prefix_supports_multiple_namespaces(
 ):
     """Verifies configurable multi-namespace SAP add-on matching and normalization."""
     assert find_excluded_sap_addon_prefix(field_name, prefixes) == expected
+
+
+def _collect_excluded_sap_generated_copa_fields(
+    fields_list: list, rel_path: pathlib.Path, violations: list[str]
+) -> None:
+    """Recursively collects system-specific ACDOCA CO-PA ``*_pa`` fields from annotations."""
+    for field in fields_list:
+        if not isinstance(field, dict):
+            continue
+        name = str(field.get("name", "")).strip()
+        matched = find_excluded_sap_generated_copa_field(name) if name else None
+        if matched is not None:
+            violations.append(
+                f"{rel_path}: System-specific CO-PA field '{name}' (structural "
+                f"'{SAP_COPA_CHARACTERISTIC_SUFFIX}' suffix) must not be present in SAP "
+                "annotations."
+            )
+        nested = field.get("fields") or field.get("subfields")
+        if isinstance(nested, list):
+            _collect_excluded_sap_generated_copa_fields(nested, rel_path, violations)
+
+
+def test_no_generated_copa_fields_in_sap_annotations(repo_root: pathlib.Path):
+    """Validates that SAP annotations exclude operating-concern-specific ACDOCA ``*_pa`` fields.
+
+    These columns only exist on SAP systems whose account-based CO-PA operating concerns define
+    the same characteristics, so shipping them breaks deployments elsewhere.
+    """
+    sap_dir = repo_root / "src" / "data_modules" / "cortex" / "sap"
+    assert sap_dir.is_dir(), f"Missing SAP data_modules directory: {sap_dir}"
+
+    violations: list[str] = []
+    for yaml_file in sorted(sap_dir.rglob("*.yaml")):
+        if "annotations" not in yaml_file.parts:
+            continue
+        rel_path = yaml_file.relative_to(repo_root)
+        try:
+            data = _load_yaml_cached(yaml_file)
+        except Exception as e:
+            violations.append(f"Failed to parse {rel_path}: {e}")
+            continue
+        if not isinstance(data, dict):
+            violations.append(
+                f"{rel_path}: Expected a YAML mapping (dict), got {type(data).__name__}."
+            )
+            continue
+        fields = data.get("fields", [])
+        if isinstance(fields, list):
+            _collect_excluded_sap_generated_copa_fields(fields, rel_path, violations)
+
+    if violations:
+        pytest.fail(
+            "\n".join(
+                ["The following SAP annotations contain system-specific CO-PA fields:"] + violations
+            )
+        )
+
+
+def test_no_generated_copa_fields_in_sap_definitions(repo_root: pathlib.Path):
+    """Validates that SAP Dataform definitions do not reference system-specific CO-PA fields."""
+    sap_dir = repo_root / "src" / "data_modules" / "cortex" / "sap"
+    assert sap_dir.is_dir(), f"Missing SAP data_modules directory: {sap_dir}"
+
+    violations: list[str] = []
+    for js_file in sorted(sap_dir.rglob("*.js")):
+        if "definitions" not in js_file.parts:
+            continue
+        rel_path = js_file.relative_to(repo_root)
+        stripped = _JS_COMMENT_RE.sub("", js_file.read_text(encoding="utf-8"))
+        for match in sorted(set(_SAP_IDENTIFIER_RE.findall(stripped))):
+            matched = find_excluded_sap_generated_copa_field(match)
+            if matched is not None:
+                violations.append(
+                    f"{rel_path}: System-specific CO-PA identifier '{match}' (structural "
+                    f"'{SAP_COPA_CHARACTERISTIC_SUFFIX}' suffix) must not be referenced in SAP "
+                    "definitions."
+                )
+
+    if violations:
+        pytest.fail(
+            "\n".join(
+                ["The following SAP definitions reference system-specific CO-PA fields:"]
+                + violations
+            )
+        )
+
+
+def test_no_generated_copa_fields_in_sap_annotations_rejects_fields(tmp_path: pathlib.Path):
+    """Verifies that the annotation guard rejects raw and aliased CO-PA ``*_pa`` fields."""
+    foundation_dir = (
+        tmp_path / "src" / "data_modules" / "cortex" / "sap" / "foundations" / "sap" / "annotations"
+    )
+    foundation_dir.mkdir(parents=True)
+    (foundation_dir / "acdoca.yaml").write_text(
+        "description: ACDOCA\nfields:\n"
+        "  - name: acdoc_copa_eew_dummy_pa\n    description: Dummy Function in Length 1\n"
+        "  - name: kmbrnd_pa\n    description: Brand\n"
+        "  - name: ww001_pa\n    description: Customer Characteristic\n",
+        encoding="utf-8",
+    )
+    product_dir = (
+        tmp_path
+        / "src"
+        / "data_modules"
+        / "cortex"
+        / "sap"
+        / "products"
+        / "universal_journal"
+        / "annotations"
+        / "s4"
+    )
+    product_dir.mkdir(parents=True)
+    (product_dir / "universal_journal_entry_line_items.yaml").write_text(
+        "description: Line items\nfields:\n"
+        "  - name: sales_office_vkbur_pa\n    description: Sales Office\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(
+        pytest.fail.Exception, match=r"kmbrnd_pa[\s\S]*ww001_pa[\s\S]*sales_office_vkbur_pa"
+    ) as exc_info:
+        test_no_generated_copa_fields_in_sap_annotations(tmp_path)
+    assert "acdoc_copa_eew_dummy_pa" not in str(exc_info.value)
+
+
+def test_no_generated_copa_fields_in_sap_definitions_rejects_fields(tmp_path: pathlib.Path):
+    """Verifies that the definition guard rejects CO-PA ``*_pa`` references but keeps the dummy."""
+    defs_dir = (
+        tmp_path
+        / "src"
+        / "data_modules"
+        / "cortex"
+        / "sap"
+        / "products"
+        / "accounts_payable"
+        / "definitions"
+        / "s4"
+    )
+    defs_dir.mkdir(parents=True)
+    (defs_dir / "accounts_payable.js").write_text(
+        "// ___MODULE_CONTEXT___\n"
+        "SELECT acdoca.acdoc_copa_eew_dummy_pa AS dummy_acdoc_copa_eew_dummy_pa,\n"
+        "  acdoca.paph1_pa AS prod_hierarchy01_1_paph1_pa,\n"
+        "  acdoca.werks_pa AS plant_werks_pa FROM acdoca;\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(pytest.fail.Exception, match=r"paph1_pa[\s\S]*werks_pa") as exc_info:
+        test_no_generated_copa_fields_in_sap_definitions(tmp_path)
+    assert "acdoc_copa_eew_dummy_pa" not in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    ("field_name", "expected"),
+    [
+        ("kmbrnd_pa", "kmbrnd_pa"),
+        ("KMBRND_PA", "kmbrnd_pa"),
+        ("brand_kmbrnd_pa", "brand_kmbrnd_pa"),
+        ("prodhierarchy013_paph3_pa", "prodhierarchy013_paph3_pa"),
+        ("ww001_pa", "ww001_pa"),
+        ("kndnr_pa", "kndnr_pa"),
+        ("artnr_pa", "artnr_pa"),
+        ("plant_werks_pa", "plant_werks_pa"),
+        ("acdoc_copa_eew_dummy_pa", None),
+        ("dummy_function_in_length_1_acdoc_copa_eew_dummy_pa", None),
+        ("product_sold_matnr_copa", None),
+        ("sales_office_vkbur", None),
+        ("pa", None),
+        ("", None),
+    ],
+)
+def test_find_excluded_sap_generated_copa_field(field_name: str, expected: str | None):
+    """Verifies the structural ``_pa`` suffix rule and the SAP placeholder allowlist."""
+    assert find_excluded_sap_generated_copa_field(field_name) == expected
 
 
 _DATAFORM_DIST_EVAL_JS = """

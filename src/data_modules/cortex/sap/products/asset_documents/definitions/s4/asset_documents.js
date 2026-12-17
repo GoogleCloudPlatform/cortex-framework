@@ -32,10 +32,11 @@ const publishConfig = publish_config.getPublishConfig(
   moduleConfig,
   [
     "client_mandt",
+    "ledger_rldnr",
     "company_code_bukrs",
     "accounting_document_number_belnr",
     "fiscal_year_gjahr",
-    "accounting_document_line_item_buzei"
+    "line_item_docln"
   ]
 );
 
@@ -53,9 +54,11 @@ WITH
   )
 SELECT
   acdoca.rclnt AS client_mandt,
+  acdoca.rldnr AS ledger_rldnr,
   acdoca.rbukrs AS company_code_bukrs,
   acdoca.belnr AS accounting_document_number_belnr,
   acdoca.gjahr AS fiscal_year_gjahr,
+  acdoca.docln AS line_item_docln,
   acdoca.buzei AS accounting_document_line_item_buzei,
   acdoca.anln1 AS asset_number_anln1,
   acdoca.anln2 AS asset_subnumber_anln2,

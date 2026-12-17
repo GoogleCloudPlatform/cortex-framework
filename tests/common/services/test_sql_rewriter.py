@@ -20,6 +20,7 @@ import sqlglot
 from common.services.sql_rewriter import (
     build_inlined_product_query,
     extract_executable_query,
+    extract_merge_on_keys_ast,
     format_sql,
     strip_sql_comments,
 )
@@ -38,6 +39,11 @@ def test_strip_sql_comments() -> None:
     assert "--" not in cleaned
     assert "SELECT 1" in cleaned
     assert "FROM table" in cleaned
+
+    quoted = "SELECT '--not-a-comment' AS a, \"/* also not */\" AS b, `--bt` AS c -- real comment"
+    assert strip_sql_comments(quoted) == (
+        "SELECT '--not-a-comment' AS a, \"/* also not */\" AS b, `--bt` AS c"
+    )
 
 
 def test_extract_executable_query_declarative() -> None:
@@ -200,7 +206,7 @@ def test_extract_executable_query_merge_table() -> None:
 
 
 def test_extract_executable_query_insert_into_select() -> None:
-    """Verify INSERT INTO ... SELECT extracts the source SELECT query."""
+    """Verify INSERT INTO ... SELECT and RLS cold-start scripts extract the source SELECT."""
     sql = (
         "INSERT INTO `fnd.trips` (id, fare) "
         "SELECT trip_id, fare_amount FROM `raw.trips` WHERE fare > 0"
@@ -210,6 +216,322 @@ def test_extract_executable_query_insert_into_select() -> None:
     assert exec_sql.startswith("SELECT")
     assert "trip_id, fare_amount" in exec_sql
     assert "INSERT INTO" not in exec_sql
+
+    rls_cold_start_sql = """
+    BEGIN
+      CREATE TABLE `proj.cdc.vbpa`
+      OPTIONS(description='test')
+      AS SELECT `mandt`, `vbeln`, `posnr` FROM `proj.raw.vbpa` WHERE FALSE;
+
+      INSERT INTO `proj.cdc.vbpa` (`mandt`, `vbeln`, `posnr`)
+      SELECT
+        COALESCE(`mandt`, '') AS `mandt`,
+        COALESCE(`vbeln`, '') AS `vbeln`,
+        COALESCE(`posnr`, '000000') AS `posnr`
+      FROM `proj.raw.vbpa`;
+    END;
+    """
+    rls_exec = extract_executable_query(rls_cold_start_sql)
+    assert rls_exec is not None
+    assert rls_exec.startswith("SELECT")
+    assert "COALESCE(`posnr`, '000000') AS `posnr`" in rls_exec
+    assert "INSERT INTO" not in rls_exec
+
+
+@pytest.mark.parametrize(
+    "project_id",
+    ["proj", "corp.com:proj"],
+)
+def test_extract_executable_query_governed_non_cdc_cold_start_and_day2(
+    project_id: str,
+) -> None:
+    """Verify governed non-CDC scripts extract populated SELECT rather than WHERE FALSE."""
+    script = f"""
+    BEGIN
+      BEGIN TRANSACTION;
+        DELETE FROM `{project_id}.cdc.vbpa` WHERE TRUE;
+        INSERT INTO `{project_id}.cdc.vbpa` (`mandt`, `vbeln`)
+        SELECT `mandt`, `vbeln` FROM `{project_id}.raw.vbpa`;
+      COMMIT TRANSACTION;
+    EXCEPTION WHEN ERROR THEN
+      CREATE TABLE `{project_id}.cdc.vbpa`
+      OPTIONS(description='test')
+      AS SELECT * FROM (
+        SELECT `mandt`, `vbeln` FROM `{project_id}.raw.vbpa`
+      ) WHERE FALSE;
+
+      ALTER TABLE `{project_id}.cdc.vbpa`
+      ADD ROW ACCESS POLICY `pol` ON (`mandt`) GRANT TO ('allAuthenticatedUsers')
+      FILTER USING (TRUE);
+
+      INSERT INTO `{project_id}.cdc.vbpa` (`mandt`, `vbeln`)
+      SELECT `mandt`, `vbeln` FROM `{project_id}.raw.vbpa`;
+    END;
+    """
+    exec_sql = extract_executable_query(script)
+    assert exec_sql is not None
+    assert "WHERE FALSE" not in exec_sql
+    assert "INSERT INTO" not in exec_sql
+    assert f"`{project_id}.raw.vbpa`" in exec_sql
+    assert exec_sql.startswith("SELECT")
+
+
+@pytest.mark.parametrize(
+    ("script", "expected_exact", "forbidden_substring"),
+    [
+        pytest.param(
+            """
+            BEGIN
+              CREATE TABLE `corp.com:proj.fnd.vbpa`
+              OPTIONS(description='cold start')
+              AS SELECT * FROM `corp.com:proj.raw.vbpa` WHERE FALSE;
+
+              CREATE OR REPLACE TABLE `corp.com:proj.fnd.vbpa`
+              AS SELECT `vbeln`, `posnr` FROM `corp.com:proj.raw.vbpa`;
+            END;
+            """,
+            "SELECT `vbeln`, `posnr` FROM `corp.com:proj.raw.vbpa`",
+            None,
+            id="create_fallback_skips_where_false",
+        ),
+        pytest.param(
+            """
+            BEGIN
+              CREATE TABLE `corp.com:proj.fnd.orders`
+              AS SELECT * FROM `corp.com:proj.raw.orders` WHERE FALSE;
+
+              SELECT `order_id`, `amount` FROM `corp.com:proj.raw.orders`;
+            END;
+            """,
+            "SELECT `order_id`, `amount` FROM `corp.com:proj.raw.orders`",
+            None,
+            id="select_fallback_skips_where_false",
+        ),
+        pytest.param(
+            """
+            BEGIN
+              INSERT INTO `corp.com:proj.fnd.vbpa` (`vbeln`)
+              SELECT `vbeln` FROM `corp.com:proj.raw.vbpa` WHERE FALSE;
+
+              CREATE OR REPLACE TABLE `corp.com:proj.fnd.vbpa`
+              AS SELECT `vbeln`, `posnr` FROM `corp.com:proj.raw.vbpa`;
+            END;
+            """,
+            "SELECT `vbeln`, `posnr` FROM `corp.com:proj.raw.vbpa`",
+            None,
+            id="insert_where_false_skipped",
+        ),
+        pytest.param(
+            """
+            BEGIN
+              CREATE TABLE `corp.com:proj.fnd.t`
+              AS (SELECT `id` FROM `corp.com:proj.raw.t` WHERE FALSE);
+
+              INSERT INTO `corp.com:proj.fnd.t` (`id`, `name`)
+              SELECT `id`, `name` FROM `corp.com:proj.raw.t`;
+            END;
+            """,
+            "SELECT `id`, `name` FROM `corp.com:proj.raw.t`",
+            None,
+            id="paren_cold_start_insert",
+        ),
+        pytest.param(
+            """
+            BEGIN
+              CREATE TABLE `corp.com:proj.fnd.t`
+              AS (SELECT `id` FROM `corp.com:proj.raw.t` WHERE FALSE);
+
+              INSERT INTO `corp.com:proj.fnd.t` (`id`)
+              SELECT `id` FROM `corp.com:proj.raw.t` WHERE FALSE;
+
+              CREATE OR REPLACE TABLE `corp.com:proj.fnd.t`
+              AS SELECT `id`, `name` FROM `corp.com:proj.raw.t`;
+            END;
+            """,
+            "SELECT `id`, `name` FROM `corp.com:proj.raw.t`",
+            None,
+            id="double_where_false_before_populated_create",
+        ),
+        pytest.param(
+            """
+            BEGIN
+              CREATE TABLE `corp.com:proj.fnd.vbpa`
+              AS (SELECT * FROM `corp.com:proj.raw.vbpa` WHERE FALSE);
+
+              CREATE OR REPLACE TABLE `corp.com:proj.fnd.vbpa`
+              AS (
+                SELECT `id` FROM `corp.com:proj.raw.a`
+                UNION ALL
+                SELECT `id` FROM `corp.com:proj.raw.b`
+              );
+            END;
+            """,
+            (
+                "SELECT `id` FROM `corp.com:proj.raw.a` UNION ALL "
+                "SELECT `id` FROM `corp.com:proj.raw.b`"
+            ),
+            None,
+            id="paren_ctas_union_all",
+        ),
+        pytest.param(
+            """
+            BEGIN
+              SET _cortex_target_type = (
+                SELECT table_type FROM `corp.com:proj.fnd.INFORMATION_SCHEMA.TABLES`
+              );
+              CREATE TABLE `corp.com:proj.fnd.orders`
+              AS (SELECT * FROM `corp.com:proj.raw.orders` WHERE FALSE);
+
+              CREATE OR REPLACE TABLE `corp.com:proj.fnd.orders`
+              AS WITH c AS (
+                SELECT `order_id`, `amount` FROM `corp.com:proj.raw.orders`
+              )
+              SELECT `order_id`, `amount` FROM c;
+            END;
+            """,
+            (
+                "WITH c AS (SELECT `order_id`, `amount` FROM `corp.com:proj.raw.orders`) "
+                "SELECT `order_id`, `amount` FROM c"
+            ),
+            "INFORMATION_SCHEMA",
+            id="set_preamble_with_ctas",
+        ),
+        pytest.param(
+            """
+            BEGIN
+              SET _cortex_target_type = (
+                SELECT table_type FROM `corp.com:proj.fnd.INFORMATION_SCHEMA.TABLES`
+              );
+              CREATE TABLE `corp.com:proj.fnd.orders`
+              AS (SELECT * FROM `corp.com:proj.raw.orders` WHERE FALSE);
+
+              CREATE OR REPLACE TABLE `corp.com:proj.fnd.orders`
+              AS (
+                WITH c AS (
+                  SELECT `order_id`, `amount` FROM `corp.com:proj.raw.orders`
+                )
+                SELECT `order_id`, `amount` FROM c
+              );
+            END;
+            """,
+            (
+                "WITH c AS (SELECT `order_id`, `amount` FROM `corp.com:proj.raw.orders`) "
+                "SELECT `order_id`, `amount` FROM c"
+            ),
+            "INFORMATION_SCHEMA",
+            id="set_preamble_paren_with_ctas",
+        ),
+        pytest.param(
+            """
+            BEGIN
+              SET _cortex_target_type = (
+                SELECT table_type FROM `corp.com:proj.fnd.INFORMATION_SCHEMA.TABLES`
+              );
+              CREATE TABLE `corp.com:proj.fnd.orders`
+              AS (SELECT * FROM `corp.com:proj.raw.orders` WHERE FALSE);
+
+              SELECT `order_id`, `amount` FROM `corp.com:proj.raw.orders`;
+            END;
+            """,
+            "SELECT `order_id`, `amount` FROM `corp.com:proj.raw.orders`",
+            "INFORMATION_SCHEMA",
+            id="set_preamble_trailing_select",
+        ),
+        pytest.param(
+            """
+            BEGIN
+              CREATE TABLE IF NOT EXISTS `corp.com:proj.fnd.t`
+              AS SELECT `id`, `b` FROM `corp.com:proj.raw.t` WHERE FALSE;
+
+              CREATE OR REPLACE TABLE `corp.com:proj.fnd.t`
+              AS SELECT `id`, REPLACE(`b`, ';', ',') AS `b` FROM `corp.com:proj.raw.t`;
+            END;
+            """,
+            "SELECT `id`, REPLACE(`b`, ';', ',') AS `b` FROM `corp.com:proj.raw.t`",
+            None,
+            id="semicolon_literal_in_populated_ctas",
+        ),
+        pytest.param(
+            """
+            BEGIN
+              CREATE TABLE IF NOT EXISTS `corp.com:proj.fnd.t`
+              AS SELECT `id`, `b` FROM `corp.com:proj.raw.t` WHERE FALSE;
+
+              CREATE OR REPLACE TABLE `corp.com:proj.fnd.t`
+              AS SELECT `id`, REPLACE(`b`, ';', ',') AS `b` FROM `corp.com:proj.raw.t`
+              WHERE 1 = 1 SYNTAX ERROR FALLBACK;
+            END;
+            """,
+            (
+                "SELECT `id`, REPLACE(`b`, ';', ',') AS `b` FROM `corp.com:proj.raw.t`\n"
+                "              WHERE 1 = 1 SYNTAX ERROR FALLBACK"
+            ),
+            None,
+            id="post_parse_fallback_skips_where_false_and_keeps_semicolon_literal",
+        ),
+    ],
+)
+def test_extract_executable_query_skips_where_false_in_create_and_select_fallbacks(
+    script: str,
+    expected_exact: str,
+    forbidden_substring: str | None,
+) -> None:
+    """Verify procedural statement extraction skips cold-start WHERE FALSE and SET subqueries."""
+    exec_sql = extract_executable_query(script)
+    assert exec_sql == expected_exact
+    assert "WHERE FALSE" not in exec_sql
+    if forbidden_substring is not None:
+        assert forbidden_substring not in exec_sql
+
+
+def test_extract_merge_on_keys_ast_handles_unfolded_execute_immediate_after_else() -> None:
+    """Verify EXECUTE IMMEDIATE FORMAT('MERGE ...') right after ELSE extracts ON keys."""
+    script = (
+        "BEGIN\n"
+        "  IF TRUE THEN SELECT 1;\n"
+        '  ELSE EXECUTE IMMEDIATE FORMAT("MERGE `p.ds.t` T USING _stg S '
+        'ON T.`id` = S.`id` WHEN MATCHED THEN UPDATE SET %s", _u);\n'
+        "  END IF;\n"
+        "END;"
+    )
+    assert extract_merge_on_keys_ast(script) == ["id"]
+
+
+def test_extract_executable_query_and_inline_domain_scoped_project_ids() -> None:
+    """Verify domain-scoped colon project IDs work in MERGE, INSERT, and CTE inlining."""
+    merge_script = """
+    BEGIN
+      MERGE INTO `corp.com:proj.cdc.vbpa` T
+      USING (
+        SELECT `mandt`, `vbeln` FROM `corp.com:proj.raw.vbpa`
+      ) S
+      ON T.`mandt` = S.`mandt` AND T.`vbeln` = S.`vbeln`
+      WHEN MATCHED THEN UPDATE SET T.`vbeln` = S.`vbeln`;
+    END;
+    """
+    merge_exec = extract_executable_query(merge_script)
+    assert merge_exec is not None
+    assert merge_exec.startswith("SELECT")
+    assert "`corp.com:proj.raw.vbpa`" in merge_exec
+
+    insert_compact_cols_script = """
+    BEGIN
+      INSERT INTO `corp.com:proj.cdc.vbpa`(`mandt`, `vbeln`)
+      SELECT `mandt`, `vbeln` FROM `corp.com:proj.raw.vbpa`;
+    END;
+    """
+    insert_exec = extract_executable_query(insert_compact_cols_script)
+    assert insert_exec is not None
+    assert insert_exec.startswith("SELECT")
+    assert "`corp.com:proj.raw.vbpa`" in insert_exec
+
+    inlined = build_inlined_product_query(
+        "SELECT o.`vbeln` FROM `corp.com:proj.fnd.vbpa` AS o",
+        {("corp.com:proj", "fnd", "vbpa"): merge_script},
+    )
+    assert "WITH vbpa AS" in inlined
+    assert "corp.com:proj.fnd.vbpa" not in inlined
+    assert "`corp.com:proj.raw.vbpa`" in inlined
 
 
 def test_build_inlined_product_query_unaliased_colliding_table_names_and_scopes() -> None:

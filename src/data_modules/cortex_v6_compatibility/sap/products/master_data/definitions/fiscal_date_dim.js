@@ -78,6 +78,23 @@ UNION ALL
 -- CASE 2: If t009.xjabh = 'X', Fiscal year is not a calendar year and has fiscal variants.
 (
   WITH
+    -- Filter out sentinel/blank T009B rows before computing window MIN/MAX/LAG dates.
+    ValidT009B_Case2 AS (
+      SELECT
+        t009b.mandt,
+        t009b.periv,
+        t009b.bdatj,
+        t009b.bumon,
+        t009b.butag,
+        COALESCE(SAFE_CAST(NULLIF(TRIM(CAST(t009b.reljr AS STRING)), '') AS INT64), 0) AS reljr,
+        t009b.poper
+      FROM ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 't009b')} AS t009b
+      WHERE SAFE_CAST(t009b.bumon AS INT64) BETWEEN 1 AND 12
+        AND SAFE_CAST(t009b.butag AS INT64) BETWEEN 1 AND 31
+        AND SAFE_CAST(t009b.poper AS INT64) > 0
+        AND SAFE.PARSE_DATE('%Y-%m-%d', CONCAT(t009b.bdatj, '-', t009b.bumon, '-', t009b.butag)) IS NOT NULL
+    ),
+
     -- Calculate end date for each fiscal year and period combination.
     GetEndDate AS (
       SELECT
@@ -88,13 +105,13 @@ UNION ALL
         t009b.butag,
         t009b.reljr,
         t009b.poper,
-        CAST(MIN(t009b.bumon) OVER (PARTITION BY t009.mandt, t009.periv, t009b.bdatj) AS INT64)
+        SAFE_CAST(MIN(t009b.bumon) OVER (PARTITION BY t009.mandt, t009.periv, t009b.bdatj) AS INT64)
           AS MinimumBumon,
-        CAST(CONCAT(t009b.bdatj, '-', t009b.bumon, '-', t009b.butag) AS DATE) AS EndDate
+        SAFE.PARSE_DATE('%Y-%m-%d', CONCAT(t009b.bdatj, '-', t009b.bumon, '-', t009b.butag)) AS EndDate
       FROM
         ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 't009')} AS t009
       INNER JOIN
-        ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 't009b')} AS t009b
+        ValidT009B_Case2 AS t009b
         ON
           t009.mandt = t009b.mandt
           AND t009.periv = t009b.periv
@@ -130,13 +147,13 @@ UNION ALL
         periv,
         poper,
         dt,
-        MIN(dt) OVER (PARTITION BY mandt, periv, CAST(bdatj AS INT64) + CAST(reljr AS INT64))
+        MIN(dt) OVER (PARTITION BY mandt, periv, SAFE_CAST(bdatj AS INT64) + reljr)
           AS FiscalYearFirstDay,
-        MAX(dt) OVER (PARTITION BY mandt, periv, CAST(bdatj AS INT64) + CAST(reljr AS INT64))
+        MAX(dt) OVER (PARTITION BY mandt, periv, SAFE_CAST(bdatj AS INT64) + reljr)
           AS FiscalYearLastDay,
         LAST_DAY(dt, WEEK) AS WeekEndDate,
         DATE_TRUNC(dt, WEEK) AS WeekStartDate,
-        CAST(bdatj AS INT64) + CAST(reljr AS INT64) AS FiscalYear
+        SAFE_CAST(bdatj AS INT64) + reljr AS FiscalYear
       FROM GetStartDate,
         UNNEST(GENERATE_DATE_ARRAY(StartDate, EndDate)) AS dt
     ),
@@ -221,6 +238,35 @@ UNION ALL
 -- It has two scenarios, i.e, t009b.bdatj = '0000' and t0009b.bdatj != '0000'.
 (
   WITH
+    -- Normalize blank reljr to 0, classify year-independent bdatj uniformly, and drop invalid
+    -- sentinel calendar dates before MIN/MAX/LAG window functions.
+    ValidT009B_Case3 AS (
+      SELECT
+        t009b.mandt,
+        t009b.periv,
+        COALESCE(NULLIF(TRIM(CAST(t009b.bdatj AS STRING)), ''), '0000') AS bdatj,
+        LPAD(TRIM(CAST(t009b.bumon AS STRING)), 2, '0') AS bumon,
+        LPAD(TRIM(CAST(t009b.butag AS STRING)), 2, '0') AS butag,
+        COALESCE(SAFE_CAST(NULLIF(TRIM(CAST(t009b.reljr AS STRING)), '') AS INT64), 0) AS reljr,
+        LPAD(TRIM(CAST(t009b.poper AS STRING)), 3, '0') AS poper
+      FROM ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 't009b')} AS t009b
+      WHERE SAFE_CAST(t009b.bumon AS INT64) BETWEEN 1 AND 12
+        AND SAFE_CAST(t009b.butag AS INT64) BETWEEN 1 AND 31
+        AND SAFE_CAST(t009b.poper AS INT64) > 0
+        AND SAFE.PARSE_DATE(
+          '%Y-%m-%d',
+          CONCAT(
+            IF(
+              COALESCE(NULLIF(TRIM(CAST(t009b.bdatj AS STRING)), ''), '0000') IN ('0', '0000'),
+              '2000',
+              TRIM(CAST(t009b.bdatj AS STRING))
+            ),
+            '-', LPAD(TRIM(CAST(t009b.bumon AS STRING)), 2, '0'),
+            '-', LPAD(TRIM(CAST(t009b.butag AS STRING)), 2, '0')
+          )
+        ) IS NOT NULL
+    ),
+
     -- Calculate end date for each fiscal year and period combination for t009b.bdatj = '0000'
     GetEndDateForFirstScenario AS (
       SELECT
@@ -231,7 +277,7 @@ UNION ALL
         t009b.butag,
         t009b.reljr,
         t009b.poper,
-        CAST(MIN(t009b.bumon) OVER (PARTITION BY t009.mandt, t009.periv) AS INT64)
+        SAFE_CAST(MIN(t009b.bumon) OVER (PARTITION BY t009.mandt, t009.periv) AS INT64)
           AS MinimumBumon,
         SUBSTR(
           MIN(CONCAT(t009b.poper, '-', t009b.bumon, '-', t009b.butag))
@@ -245,13 +291,13 @@ UNION ALL
         CASE
           WHEN NOT ${finance.isLeapYear('cal_year')}
             AND SAFE_CAST(t009b.bumon AS INT64) = 2 AND SAFE_CAST(t009b.butag AS INT64) = 29
-            THEN CAST(CONCAT(cal_year, '-', t009b.bumon, '-28') AS DATE)
-          ELSE CAST(CONCAT(cal_year, '-', t009b.bumon, '-', t009b.butag) AS DATE)
+            THEN SAFE.PARSE_DATE('%Y-%m-%d', CONCAT(cal_year, '-', t009b.bumon, '-28'))
+          ELSE SAFE.PARSE_DATE('%Y-%m-%d', CONCAT(cal_year, '-', t009b.bumon, '-', t009b.butag))
         END AS EndDate
       FROM
         ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 't009')} AS t009
       INNER JOIN
-        ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 't009b')} AS t009b
+        ValidT009B_Case3 AS t009b
         ON
           t009.mandt = t009b.mandt
           AND t009.periv = t009b.periv,
@@ -263,7 +309,7 @@ UNION ALL
       WHERE t009.mandt = '${mandt}'
         AND t009.xkale IS NULL
         AND t009.xjabh IS NULL
-        AND SAFE_CAST(t009b.bdatj AS STRING) = '0000'
+        AND t009b.bdatj IN ('0', '0000')
     ),
 
     -- Calculate start date according to fiscal year and period combination for t009b.bdatj = '0000'
@@ -278,7 +324,7 @@ UNION ALL
         poper,
         EndDate,
         MinimumBumon,
-        CAST(bdatj AS INT64) + CAST(reljr AS INT64) AS FiscalYear,
+        SAFE_CAST(bdatj AS INT64) + reljr AS FiscalYear,
         MIN(reljr) OVER (PARTITION BY mandt, periv) AS MinimumReljr,
         -- If the year is not a leap year,updating min period for Feb as '28 Feb'
         IF(
@@ -319,23 +365,25 @@ UNION ALL
         -- For remaining two cases of reljr, fiscal year starts in the same year as of calendar year.
         DATE_SUB(
           DATE_TRUNC(
-            CAST(
+            SAFE.PARSE_DATE(
+              '%Y-%m-%d',
               CASE
-                WHEN SAFE_CAST(MinimumReljr AS INT64) > 0
-                  THEN CONCAT(FiscalYear - SAFE_CAST(MinimumReljr AS INT64), '-', MinimumPeriod)
+                WHEN MinimumReljr > 0
+                  THEN CONCAT(FiscalYear - MinimumReljr, '-', MinimumPeriod)
                 ELSE CONCAT(FiscalYear, '-', MinimumPeriod)
-              END AS DATE),
+              END),
             MONTH),
           INTERVAL (MinimumBumon - 1) MONTH) AS FiscalYearFirstDay,
         -- Fiscal Year Last Day is calculated according to reljr, if reljr is '- year',
         -- fiscal year ends in next calendar year based on the reljr.
         -- For remaining two cases of reljr, fiscal year ends in the same year as of calendar year.
-        CAST(
+        SAFE.PARSE_DATE(
+          '%Y-%m-%d',
           CASE
-            WHEN SAFE_CAST(MinimumReljr AS INT64) < 0
-              THEN CONCAT(FiscalYear - SAFE_CAST(MinimumReljr AS INT64), '-', MaximumPeriod)
+            WHEN MinimumReljr < 0
+              THEN CONCAT(FiscalYear - MinimumReljr, '-', MaximumPeriod)
             ELSE CONCAT(FiscalYear, '-', MaximumPeriod)
-          END AS DATE) AS FiscalYearLastDay,
+          END) AS FiscalYearLastDay,
         DATE_TRUNC(dt, WEEK) AS WeekStartDate,
         LAST_DAY(dt, WEEK) AS WeekEndDate
       FROM GetStartDateForFirstScenario,
@@ -352,20 +400,20 @@ UNION ALL
         t009b.butag,
         t009b.reljr,
         t009b.poper,
-        CAST(MIN(t009b.bumon) OVER (PARTITION BY t009.mandt, t009.periv, t009b.bdatj) AS INT64)
+        SAFE_CAST(MIN(t009b.bumon) OVER (PARTITION BY t009.mandt, t009.periv, t009b.bdatj) AS INT64)
           AS MinimumBumon,
-        CAST(CONCAT(t009b.bdatj, '-', t009b.bumon, '-', t009b.butag) AS DATE) AS EndDate
+        SAFE.PARSE_DATE('%Y-%m-%d', CONCAT(t009b.bdatj, '-', t009b.bumon, '-', t009b.butag)) AS EndDate
       FROM
         ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 't009')} AS t009
       INNER JOIN
-        ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 't009b')} AS t009b
+        ValidT009B_Case3 AS t009b
         ON
           t009.mandt = t009b.mandt
           AND t009.periv = t009b.periv
       WHERE t009.xkale IS NULL
         AND t009.xjabh IS NULL
         AND t009.mandt = '${mandt}'
-        AND SAFE_CAST(t009b.bdatj AS STRING) != '0000'
+        AND t009b.bdatj NOT IN ('0', '0000')
     ),
 
     -- Calculate start date according to fiscal year and period combination for t009b.bdatj != '0000'
@@ -400,10 +448,10 @@ UNION ALL
         poper,
         dt,
         reljr,
-        CAST(bdatj AS INT64) + CAST(reljr AS INT64) AS FiscalYear,
-        MIN(dt) OVER (PARTITION BY mandt, periv, CAST(bdatj AS INT64) + CAST(reljr AS INT64))
+        SAFE_CAST(bdatj AS INT64) + reljr AS FiscalYear,
+        MIN(dt) OVER (PARTITION BY mandt, periv, SAFE_CAST(bdatj AS INT64) + reljr)
           AS FiscalYearFirstDay,
-        MAX(dt) OVER (PARTITION BY mandt, periv, CAST(bdatj AS INT64) + CAST(reljr AS INT64))
+        MAX(dt) OVER (PARTITION BY mandt, periv, SAFE_CAST(bdatj AS INT64) + reljr)
           AS FiscalYearLastDay,
         DATE_TRUNC(dt, WEEK) AS WeekStartDate,
         LAST_DAY(dt, WEEK) AS WeekEndDate

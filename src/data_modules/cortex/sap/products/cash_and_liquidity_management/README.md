@@ -81,10 +81,10 @@ To build these assets, the following source tables must be available in the data
 
 ### C. Incremental Load Strategy
 
-*   **Supported Materialization Types:** `incremental`
+*   **Supported Materialization Types:** `table` (`cash_forecast_summaries`), `incremental` (`liquidity_flows`)
 *   **Incremental Logic:**
     *   **`liquidity_flows`**: Delta updates are performed using `IFNULL(fqm_flow.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00'))`.
-    *   **`cash_forecast_summaries`**: Delta updates are performed using `IFNULL(fdsb.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00'))`.
+    *   **`cash_forecast_summaries`**: Materialized as `table` (full rebuild on each run) to preserve nullable `planning_date_datum` and `expiration_date_avdat` and reflect SAP Cash Management reorganization deletions cleanly.
     *   **Merge Policy:** `EXTEND` on schema change.
 
 ### D. ERP Source System Differences (ECC vs. S/4HANA)
@@ -101,3 +101,4 @@ To build these assets, the following source tables must be available in the data
 | Version | Type of change | Change details |
 | :--- | :--- | :--- |
 | 7.0.0 | Feature | Initial onboarding of Cash and Liquidity Management data product with `liquidity_flows` and `cash_forecast_summaries` assets. |
+| 7.1.0 | Bug Fix | Switched ECC `cash_forecast_summaries` (`fdsb`) default `materializationType` to `table` with raw column projection (it rebuilds automatically on the next run and does **not** require `--full-refresh` or `cortex_full_refresh`). Remove any custom `materializationType: incremental` override for `cash_forecast_summaries` from your `table_settings.yaml`; otherwise the asset stays incremental and `NULL` keys can still duplicate. |

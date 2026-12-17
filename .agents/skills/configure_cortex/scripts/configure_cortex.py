@@ -28,7 +28,8 @@ Actions:
     set-dataset <id> --project P --dataset D
                                            Add or update an entry in data.datasets (matched by id)
     set-module <moduleId> <key.path> <value>
-                                           Set a value on a foundation/product/catalog module (matched by moduleId)
+                                           Set a value on a foundation/product module (matched by moduleId)
+                                           or a catalog (matched by id)
     wizard                                 Interactive prompts for all project / dataset / module slots
     validate                               Validate the config (core schema when available + placeholder checks)
 
@@ -61,10 +62,11 @@ def _ensure_utf8_stdio():
 
 # Keys accepted under data.modules for each module group. The plural is canonical; the
 # singular forms are still accepted as input, as in the core config schema.
+# Catalogs (data.modules.catalogs) are not modules: they are keyed by 'id' (not 'moduleId'),
+# have no modulePath or datasets, and are handled by iter_catalogs().
 MODULE_GROUP_KEYS = {
     "foundations": ("foundations", "foundation"),
     "products": ("products", "product"),
-    "catalogs": ("catalogs",),
 }
 SAP_FOUNDATION_PATH = "cortex.sap.foundations.sap"
 
@@ -285,7 +287,7 @@ def load_or_init(config_path):
 
 
 def iter_modules(config):
-    """Yields (canonical group, module) for every module, whichever accepted key lists it."""
+    """Yields (canonical group, module) for every foundation/product module, whichever accepted key lists it."""
     modules = get_nested_val(config, "data.modules") or {}
     for group, keys in MODULE_GROUP_KEYS.items():
         for key in keys:
@@ -294,10 +296,51 @@ def iter_modules(config):
                     yield group, mod
 
 
+def iter_catalogs(config):
+    """Yields every data.modules.catalogs entry (keyed by 'id')."""
+    for cat in get_nested_val(config, "data.modules.catalogs") or []:
+        if isinstance(cat, dict):
+            yield cat
+
+
+def _is_id(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def match_catalog_binding(target, catalog_ids):
+    """Returns the catalog id a binding targets ('<id>' or '<id>.<...>'), as in the core resolver."""
+    if not isinstance(target, str):
+        return None
+    for cat_id in catalog_ids:
+        if _is_id(cat_id) and (target == cat_id or target.startswith(f"{cat_id}.")):
+            return cat_id
+    return None
+
+
+# Accepted dot-segment counts of a catalog binding, per catalog type (core ConfigValidator).
+CATALOG_BINDING_SYNTAX = {
+    "lakehouse_delta_share": ((2, 3), "'<catalog_id>.<share>[.<schema>]'"),
+    "analytics_hub": ((1, 2), "'<catalog_id>[.<table>]'"),
+}
+
+
+def catalog_binding_error(target, catalog):
+    """Returns why a binding to ``catalog`` is malformed (empty segments or wrong arity), or None."""
+    parts = [p.strip() for p in target.split(".")]
+    syntax = CATALOG_BINDING_SYNTAX.get(catalog.get("type", "lakehouse_delta_share"))
+    if any(not p for p in parts) or (syntax and len(parts) not in syntax[0]):
+        hint = f" Use {syntax[1]} for {catalog.get('type', 'lakehouse_delta_share')} catalogs." if syntax else ""
+        return f"'{target}' is not a valid binding to catalog '{catalog.get('id')}'.{hint}"
+    return None
+
+
 def find_module(config, module_id):
     for _, mod in iter_modules(config):
         if mod.get("moduleId") == module_id:
             return mod
+    for cat in iter_catalogs(config):
+        if cat.get("id") == module_id:
+            return cat
     return None
 
 
@@ -346,7 +389,9 @@ def find_placeholders(node, path=""):
     return found
 
 
-def structural_checks(config, config_dir):
+def value_checks(config):
+    """Offline placeholder and GCP ID-format checks. Always run, also on top of the core validator,
+    which accepts any non-empty string (including 'YOUR_*' placeholders) for these values."""
     errors, warnings = [], []
 
     ok, msg = validate_gcp_project_id(get_nested_val(config, "buildEnvironment.buildProjectId"))
@@ -359,23 +404,64 @@ def structural_checks(config, config_dir):
     elif msg:
         warnings.append(f"data.bigQueryLocation: {msg}")
 
-    for legacy in ("sources", "targets"):
-        if get_nested_val(config, f"data.{legacy}") is not None:
-            errors.append(f"data.{legacy} is not supported; move entries to data.datasets.")
-
-    datasets = get_nested_val(config, "data.datasets") or []
-    ids = [d.get("id") for d in datasets if isinstance(d, dict)]
-    if not datasets:
-        errors.append("data.datasets must contain at least one entry.")
-    for dup in sorted({i for i in ids if ids.count(i) > 1}):
-        errors.append(f"data.datasets: duplicate id '{dup}'.")
-    for d in datasets:
+    for d in get_nested_val(config, "data.datasets") or []:
+        if not isinstance(d, dict):
+            continue
         ok, msg = validate_gcp_project_id(d.get("projectId"))
         if not ok:
             errors.append(f"data.datasets[{d.get('id')}].projectId: {msg}")
         ok, msg = validate_dataset_id(d.get("datasetId"))
         if not ok:
             errors.append(f"data.datasets[{d.get('id')}].datasetId: {msg}")
+
+    # Disabled catalogs (as shipped in config.yaml.example) may keep their placeholders.
+    for idx, cat in enumerate(iter_catalogs(config)):
+        conn = cat.get("connectionSettings")
+        if not cat.get("enabled", True) or not isinstance(conn, dict):
+            continue
+        label = f"data.modules.catalogs[{cat.get('id') or idx}].connectionSettings"
+        ok, msg = validate_gcp_project_id(conn.get("projectId"))
+        if not ok:
+            errors.append(f"{label}.projectId: {msg}")
+        if cat.get("type") == "analytics_hub" or "datasetId" in conn:
+            ok, msg = validate_dataset_id(conn.get("datasetId"))
+            if not ok:
+                errors.append(f"{label}.datasetId: {msg}")
+        if cat.get("type", "lakehouse_delta_share") == "lakehouse_delta_share" or "location" in conn:
+            ok, msg = validate_location(conn.get("location"))
+            if not ok:
+                errors.append(f"{label}.location: {msg}")
+            elif msg:
+                warnings.append(f"{label}.location: {msg}")
+
+    for idx, tgt in enumerate(get_nested_val(config, "deployment.targets") or []):
+        if isinstance(tgt, dict) and tgt.get("type") == "dataform":
+            settings = tgt.get("targetSettings") or {}
+            ok, msg = validate_gcp_project_id(settings.get("repositoryProjectId"))
+            if not ok:
+                errors.append(f"deployment.targets[{idx}].targetSettings.repositoryProjectId: {msg}")
+            for key in ("repositoryRegion", "repositoryName", "workspaceName"):
+                val = settings.get(key)
+                if not val or str(val).startswith("YOUR_"):
+                    errors.append(f"deployment.targets[{idx}].targetSettings.{key} is missing or a placeholder.")
+    return errors, warnings
+
+
+def structural_checks(config, config_dir):
+    """Fallback subset of the core ConfigValidator, used only when the cortex core package is not
+    importable. When it is, validate_config() relies on core instead, so these cannot drift from it."""
+    errors, warnings = [], []
+
+    for legacy in ("sources", "targets"):
+        if get_nested_val(config, f"data.{legacy}") is not None:
+            errors.append(f"data.{legacy} is not supported; move entries to data.datasets.")
+
+    datasets = get_nested_val(config, "data.datasets") or []
+    ids = [d.get("id") for d in datasets if isinstance(d, dict) and _is_id(d.get("id"))]
+    if not datasets:
+        errors.append("data.datasets must contain at least one entry.")
+    for dup in sorted({i for i in ids if ids.count(i) > 1}):
+        errors.append(f"data.datasets: duplicate id '{dup}'.")
 
     # None means "no allowlist" (key absent: auto-discovery); a set is the strict allowlist.
     listed_namespaces = None
@@ -417,9 +503,22 @@ def structural_checks(config, config_dir):
                         f"(resolved: {ns_path})."
                     )
 
-    module_ids = [m.get("moduleId") for _, m in iter_modules(config)]
-    for dup in sorted({i for i in module_ids if module_ids.count(i) > 1}):
-        errors.append(f"data.modules: duplicate moduleId '{dup}'.")
+    module_ids = [m.get("moduleId") for _, m in iter_modules(config) if _is_id(m.get("moduleId"))]
+    catalogs = list(iter_catalogs(config))
+    catalogs_by_id = {c["id"]: c for c in catalogs if _is_id(c.get("id"))}
+    for idx, cat in enumerate(catalogs):
+        if not _is_id(cat.get("id")):
+            errors.append(f"data.modules.catalogs[{idx}]: 'id' is required and must not be empty.")
+    # As in the core schema, dataset, module and catalog IDs share one namespace. Duplicates
+    # within data.datasets are already reported above.
+    sections = {}
+    for section, values in (("data.datasets", ids), ("data.modules", module_ids),
+                            ("data.modules.catalogs", [c.get("id") for c in catalogs if _is_id(c.get("id"))])):
+        for value in values:
+            sections.setdefault(value, []).append(section)
+    for dup, where in sorted(sections.items()):
+        if len(where) > 1 and set(where) != {"data.datasets"}:
+            errors.append(f"Duplicate id '{dup}' in {', '.join(where)}; dataset, module and catalog IDs must be unique.")
 
     for group, mod in iter_modules(config):
         mid = mod.get("moduleId")
@@ -445,25 +544,20 @@ def structural_checks(config, config_dir):
         if group == "foundations" and mod.get("external") and mod.get("dataTargetId"):
             errors.append(f"data.modules.foundations[{mid}]: external foundations must not set dataTargetId.")
         for binding, target in (mod.get("dependencyBindings") or {}).items():
-            if target not in module_ids:
-                errors.append(f"data.modules.{group}[{mid}].dependencyBindings.{binding}: '{target}' is not a known moduleId.")
+            label = f"data.modules.{group}[{mid}].dependencyBindings.{binding}"
+            if target in module_ids:
+                continue
+            cat_id = match_catalog_binding(target, catalogs_by_id)
+            if cat_id is None:
+                errors.append(f"{label}: '{target}' is not a known moduleId or catalog id.")
+            elif (problem := catalog_binding_error(target, catalogs_by_id[cat_id])):
+                errors.append(f"{label}: {problem}")
         if mod.get("modulePath") == SAP_FOUNDATION_PATH:
             settings = mod.get("moduleSettings") or {}
             if str(settings.get("sapVersion", "")).lower() not in ("ecc", "s4"):
                 errors.append(f"data.modules.foundations[{mid}].moduleSettings.sapVersion must be 'ecc' or 's4'.")
             if not settings.get("mandt"):
                 errors.append(f"data.modules.foundations[{mid}].moduleSettings.mandt is required.")
-
-    for idx, tgt in enumerate(get_nested_val(config, "deployment.targets") or []):
-        if tgt.get("type") == "dataform":
-            settings = tgt.get("targetSettings") or {}
-            ok, msg = validate_gcp_project_id(settings.get("repositoryProjectId"))
-            if not ok:
-                errors.append(f"deployment.targets[{idx}].targetSettings.repositoryProjectId: {msg}")
-            for key in ("repositoryRegion", "repositoryName", "workspaceName"):
-                val = settings.get(key)
-                if not val or str(val).startswith("YOUR_"):
-                    errors.append(f"deployment.targets[{idx}].targetSettings.{key} is missing or a placeholder.")
     return errors, warnings
 
 
@@ -474,15 +568,20 @@ def validate_config(config_path, verbose=True):
         return False
 
     config_dir = pathlib.Path(os.path.abspath(config_path)).parent
-    errors, warnings = structural_checks(config, config_dir)
-    # Placeholders in keys that structural_checks already validates are reported there.
+    errors, warnings = value_checks(config)
+    # Placeholders in keys that value_checks validates are reported there (projectId/datasetId of
+    # disabled catalogs are exempt on purpose).
     checked_keys = ("projectId", "buildProjectId", "repositoryProjectId", "datasetId",
                     "repositoryRegion", "repositoryName", "workspaceName")
     errors += [e for e in find_placeholders(config) if not e.split(":")[0].endswith(checked_keys)]
 
+    # The core validator is authoritative; the standalone structural checks are only a fallback.
     core_errors = core_schema_errors(config_path)
     if core_errors is None:
         warnings.append("Cortex core package not importable - run via 'uv run' from the project root for full schema validation.")
+        fallback_errors, fallback_warnings = structural_checks(config, config_dir)
+        errors += fallback_errors
+        warnings += fallback_warnings
     else:
         errors += [f"[core schema] {e}" for e in core_errors]
 

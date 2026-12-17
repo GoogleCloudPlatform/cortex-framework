@@ -38,9 +38,9 @@ SELECT
   fcurr AS FromCurrency_FCURR,
   tcurr AS ToCurrency_TCURR,
   IF(ukurs < 0, SAFE_DIVIDE(1, ABS(ukurs)), ukurs) AS ExchangeRate_UKURS,
-  PARSE_DATE("%Y%m%d", CAST(99999999 - CAST(gdatu AS INT64) AS STRING)) AS ConvDate,
-  PARSE_DATE("%Y%m%d", CAST(99999999 - CAST(gdatu AS INT64) AS STRING)) AS StartDate,
-  PARSE_DATE("%Y%m%d", CAST(99999999 - CAST(gdatu AS INT64) AS STRING)) AS EndDate
+  SAFE.PARSE_DATE("%Y%m%d", CAST(99999999 - SAFE_CAST(NULLIF(TRIM(CAST(gdatu AS STRING)), '') AS INT64) AS STRING)) AS ConvDate,
+  SAFE.PARSE_DATE("%Y%m%d", CAST(99999999 - SAFE_CAST(NULLIF(TRIM(CAST(gdatu AS STRING)), '') AS INT64) AS STRING)) AS StartDate,
+  SAFE.PARSE_DATE("%Y%m%d", CAST(99999999 - SAFE_CAST(NULLIF(TRIM(CAST(gdatu AS STRING)), '') AS INT64) AS STRING)) AS EndDate
 FROM
   ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 'tcurr')}
 `

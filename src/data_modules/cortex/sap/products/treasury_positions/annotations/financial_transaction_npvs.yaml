@@ -14,8 +14,9 @@
 
 description: This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Management (TRM) module in
   the Treasury domain and provides Treasury Financial Transaction Net Present Values (NPV) The data is
-  captured at the granularity of Client (System), Company Code, Financial Transaction, Contract Number
-  Ranlvd, Price Npv Type Okuart, and Effective From Databs, ensuring a unique audit trail for every record.
+  captured at the granularity of Client (System), Contract Type Rantyp, Company Code, Financial
+  Transaction, Contract Number Ranlvd, Price Npv Type Okuart, and Effective From Databs, ensuring a
+  unique audit trail for every record.
 fields:
   - name: client_mandt
     description: Client (Mandant)

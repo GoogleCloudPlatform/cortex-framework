@@ -61,7 +61,7 @@ This section details the critical engineering and design decisions behind the tr
 
 ### C. Incremental Load Strategy
 
-*   **Supported Materialization Types:** `incremental`
+*   **Supported Materialization Types:** `incremental` (`fiscal_year_variants`), `table` (`fiscal_year_variant_periods`)
 *   **Incremental Logic:**
     *   Delta loading tracks updates using the `recordstamp` field on base tables.
     *   **Merge Policy:** `EXTEND` on schema change.
@@ -79,3 +79,4 @@ This section details the critical engineering and design decisions behind the tr
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 24.06.2026 | Release | Release candidate validation completed. |
+| 15.12.2026 | Bug Fix | Switched `fiscal_year_variant_periods` (`t009b`, ECC and S/4HANA) default `materializationType` to `table` with raw column projection so nullable initial keys never duplicate incremental merges and both `INT64` and `STRING` source schemas remain compatible. It rebuilds automatically on the next run and does **not** require `--full-refresh` or `cortex_full_refresh`. Remove any custom `materializationType: incremental` override for this asset from your `table_settings.yaml`; otherwise the asset stays incremental and `NULL` keys can still duplicate. |

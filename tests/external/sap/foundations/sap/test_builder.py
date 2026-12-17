@@ -1099,6 +1099,54 @@ def test_build_sap_foundation_with_assertions(tmp_path: pathlib.Path) -> None:
     ]
 
 
+def test_default_sap_foundation_high_risk_unique_key_assertions_non_blocking(
+    tmp_path: pathlib.Path,
+) -> None:
+    """High-risk SAP foundation tables emit non-blocking unique_key audits with 0 blocking edges."""
+    default_settings = (
+        pathlib.Path(__file__).resolve().parents[5]
+        / "src"
+        / "data_modules"
+        / "cortex"
+        / "sap"
+        / "foundations"
+        / "sap"
+        / "table_settings.default.yaml"
+    )
+    output_dir = tmp_path / "dist"
+    output_dir.mkdir()
+
+    mock_provider = mock.MagicMock()
+    mock_provider.get_schema_and_keys.side_effect = lambda _p, _d, table, **_kw: (
+        ["mandt", "key1"],
+        ["mandt", "key1"],
+        {"mandt": "STRING", "key1": "STRING"},
+    )
+    mock_provider.get_key_field_metadata.return_value = None
+
+    node, ctx = _make_sap_foundation_node_and_ctx(
+        module_dir=default_settings.parent,
+        output_dir=output_dir,
+        table_settings_file=default_settings,
+        sap_version="s4",
+        required_tables={"tka02", "bpja", "cooi", "faat_doc_it", "matdoc"},
+    )
+    SapDataFoundationBuilder().build(node, ctx, provider=mock_provider)
+
+    assert ctx.blocking_assertions == []
+    mod_out = ctx.module_output_dir(node)
+    for enabled_table in ("tka02", "bpja"):
+        content = (mod_out / f"{enabled_table}.js").read_text(encoding="utf-8")
+        assert "assertion_helper.createTableAssertions(" in content
+        assert '"ruleType": "unique_key"' in content
+        assert '"blocking": false' in content
+        assert f"erp_{enabled_table}_assert_unique_key" in content
+
+    for opt_in_table in ("cooi", "faat_doc_it", "matdoc"):
+        content = (mod_out / f"{opt_in_table}.js").read_text(encoding="utf-8")
+        assert "assertion_helper.createTableAssertions(" not in content
+
+
 def test_build_renders_partition_details_with_reconciled_keys(tmp_path: pathlib.Path) -> None:
     table_settings_file = tmp_path / "table_settings.yaml"
     settings = {
@@ -1946,3 +1994,1341 @@ def test_custom_foundation_builder_protocol_end_to_end(
         )
         == []
     )
+
+
+def test_sap_foundation_builder_emits_and_validates_partition_pruning(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """SapDataFoundationBuilder compiles target.partitionPruning and forwards lookbackMinutes."""
+    cdc_item = SapFoundationTableItem.model_validate(
+        {
+            "source": {"tableName": "ACDOCA", "isCdc": True},
+            "target": {
+                "tableName": "acdoca",
+                "partitionDetails": {
+                    "column": "budat",
+                    "partitionType": "time",
+                    "dataType": "DATE",
+                    "timeGrain": "month",
+                },
+                "partitionPruning": {"lookbackDays": 365},
+                "lookbackMinutes": 120,
+            },
+        }
+    )
+    with caplog.at_level("WARNING"):
+        js_content = _render_data_foundation_js(
+            module_id="erp",
+            table_config=cdc_item,
+            columns=["mandt", "belnr", "budat", "recordstamp"],
+            keys=["mandt", "belnr"],
+            column_types={
+                "mandt": "STRING",
+                "belnr": "STRING",
+                "budat": "DATE",
+                "recordstamp": "TIMESTAMP",
+            },
+            annotations=TableAnnotation(),
+        )
+    assert (
+        'update_partition_filter: "`budat` >= DATE_TRUNC('
+        "DATE_SUB(CURRENT_DATE('UTC'), INTERVAL 365 DAY), MONTH)\"," in js_content
+    )
+    assert "lookback_minutes: 120," in js_content
+    assert "enables opt-in 'target.partitionPruning'" in caplog.text
+    assert "steady-state 'lookbackMinutes' (120 minutes)" in caplog.text
+    assert "default to timeZone='UTC'" in caplog.text
+    assert "cortex_partition_filter_mode=disabled" in caplog.text
+    assert "cortex_watermark_override=2025-01-01T00:00:00Z" in caplog.text
+    assert "cortex_lookback_minutes" in caplog.text
+
+    # Omitted lookbackMinutes reports SAP's 0-minute default; explicit timeZone omits the UTC note.
+    caplog.clear()
+    explicit_tz_item = SapFoundationTableItem.model_validate(
+        {
+            "source": {"tableName": "ACDOCA", "isCdc": True},
+            "target": {
+                "tableName": "acdoca",
+                "partitionDetails": {
+                    "column": "budat",
+                    "partitionType": "time",
+                    "dataType": "DATE",
+                    "timeGrain": "month",
+                },
+                "partitionPruning": {"lookbackDays": 365, "timeZone": "Europe/Berlin"},
+            },
+        }
+    )
+    with caplog.at_level("WARNING"):
+        _render_data_foundation_js(
+            module_id="erp",
+            table_config=explicit_tz_item,
+            columns=["mandt", "belnr", "budat", "recordstamp"],
+            keys=["mandt", "belnr"],
+            column_types={
+                "mandt": "STRING",
+                "belnr": "STRING",
+                "budat": "DATE",
+                "recordstamp": "TIMESTAMP",
+            },
+            annotations=TableAnnotation(),
+        )
+    assert "steady-state 'lookbackMinutes' (0 minutes)" in caplog.text
+    assert "default to timeZone='UTC'" not in caplog.text
+
+    # Rolling window <= default_lookback_minutes fails closed in FoundationBuilder.
+    narrow_hours_item = SapFoundationTableItem.model_validate(
+        {
+            "source": {"tableName": "ACDOCA", "isCdc": True},
+            "target": {
+                "tableName": "acdoca",
+                "partitionDetails": {
+                    "column": "recordstamp",
+                    "partitionType": "time",
+                    "dataType": "TIMESTAMP",
+                    "timeGrain": "hour",
+                },
+                "partitionPruning": {"lookbackHours": 1},
+            },
+        }
+    )
+    with pytest.raises(CortexConfigError, match="must strictly exceed"):
+        FoundationBuilder.resolve_partition_pruning(
+            narrow_hours_item,
+            "acdoca",
+            default_lookback_minutes=60,
+        )
+
+    # Mismatched physical source column type fails closed when partitionPruning is enabled.
+    with pytest.raises(CortexConfigError, match="mismatched column type"):
+        _render_data_foundation_js(
+            module_id="erp",
+            table_config=cdc_item,
+            columns=["mandt", "belnr", "budat", "recordstamp"],
+            keys=["mandt", "belnr"],
+            column_types={
+                "mandt": "STRING",
+                "belnr": "STRING",
+                "budat": "TIMESTAMP",
+                "recordstamp": "TIMESTAMP",
+            },
+            annotations=TableAnnotation(),
+        )
+
+    # Non-CDC item mutated post-validation still fails closed in FoundationBuilder.
+    non_cdc_item = cdc_item.model_copy(
+        update={"source": cdc_item.source.model_copy(update={"is_cdc": False})}  # type: ignore[union-attr]
+    )
+    with pytest.raises(CortexConfigError, match="isCdc"):
+        _render_data_foundation_js(
+            module_id="erp",
+            table_config=non_cdc_item,
+            columns=["mandt", "belnr", "budat"],
+            keys=["mandt", "belnr"],
+            column_types={"mandt": "STRING", "belnr": "STRING", "budat": "DATE"},
+            annotations=TableAnnotation(),
+        )
+
+    # Missing source object fails closed on resolve_partition_pruning & lookback_minutes.
+    sourceless_item = cdc_item.model_copy(update={"source": None})
+    with pytest.raises(CortexConfigError, match="isCdc"):
+        FoundationBuilder.resolve_partition_pruning(sourceless_item, "acdoca")
+    with pytest.raises(CortexConfigError, match="isCdc"):
+        FoundationBuilder.resolve_lookback_minutes(sourceless_item, "acdoca")
+
+
+def test_sap_foundation_null_primary_key_handling_precedence_and_policy_helpers(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Verifies moduleSettings, include/excludeTables, external=true, and fail-closed guards."""
+    from cortex.builders.sap_foundation_builder import (
+        _parse_module_null_pk_policy,
+        _resolve_table_null_pk_mode,
+    )
+    from cortex.schemas.sap_foundation_schemas import (
+        NullPrimaryKeyHandlingConfig,
+        NullPrimaryKeyHandlingMode,
+    )
+
+    assert _parse_module_null_pk_policy(
+        SAPModuleSettings.model_validate({"sapVersion": "s4", "mandt": "100"})
+    ) == NullPrimaryKeyHandlingConfig(mode=NullPrimaryKeyHandlingMode.PRESERVE)
+    assert _parse_module_null_pk_policy(
+        SAPModuleSettings.model_validate(
+            {
+                "sapVersion": "s4",
+                "mandt": "100",
+                "nullPrimaryKeyHandling": "sap_initial_value",
+            }
+        )
+    ) == NullPrimaryKeyHandlingConfig(mode=NullPrimaryKeyHandlingMode.SAP_INITIAL_VALUE)
+    assert _parse_module_null_pk_policy(
+        {"nullPrimaryKeyHandling": "sap_initial_value"}
+    ) == NullPrimaryKeyHandlingConfig(mode=NullPrimaryKeyHandlingMode.SAP_INITIAL_VALUE)
+    assert _parse_module_null_pk_policy(
+        {
+            "null_primary_key_handling": {
+                "mode": "sap_initial_value",
+                "excludeTables": ["vbpa"],
+            }
+        }
+    ) == NullPrimaryKeyHandlingConfig.model_validate(
+        {"mode": "sap_initial_value", "excludeTables": ["vbpa"]}
+    )
+    assert _parse_module_null_pk_policy(None) == NullPrimaryKeyHandlingConfig(
+        mode=NullPrimaryKeyHandlingMode.PRESERVE
+    )
+
+    with pytest.raises(CortexConfigError, match="Invalid 'nullPrimaryKeyHandling' mode"):
+        _parse_module_null_pk_policy({"nullPrimaryKeyHandling": "invalid_mode"})
+
+    # Legacy normalizeNullableStringKeys flag has no alias and fails schema validation.
+    with pytest.raises(pydantic.ValidationError):
+        SAPModuleSettings.model_validate(
+            {"sapVersion": "s4", "mandt": "100", "normalizeNullableStringKeys": True}
+        )
+    with pytest.raises(pydantic.ValidationError):
+        SapFoundationTableItem.model_validate(
+            {
+                "source": {"tableName": "vbpa", "isCdc": True},
+                "target": {"tableName": "vbpa", "normalizeNullableStringKeys": True},
+            }
+        )
+    with pytest.raises(pydantic.ValidationError):
+        NullPrimaryKeyHandlingConfig.model_validate(
+            {
+                "mode": "sap_initial_value",
+                "includeTables": ["glt0"],
+                "excludeTables": ["vbpa"],
+            }
+        )
+    with pytest.raises(pydantic.ValidationError):
+        NullPrimaryKeyHandlingConfig.model_validate({"mode": "preserve", "includeTables": ["glt0"]})
+    for bad_empty in (
+        {"mode": "sap_initial_value", "includeTables": []},
+        {"mode": "sap_initial_value", "excludeTables": []},
+        {"mode": "preserve", "includeTables": []},
+        {"mode": "preserve", "excludeTables": []},
+    ):
+        with pytest.raises(pydantic.ValidationError, match="cannot be empty"):
+            NullPrimaryKeyHandlingConfig.model_validate(bad_empty)
+    with pytest.raises(pydantic.ValidationError):
+        NullPrimaryKeyHandlingConfig.model_validate(
+            {"mode": "sap_initial_value", "includeTables": ["   "]}
+        )
+
+    default_item = SapFoundationTableItem.model_validate(
+        {"source": {"tableName": "GLTO", "isCdc": True}, "target": {"tableName": "glt0"}}
+    )
+    opt_in_item = SapFoundationTableItem.model_validate(
+        {
+            "source": {"tableName": "GLT0", "isCdc": True},
+            "target": {"tableName": "glt0", "nullPrimaryKeyHandling": "sap_initial_value"},
+        }
+    )
+    opt_out_item = SapFoundationTableItem.model_validate(
+        {
+            "source": {"tableName": "VBPA", "isCdc": True},
+            "target": {"tableName": "vbpa", "nullPrimaryKeyHandling": "preserve"},
+        }
+    )
+
+    exclude_policy = NullPrimaryKeyHandlingConfig.model_validate(
+        {"mode": "sap_initial_value", "excludeTables": ["vbpa"]}
+    )
+    plain_vbpa = SapFoundationTableItem.model_validate(
+        {"source": {"tableName": "vbpa", "isCdc": True}, "target": {"tableName": "vbpa"}}
+    )
+    assert _resolve_table_null_pk_mode(default_item, exclude_policy) == (
+        NullPrimaryKeyHandlingMode.SAP_INITIAL_VALUE,
+        False,
+    )
+    assert _resolve_table_null_pk_mode(plain_vbpa, exclude_policy) == (
+        NullPrimaryKeyHandlingMode.PRESERVE,
+        False,
+    )
+
+    include_policy = NullPrimaryKeyHandlingConfig.model_validate(
+        {"mode": "sap_initial_value", "includeTables": ["glt0"]}
+    )
+    assert _resolve_table_null_pk_mode(default_item, include_policy) == (
+        NullPrimaryKeyHandlingMode.SAP_INITIAL_VALUE,
+        False,
+    )
+    assert _resolve_table_null_pk_mode(plain_vbpa, include_policy) == (
+        NullPrimaryKeyHandlingMode.PRESERVE,
+        False,
+    )
+
+    col_types = {"mandt": "STRING", "rbusa": "STRING"}
+    default_js = _render_data_foundation_js(
+        module_id="erp",
+        table_config=default_item,
+        columns=["mandt", "rbusa"],
+        keys=["mandt", "rbusa"],
+        column_types=col_types,
+        annotations=TableAnnotation(),
+    )
+    assert "null_primary_key_handling" not in default_js
+    assert "column_types" not in default_js
+
+    module_on_js = _render_data_foundation_js(
+        module_id="erp",
+        table_config=default_item,
+        columns=["mandt", "rbusa"],
+        keys=["mandt", "rbusa"],
+        column_types=col_types,
+        annotations=TableAnnotation(),
+        null_primary_key_handling=NullPrimaryKeyHandlingMode.SAP_INITIAL_VALUE,
+    )
+    assert 'null_primary_key_handling: "sap_initial_value",' in module_on_js
+    assert '"rbusa": "STRING"' in module_on_js
+    assert "normalized_key_defaults: {}," in module_on_js
+
+    target_off_wins = _render_data_foundation_js(
+        module_id="erp",
+        table_config=opt_out_item,
+        columns=["mandt", "rbusa"],
+        keys=["mandt", "rbusa"],
+        column_types=col_types,
+        annotations=TableAnnotation(),
+        null_primary_key_handling=NullPrimaryKeyHandlingMode.SAP_INITIAL_VALUE,
+    )
+    assert "null_primary_key_handling" not in target_off_wins
+    assert "column_types" not in target_off_wins
+
+    target_on_wins = _render_data_foundation_js(
+        module_id="erp",
+        table_config=opt_in_item,
+        columns=["mandt", "rbusa"],
+        keys=["mandt", "rbusa"],
+        column_types=col_types,
+        annotations=TableAnnotation(),
+        null_primary_key_handling=NullPrimaryKeyHandlingMode.PRESERVE,
+    )
+    assert 'null_primary_key_handling: "sap_initial_value",' in target_on_wins
+    assert '"mandt": "STRING"' in target_on_wins
+    assert "normalized_key_defaults" not in target_on_wins
+
+    # Missing BigQuery column type for a key fails closed during Python build when enabled.
+    with pytest.raises(CortexBuildError, match="missing physical BigQuery column type"):
+        _render_data_foundation_js(
+            module_id="erp",
+            table_config=default_item,
+            columns=["mandt", "rbusa"],
+            keys=["mandt", "rbusa"],
+            column_types={"mandt": "STRING"},
+            annotations=TableAnnotation(),
+            null_primary_key_handling=NullPrimaryKeyHandlingMode.SAP_INITIAL_VALUE,
+        )
+
+    # Verify render_table_js + validate_foundation_node wiring (external: true & scoping checks).
+    ts_path = tmp_path / "table_settings.yaml"
+    ts_path.write_text(
+        yaml.safe_dump(
+            {
+                "ecc": [
+                    {"source": {"tableName": "glt0"}, "target": {"tableName": "glt0"}},
+                    {
+                        "source": {"tableName": "vbpa"},
+                        "target": {"tableName": "vbpa", "nullPrimaryKeyHandling": "preserve"},
+                    },
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    node, _ = _make_sap_foundation_node_and_ctx(
+        module_dir=tmp_path,
+        output_dir=tmp_path / "out",
+        table_settings_file=ts_path,
+    )
+    node_on = ResolvedFoundationModule(
+        module_id=node.module_id,
+        module_path=node.module_path,
+        namespace=node.namespace,
+        enabled=node.enabled,
+        category=node.category,
+        manifest=node.manifest,
+        module_dir=node.module_dir,
+        namespace_root=node.namespace_root,
+        definitions_dir=node.definitions_dir,
+        builder_cls=node.builder_cls,
+        module_settings=SAPModuleSettings.model_validate(
+            {"sapVersion": "ecc", "mandt": "100", "nullPrimaryKeyHandling": "sap_initial_value"}
+        ),
+        table_settings=node.table_settings,
+        table_settings_file=node.table_settings_file,
+        domain_variants=node.domain_variants,
+        resolved_dependencies=node.resolved_dependencies,
+        config=node.config,
+        source_dataset=node.source_dataset,
+        target_dataset=node.target_dataset,
+    )
+    provider = mock.MagicMock()
+    provider.get_schema_and_keys.return_value = (
+        ["mandt", "rbusa", "hsl01"],
+        ["mandt", "rbusa"],
+        {"mandt": "STRING", "rbusa": "STRING", "hsl01": "NUMERIC"},
+    )
+    builder = SapDataFoundationBuilder()
+    builder.validate_foundation_node(node_on)
+
+    ext_cfg = node_on.config.model_copy(update={"external": True})
+    with pytest.raises(CortexConfigError, match="external: true"):
+        builder.validate_foundation_node(
+            ResolvedFoundationModule(
+                module_id=node_on.module_id,
+                module_path=node_on.module_path,
+                namespace=node_on.namespace,
+                enabled=node_on.enabled,
+                category=node_on.category,
+                manifest=node_on.manifest,
+                module_dir=node_on.module_dir,
+                namespace_root=node_on.namespace_root,
+                definitions_dir=node_on.definitions_dir,
+                builder_cls=node_on.builder_cls,
+                module_settings=node_on.module_settings,
+                table_settings=node_on.table_settings,
+                table_settings_file=node_on.table_settings_file,
+                domain_variants=node_on.domain_variants,
+                resolved_dependencies=node_on.resolved_dependencies,
+                config=ext_cfg,
+                external=True,
+                source_dataset=node_on.source_dataset,
+                target_dataset=node_on.target_dataset,
+            )
+        )
+
+    node_ext_table_opt_in = ResolvedFoundationModule(
+        module_id=node.module_id,
+        module_path=node.module_path,
+        namespace=node.namespace,
+        enabled=node.enabled,
+        category=node.category,
+        manifest=node.manifest,
+        module_dir=node.module_dir,
+        namespace_root=node.namespace_root,
+        definitions_dir=node.definitions_dir,
+        builder_cls=node.builder_cls,
+        module_settings=node.module_settings,
+        table_settings=SapFoundationTableSettings.model_validate(
+            {
+                "ecc": [
+                    {
+                        "source": {"tableName": "glt0"},
+                        "target": {
+                            "tableName": "glt0",
+                            "nullPrimaryKeyHandling": "sap_initial_value",
+                        },
+                    }
+                ]
+            }
+        ),
+        table_settings_file=node.table_settings_file,
+        domain_variants=node.domain_variants,
+        resolved_dependencies=node.resolved_dependencies,
+        config=ext_cfg,
+        external=True,
+        source_dataset=node.source_dataset,
+        target_dataset=node.target_dataset,
+    )
+    with pytest.raises(CortexConfigError, match="external: true"):
+        builder.validate_foundation_node(node_ext_table_opt_in)
+
+    node_bad_scope = ResolvedFoundationModule(
+        module_id=node.module_id,
+        module_path=node.module_path,
+        namespace=node.namespace,
+        enabled=node.enabled,
+        category=node.category,
+        manifest=node.manifest,
+        module_dir=node.module_dir,
+        namespace_root=node.namespace_root,
+        definitions_dir=node.definitions_dir,
+        builder_cls=node.builder_cls,
+        module_settings=SAPModuleSettings.model_validate(
+            {
+                "sapVersion": "ecc",
+                "mandt": "100",
+                "nullPrimaryKeyHandling": {
+                    "mode": "sap_initial_value",
+                    "excludeTables": ["nonexistent_sap_table"],
+                },
+            }
+        ),
+        table_settings=node.table_settings,
+        table_settings_file=node.table_settings_file,
+        domain_variants=node.domain_variants,
+        resolved_dependencies=node.resolved_dependencies,
+        config=node.config,
+        source_dataset=node.source_dataset,
+        target_dataset=node.target_dataset,
+    )
+    with pytest.raises(CortexConfigError, match="Unknown table\\(s\\).*excludeTables"):
+        builder.validate_foundation_node(node_bad_scope)
+
+    assert isinstance(node_on.table_settings, SapFoundationTableSettings)
+    glt0_item, vbpa_item = node_on.table_settings.ecc
+    glt0_js = builder.render_table_js(
+        node=node_on,
+        table_config=glt0_item,
+        target_name="glt0",
+        provider=provider,
+        annotations=TableAnnotation(),
+        assertions=None,
+        cluster_details=None,
+        merged_labels={},
+    )
+    vbpa_js = builder.render_table_js(
+        node=node_on,
+        table_config=vbpa_item,
+        target_name="vbpa",
+        provider=provider,
+        annotations=TableAnnotation(),
+        assertions=None,
+        cluster_details=None,
+        merged_labels={},
+    )
+    assert 'null_primary_key_handling: "sap_initial_value",' in glt0_js
+    assert "normalized_key_defaults: {}," in glt0_js
+    assert "null_primary_key_handling" not in vbpa_js
+
+
+def test_sap_cdc_normalized_string_keys_bigquery_sqlglot_parse() -> None:
+    """Validates generated BigQuery SQL syntax across all normalized sap_cdc.js branches."""
+    import sqlglot
+
+    blocking = {
+        "enabled": True,
+        "standardRules": [
+            {
+                "assertionName": "fdsb_assert_non_null",
+                "ruleType": "non_null",
+                "columns": ["mandt"],
+                "blocking": True,
+                "enabled": True,
+            }
+        ],
+    }
+    rls = {
+        "rowAccessPolicies": [
+            {
+                "name": "rls_pol",
+                "grantees": ["group:fin@example.com"],
+                "filterPredicate": "TRUE",
+            }
+        ]
+    }
+
+    scripts = [
+        # CDC MERGE + mixed STRING(3) / lowercase string / DATE / ARRAY<STRING> + duplicate key
+        _generate_sap_cdc_script(
+            {
+                "target_ref": "`proj.cdc.fdsb`",
+                "source_ref": "`proj.raw.fdsb`",
+                "keys": ["mandt", "bukrs", "MANDT", "avdat"],
+                "columns": ["mandt", "bukrs", "avdat", "tags", "recordstamp", "operation_flag"],
+                "columnTypes": {
+                    "MANDT": "STRING(3)",
+                    "bukrs": "string",
+                    "avdat": "DATE",
+                    "tags": "ARRAY<STRING>",
+                },
+                "nullPrimaryKeyHandling": "sap_initial_value",
+                "is_cdc": True,
+            }
+        ),
+        # Non-CDC ungoverned
+        _generate_sap_cdc_script(
+            {
+                "target_ref": "`proj.cdc.dd03l`",
+                "source_ref": "`proj.raw.dd03l`",
+                "keys": ["tabname", "fieldname"],
+                "columns": ["tabname", "fieldname", "position"],
+                "column_types": {"tabname": "STRING", "fieldname": "STRING", "position": "INT64"},
+                "null_primary_key_handling": "sap_initial_value",
+                "is_cdc": False,
+            }
+        ),
+        # Non-CDC blocking-only cold-start else branch
+        _generate_sap_cdc_script(
+            {
+                "target_ref": "`proj.cdc.dd03l`",
+                "source_ref": "`proj.raw.dd03l`",
+                "keys": ["tabname", "fieldname"],
+                "columns": ["tabname", "fieldname", "position"],
+                "column_types": {"tabname": "STRING", "fieldname": "STRING", "position": "INT64"},
+                "null_primary_key_handling": "sap_initial_value",
+                "assertions": blocking,
+                "is_cdc": False,
+            }
+        ),
+        # Non-CDC RLS cold-start + forceFullRefresh
+        _generate_sap_cdc_script(
+            {
+                "target_ref": "`proj.cdc.dd03l`",
+                "source_ref": "`proj.raw.dd03l`",
+                "keys": ["tabname", "fieldname"],
+                "columns": ["tabname", "fieldname", "position"],
+                "column_types": {"tabname": "STRING", "fieldname": "STRING", "position": "INT64"},
+                "null_primary_key_handling": "sap_initial_value",
+                "security": rls,
+                "is_cdc": False,
+            }
+        ),
+        # CDC fullRefresh branch:
+        _generate_sap_cdc_script(
+            {
+                "target_ref": "`proj.cdc.glt0`",
+                "source_ref": "`proj.raw.glt0`",
+                "keys": ["mandt", "rbusa"],
+                "columns": ["mandt", "rbusa", "hsl01", "recordstamp", "operation_flag"],
+                "column_types": {"mandt": "STRING", "rbusa": "STRING", "hsl01": "NUMERIC"},
+                "null_primary_key_handling": "sap_initial_value",
+                "fullRefresh": True,
+                "is_cdc": True,
+            }
+        ),
+    ]
+
+    import importlib.util
+
+    opts = None
+    zapi: Any = None
+    analyzer_fdsb: Any = None
+    if importlib.util.find_spec("zetasql") is not None:
+        from zetasql import api as _zapi  # type: ignore[import-untyped]
+        from zetasql import types as _zt  # type: ignore[import-untyped]
+        from zetasql.types import LanguageOptions  # type: ignore[import-untyped]
+
+        zapi = _zapi
+        opts = LanguageOptions()
+        opts.enable_maximum_language_features()
+        if hasattr(opts, "enable_supports_all_statement_kinds"):
+            opts.enable_supports_all_statement_kinds()
+
+        tf = _zapi.TypeFactory()
+        str_t = tf.create_simple_type(_zt.TypeKind.TYPE_STRING)
+        date_t = tf.create_simple_type(_zt.TypeKind.TYPE_DATE)
+        ts_t = tf.create_simple_type(_zt.TypeKind.TYPE_TIMESTAMP)
+        arr_str_t = tf.create_array_type(str_t)
+        cb = (
+            _zapi.CatalogBuilder("root")
+            .add_table(
+                _zapi.TableBuilder("proj.cdc.fdsb")
+                .add_column("mandt", str_t)
+                .add_column("bukrs", str_t)
+                .add_column("avdat", date_t)
+                .add_column("tags", arr_str_t)
+                .add_column("recordstamp", ts_t)
+                .add_column("operation_flag", str_t)
+                .build()
+            )
+            .add_table(
+                _zapi.TableBuilder("proj.raw.fdsb")
+                .add_column("mandt", str_t)
+                .add_column("bukrs", str_t)
+                .add_column("avdat", date_t)
+                .add_column("tags", arr_str_t)
+                .add_column("recordstamp", ts_t)
+                .add_column("operation_flag", str_t)
+                .build()
+            )
+            .add_table(
+                _zapi.TableBuilder("proj.cdc.INFORMATION_SCHEMA.TABLES")
+                .add_column("table_name", str_t)
+                .build()
+            )
+            .add_table(
+                _zapi.TableBuilder("proj.cdc.INFORMATION_SCHEMA.TABLE_OPTIONS")
+                .add_column("table_name", str_t)
+                .add_column("option_name", str_t)
+                .add_column("option_value", str_t)
+                .build()
+            )
+            .add_table(
+                _zapi.TableBuilder("proj.cdc.INFORMATION_SCHEMA.PARTITIONS")
+                .add_column("table_name", str_t)
+                .add_column("total_rows", tf.create_simple_type(_zt.TypeKind.TYPE_INT64))
+                .build()
+            )
+            .with_builtin_functions(_zt.ZetaSQLBuiltinFunctionOptions(opts))
+        )
+        analyzer_fdsb = _zapi.Analyzer(_zt.AnalyzerOptions(language_options=opts), cb.build())
+
+    stmt_pattern = re.compile(
+        r"(?mi)^\s*((?:CREATE\s+(?:OR\s+REPLACE\s+)?TABLE|INSERT\s+INTO|MERGE)\b[\s\S]*?);"
+    )
+    for script in scripts:
+        if zapi is not None and opts is not None:
+            assert zapi.Parser.parse_script_static(script, opts) is not None, script
+        extracted = [m.group(1).strip() for m in stmt_pattern.finditer(script)]
+        assert extracted, f"Expected executable DDL/DML statements in:\n{script}"
+        for stmt in extracted:
+            parsed = sqlglot.parse_one(
+                stmt,
+                read="bigquery",
+                error_level=sqlglot.ErrorLevel.RAISE,
+            )
+            assert not isinstance(parsed, sqlglot.exp.Command), stmt
+            assert isinstance(
+                parsed,
+                (sqlglot.exp.Merge, sqlglot.exp.Insert, sqlglot.exp.Create),
+            ), stmt
+
+    # ZetaSQL semantic type/column validation on CREATE SELECT, MERGE, and TABLE_OPTIONS guard.
+    if analyzer_fdsb is not None:
+        fdsb_merge_m = re.search(r"(?mi)^\s*(MERGE\b[\s\S]*?);", scripts[0])
+        assert fdsb_merge_m is not None
+        assert analyzer_fdsb.analyze_statement(fdsb_merge_m.group(1)) is not None
+        guard_expr_m = re.search(r"IF\s+(EXISTS\s*\([\s\S]*?\))\s+THEN", scripts[0])
+        assert guard_expr_m is not None
+        assert analyzer_fdsb.analyze_statement(f"SELECT {guard_expr_m.group(1)}") is not None
+        ctas_select_m = re.search(
+            r"CREATE OR REPLACE TABLE `proj\.cdc\.fdsb`[\s\S]*?\bAS\s+(SELECT[\s\S]*?);",
+            scripts[0],
+        )
+        assert ctas_select_m is not None
+        assert analyzer_fdsb.analyze_statement(ctas_select_m.group(1)) is not None
+
+        # Also validate preserve-mode reverse TABLE_OPTIONS guard via ZetaSQL Analyzer.
+        preserve_fdsb = _generate_sap_cdc_script(
+            {
+                "target_ref": "`proj.cdc.fdsb`",
+                "source_ref": "`proj.raw.fdsb`",
+                "keys": ["mandt", "avdat"],
+                "columns": ["mandt", "avdat", "recordstamp", "operation_flag"],
+                "column_types": {"mandt": "STRING", "avdat": "DATE"},
+                "null_primary_key_handling": "preserve",
+                "is_cdc": True,
+            }
+        )
+        assert zapi.Parser.parse_script_static(preserve_fdsb, opts) is not None
+        rev_guard_m = re.search(r"IF\s+(EXISTS\s*\([\s\S]*?\))\s+THEN", preserve_fdsb)
+        assert rev_guard_m is not None
+        assert analyzer_fdsb.analyze_statement(f"SELECT {rev_guard_m.group(1)}") is not None
+
+        # Validate governed forward guard with NOT emptyPrecreatedSubquery via ZetaSQL Analyzer.
+        gov_fdsb = _generate_sap_cdc_script(
+            {
+                "target_ref": "`proj.cdc.fdsb`",
+                "source_ref": "`proj.raw.fdsb`",
+                "keys": ["mandt", "avdat"],
+                "columns": ["mandt", "avdat", "recordstamp", "operation_flag"],
+                "column_types": {"mandt": "STRING", "avdat": "DATE"},
+                "null_primary_key_handling": "sap_initial_value",
+                "security": rls,
+                "is_cdc": True,
+            }
+        )
+        assert zapi.Parser.parse_script_static(gov_fdsb, opts) is not None
+        gov_guard_m = re.search(
+            r"IF\s+(EXISTS\s*\([\s\S]*?INFORMATION_SCHEMA\.TABLE_OPTIONS[\s\S]*?\))\s+THEN",
+            gov_fdsb,
+        )
+        assert gov_guard_m is not None
+        assert "INFORMATION_SCHEMA.PARTITIONS" in gov_guard_m.group(1)
+        assert analyzer_fdsb.analyze_statement(f"SELECT {gov_guard_m.group(1)}") is not None
+
+    assert (
+        "SELECT * REPLACE (COALESCE(`mandt`, '') AS `mandt`, COALESCE(`bukrs`, '') AS `bukrs`),"
+        in scripts[0]
+    )
+    assert (
+        "ON T.`mandt` = S.`mandt` AND T.`bukrs` = S.`bukrs` AND T.`MANDT` = S.`MANDT`" in scripts[0]
+    )
+    assert "COALESCE(T.`mandt`" not in scripts[0]
+    assert "(T.`avdat` = S.`avdat` OR (T.`avdat` IS NULL AND S.`avdat` IS NULL))" in scripts[0]
+    update_match = re.search(r"THEN UPDATE SET([\s\S]*?)WHEN NOT MATCHED", scripts[0])
+    assert update_match is not None
+    assert "`mandt` = S.`mandt`" not in update_match.group(1)
+    assert "`bukrs` = S.`bukrs`" not in update_match.group(1)
+    assert "`avdat` = S.`avdat`" not in update_match.group(1)
+    assert "`tags` = S.`tags`" in update_match.group(1)
+    assert "INFORMATION_SCHEMA.TABLE_OPTIONS" in scripts[0]
+    assert "cortex_null_pk_handling" in scripts[0]
+    assert "PARTITION BY COALESCE(`tabname`, ''), COALESCE(`fieldname`, '')" in scripts[2]
+
+
+def test_config_yaml_example_inline_table_settings_parses_cleanly() -> None:
+    """Validates inlineTableSettings and nullPrimaryKeyHandling docs in config.yaml.example."""
+    core_root = pathlib.Path(__file__).resolve().parents[5]
+    raw_text = (core_root / "config" / "config.yaml.example").read_text(encoding="utf-8")
+    assert "# nullPrimaryKeyHandling: preserve" in raw_text
+    lines = raw_text.splitlines()
+    start_idx = next(i for i, ln in enumerate(lines) if "# inlineTableSettings:" in ln)
+    end_idx = next(
+        i for i in range(start_idx + 1, len(lines)) if not lines[i].lstrip().startswith("#")
+    )
+    # Strip leading `# ` inside commented YAML lines while keeping indentation intact.
+    cleaned_lines = []
+    for ln in lines[start_idx + 1 : end_idx]:
+        stripped = ln[8:]  # Remove leading 8 spaces under module block.
+        if stripped.startswith("# "):
+            stripped = stripped[2:]
+        cleaned_lines.append(stripped)
+    uncommented = "\n".join(cleaned_lines)
+
+    class _UniqueKeyLoader(yaml.SafeLoader):
+        pass
+
+    def _no_dup_mapping(loader: _UniqueKeyLoader, node: yaml.nodes.MappingNode) -> dict[Any, Any]:
+        mapping: dict[Any, Any] = {}
+        for key_node, val_node in node.value:
+            key = loader.construct_object(key_node)
+            assert key not in mapping, f"Duplicate YAML key '{key}' in example snippet"
+            mapping[key] = loader.construct_object(val_node)
+        return mapping
+
+    _UniqueKeyLoader.add_constructor(
+        yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _no_dup_mapping
+    )
+    parsed = yaml.load(uncommented, Loader=_UniqueKeyLoader)
+    ts = SapFoundationTableSettings.model_validate(parsed)
+    s4_names = [item.target.table_name for item in ts.s4]
+    assert s4_names == ["acdoca"]
+    assert ts.s4[0].target.security is not None
+
+
+def test_ddic_aware_key_normalization_resolves_char_numc_and_fail_closed_defaults(
+    tmp_path: pathlib.Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Verifies DDIC CHAR->'', NUMC(L)->'0'*L, fail-closed skips, and ZetaSQL/SQLGlot parsing."""
+    import importlib.util
+
+    import sqlglot
+
+    from common.metadata.base import MetadataProvider
+
+    class _FakeSapProvider(MetadataProvider):
+        def get_schema_and_keys(
+            self,
+            project_id: str,
+            dataset_id: str,
+            table: str,
+            is_cdc: bool = True,
+            **kwargs: Any,
+        ) -> tuple[list[str], list[str], dict[str, str]]:
+            del project_id, dataset_id, is_cdc, kwargs
+            if table.lower() == "vbpa":
+                return (
+                    ["mandt", "vbeln", "posnr", "parvw", "kunnr", "recordstamp", "operation_flag"],
+                    ["mandt", "vbeln", "posnr", "parvw"],
+                    {
+                        "mandt": "STRING",
+                        "vbeln": "STRING",
+                        "posnr": "STRING",
+                        "parvw": "STRING",
+                        "kunnr": "STRING",
+                    },
+                )
+            return (
+                ["mandt", "rfha", "dcrdat", "missing_len_numc", "recordstamp", "operation_flag"],
+                ["mandt", "rfha", "dcrdat", "missing_len_numc"],
+                {
+                    "mandt": "STRING",
+                    "rfha": "STRING",
+                    "dcrdat": "STRING",
+                    "missing_len_numc": "STRING",
+                },
+            )
+
+        def get_key_field_metadata(
+            self, table: str, **kwargs: Any
+        ) -> dict[str, dict[str, Any]] | None:
+            del kwargs
+            if table.lower() == "vbpa":
+                return {
+                    "mandt": {"datatype": "CLNT", "length": 3},
+                    "vbeln": {"datatype": "CHAR", "length": 10},
+                    "posnr": {"datatype": "NUMC", "length": 6},
+                    "parvw": {"datatype": "CHAR", "length": 2},
+                }
+            if table.lower() == "t009b_nometa":
+                return None
+            return {
+                "mandt": {"datatype": "CLNT", "length": 3},
+                "rfha": {"datatype": "CHAR", "length": 13},
+                "dcrdat": {"datatype": "DATS", "length": 8},
+                "missing_len_numc": {"datatype": "NUMC"},
+            }
+
+    ts_path = tmp_path / "table_settings.yaml"
+    ts_path.write_text(
+        yaml.safe_dump(
+            {
+                "ecc": [
+                    {"source": {"tableName": "vbpa"}, "target": {"tableName": "vbpa"}},
+                    {"source": {"tableName": "t009b"}, "target": {"tableName": "t009b"}},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    base_node, _ = _make_sap_foundation_node_and_ctx(
+        module_dir=tmp_path,
+        output_dir=tmp_path / "out",
+        table_settings_file=ts_path,
+    )
+    node_on = ResolvedFoundationModule(
+        module_id=base_node.module_id,
+        module_path=base_node.module_path,
+        namespace=base_node.namespace,
+        enabled=base_node.enabled,
+        category=base_node.category,
+        manifest=base_node.manifest,
+        module_dir=base_node.module_dir,
+        namespace_root=base_node.namespace_root,
+        definitions_dir=base_node.definitions_dir,
+        builder_cls=base_node.builder_cls,
+        module_settings=SAPModuleSettings.model_validate(
+            {"sapVersion": "ecc", "mandt": "100", "nullPrimaryKeyHandling": "sap_initial_value"}
+        ),
+        table_settings=base_node.table_settings,
+        table_settings_file=base_node.table_settings_file,
+        domain_variants=base_node.domain_variants,
+        resolved_dependencies=base_node.resolved_dependencies,
+        config=base_node.config,
+        source_dataset=base_node.source_dataset,
+        target_dataset=base_node.target_dataset,
+    )
+    provider = _FakeSapProvider()
+    builder = SapDataFoundationBuilder()
+    assert isinstance(node_on.table_settings, SapFoundationTableSettings)
+    vbpa_item, other_item = node_on.table_settings.ecc
+
+    vbpa_js = builder.render_table_js(
+        node=node_on,
+        table_config=vbpa_item,
+        target_name="vbpa",
+        provider=provider,
+        annotations=TableAnnotation(),
+        assertions=None,
+        cluster_details=None,
+        merged_labels={},
+    )
+    assert '"mandt": ""' in vbpa_js
+    assert '"vbeln": ""' in vbpa_js
+    assert '"posnr": "000000"' in vbpa_js
+    assert '"parvw": ""' in vbpa_js
+
+    with caplog.at_level("WARNING"):
+        other_js = builder.render_table_js(
+            node=node_on,
+            table_config=other_item,
+            target_name="t009b",
+            provider=provider,
+            annotations=TableAnnotation(),
+            assertions=None,
+            cluster_details=None,
+            merged_labels={},
+        )
+    assert "Skipping NUMC primary key normalization for t009b.missing_len_numc" in caplog.text
+    defaults_match = re.search(r"normalized_key_defaults:\s*(\{[\s\S]*?\})", other_js)
+    assert defaults_match is not None
+    assert json.loads(defaults_match.group(1)) == {"mandt": "", "rfha": ""}
+
+    # Verify module-level fails closed when get_key_field_metadata returns None (stripped DD03L).
+    caplog.clear()
+    with caplog.at_level("WARNING"):
+        fallback_js = _render_data_foundation_js(
+            module_id="erp",
+            table_config=other_item,
+            columns=["mandt", "bdatj", "recordstamp", "operation_flag"],
+            keys=["mandt", "bdatj"],
+            column_types={"mandt": "STRING", "bdatj": "STRING"},
+            annotations=TableAnnotation(),
+            null_primary_key_handling="sap_initial_value",
+            key_field_metadata=None,
+        )
+    assert "skipping module-level sap_initial_value normalization" in caplog.text
+    assert "normalized_key_defaults: {}," in fallback_js
+    fail_closed_sql = _generate_sap_cdc_script(
+        {
+            "target_ref": "`proj.cdc.t009b`",
+            "source_ref": "`proj.raw.t009b`",
+            "keys": ["mandt", "bdatj"],
+            "columns": ["mandt", "bdatj", "recordstamp", "operation_flag"],
+            "column_types": {"mandt": "STRING", "bdatj": "STRING"},
+            "null_primary_key_handling": "sap_initial_value",
+            "normalized_key_defaults": {},
+            "is_cdc": True,
+        }
+    )
+    assert "COALESCE(" not in fail_closed_sql
+    assert "(T.`bdatj` = S.`bdatj` OR (T.`bdatj` IS NULL AND S.`bdatj` IS NULL))" in fail_closed_sql
+
+    # Verify explicit per-table target.nullPrimaryKeyHandling keeps legacy '' fallback.
+    caplog.clear()
+    explicit_item = SapFoundationTableItem.model_validate(
+        {
+            "source": {"tableName": "glt0"},
+            "target": {"tableName": "glt0", "nullPrimaryKeyHandling": "sap_initial_value"},
+        }
+    )
+    with caplog.at_level("WARNING"):
+        explicit_fallback_js = _render_data_foundation_js(
+            module_id="erp",
+            table_config=explicit_item,
+            columns=["mandt", "rbusa", "recordstamp", "operation_flag"],
+            keys=["mandt", "rbusa"],
+            column_types={"mandt": "STRING", "rbusa": "STRING"},
+            annotations=TableAnnotation(),
+            null_primary_key_handling="preserve",
+            key_field_metadata=None,
+        )
+    assert "applying explicit target.nullPrimaryKeyHandling empty-string fallback" in caplog.text
+    assert "normalized_key_defaults" not in explicit_fallback_js
+
+    # Verify unmapped source.keys override under DDIC mode skips fail-closed with warning.
+    caplog.clear()
+    with caplog.at_level("WARNING"):
+        override_js = _render_data_foundation_js(
+            module_id="erp",
+            table_config=other_item,
+            columns=["mandt", "zcustom_key", "recordstamp", "operation_flag"],
+            keys=["mandt", "zcustom_key"],
+            column_types={"mandt": "STRING", "zcustom_key": "STRING"},
+            annotations=TableAnnotation(),
+            null_primary_key_handling="sap_initial_value",
+            key_field_metadata={"mandt": {"datatype": "CLNT", "length": 3}},
+        )
+    assert "Skipping primary key normalization for t009b.zcustom_key" in caplog.text
+    override_match = re.search(r"normalized_key_defaults:\s*(\{[\s\S]*?\})", override_js)
+    assert override_match is not None
+    assert json.loads(override_match.group(1)) == {"mandt": ""}
+
+    # Verify compiled SQL from NUMC-normalized script parses in SQLGlot and ZetaSQL.
+    vbpa_sql = _generate_sap_cdc_script(
+        {
+            "target_ref": "`proj.cdc.vbpa`",
+            "source_ref": "`proj.raw.vbpa`",
+            "keys": ["mandt", "vbeln", "posnr", "parvw"],
+            "columns": [
+                "mandt",
+                "vbeln",
+                "posnr",
+                "parvw",
+                "kunnr",
+                "recordstamp",
+                "operation_flag",
+            ],
+            "column_types": {
+                "mandt": "STRING",
+                "vbeln": "STRING",
+                "posnr": "STRING",
+                "parvw": "STRING",
+                "kunnr": "STRING",
+            },
+            "null_primary_key_handling": "sap_initial_value",
+            "normalized_key_defaults": {
+                "mandt": "",
+                "vbeln": "",
+                "posnr": "000000",
+                "parvw": "",
+            },
+            "is_cdc": True,
+        }
+    )
+    assert (
+        "ON T.`mandt` = S.`mandt` AND T.`vbeln` = S.`vbeln` "
+        "AND T.`posnr` = S.`posnr` AND T.`parvw` = S.`parvw`" in vbpa_sql
+    )
+    assert "COALESCE(`posnr`, '000000') AS `posnr`" in vbpa_sql
+    assert "INFORMATION_SCHEMA.TABLE_OPTIONS" in vbpa_sql
+    if importlib.util.find_spec("zetasql") is not None:
+        from zetasql import api as _zapi  # type: ignore[import-untyped]
+        from zetasql.types import LanguageOptions  # type: ignore[import-untyped]
+
+        opts = LanguageOptions()
+        opts.enable_maximum_language_features()
+        if hasattr(opts, "enable_supports_all_statement_kinds"):
+            opts.enable_supports_all_statement_kinds()
+        assert _zapi.Parser.parse_script_static(vbpa_sql, opts) is not None
+    stmt_pattern = re.compile(
+        r"(?mi)^\s*((?:CREATE\s+(?:OR\s+REPLACE\s+)?TABLE|INSERT\s+INTO|MERGE)\b[\s\S]*?);"
+    )
+    for stmt in [m.group(1).strip() for m in stmt_pattern.finditer(vbpa_sql)]:
+        parsed_stmt = sqlglot.parse_one(stmt, read="bigquery", error_level=sqlglot.ErrorLevel.RAISE)
+        assert not isinstance(parsed_stmt, sqlglot.exp.Command)
+
+
+def test_sap_cdc_sqlite_row_execution_and_downstream_gdatu_t009b_safety() -> None:
+    """Executes SQLite row equivalents for sap_cdc initial/delta twins and gdatu/t009b casts."""
+    import datetime as dt
+    import sqlite3
+
+    vbpa_sql = _generate_sap_cdc_script(
+        {
+            "target_ref": "`proj.cdc.vbpa`",
+            "source_ref": "`proj.raw.vbpa`",
+            "keys": ["mandt", "vbeln", "posnr", "parvw"],
+            "columns": [
+                "mandt",
+                "vbeln",
+                "posnr",
+                "parvw",
+                "kunnr",
+                "recordstamp",
+                "operation_flag",
+            ],
+            "column_types": {
+                "mandt": "STRING",
+                "vbeln": "STRING",
+                "posnr": "STRING",
+                "parvw": "STRING",
+                "kunnr": "STRING",
+            },
+            "null_primary_key_handling": "sap_initial_value",
+            "normalized_key_defaults": {
+                "mandt": "",
+                "vbeln": "",
+                "posnr": "000000",
+                "parvw": "",
+            },
+            "is_cdc": True,
+        }
+    )
+    assert "COALESCE(`posnr`, '000000')" in vbpa_sql
+    assert (
+        "ON T.`mandt` = S.`mandt` AND T.`vbeln` = S.`vbeln` "
+        "AND T.`posnr` = S.`posnr` AND T.`parvw` = S.`parvw`" in vbpa_sql
+    )
+
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.executescript(
+        """
+        CREATE TABLE raw_vbpa (
+          mandt TEXT, vbeln TEXT, posnr TEXT, parvw TEXT,
+          kunnr TEXT, recordstamp TEXT, operation_flag TEXT
+        );
+        INSERT INTO raw_vbpa VALUES
+          ('100', '10', NULL, 'AG', 'K_OLD', '2026-01-01T00:00:00Z', 'I'),
+          ('100', '10', '000000', 'AG', 'K_TWIN', '2026-01-02T00:00:00Z', 'U'),
+          (NULL, NULL, NULL, NULL, 'K_NULL', '2026-01-01T00:00:00Z', 'I');
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE cdc_vbpa AS
+        WITH ranked AS (
+          SELECT
+            COALESCE(mandt, '') AS mandt,
+            COALESCE(vbeln, '') AS vbeln,
+            COALESCE(posnr, '000000') AS posnr,
+            COALESCE(parvw, '') AS parvw,
+            kunnr, recordstamp, operation_flag,
+            ROW_NUMBER() OVER (
+              PARTITION BY COALESCE(mandt, ''), COALESCE(vbeln, ''),
+                           COALESCE(posnr, '000000'), COALESCE(parvw, '')
+              ORDER BY recordstamp DESC,
+                       CASE WHEN operation_flag = 'D' THEN 'ZZ' ELSE operation_flag END DESC
+            ) AS rn
+          FROM raw_vbpa
+        )
+        SELECT mandt, vbeln, posnr, parvw, kunnr, recordstamp, operation_flag
+        FROM ranked WHERE rn = 1 AND COALESCE(operation_flag, 'I') != 'D'
+        """
+    )
+    initial_rows = [
+        dict(r) for r in conn.execute("SELECT * FROM cdc_vbpa ORDER BY mandt, vbeln").fetchall()
+    ]
+    assert len(initial_rows) == 2
+    assert initial_rows[0]["mandt"] == "" and initial_rows[0]["posnr"] == "000000"
+    assert initial_rows[1]["kunnr"] == "K_TWIN" and initial_rows[1]["posnr"] == "000000"
+
+    conn.executescript(
+        """
+        CREATE TABLE delta_vbpa AS
+        WITH src AS (
+          SELECT '100' AS mandt, '10' AS vbeln, NULL AS posnr, 'AG' AS parvw,
+                 'K_DELTA' AS kunnr, '2026-01-03T00:00:00Z' AS recordstamp, 'U' AS operation_flag
+          UNION ALL
+          SELECT NULL, NULL, NULL, NULL, NULL, '2026-01-03T00:00:00Z', 'D'
+        ),
+        dedup AS (
+          SELECT
+            COALESCE(mandt, '') AS mandt,
+            COALESCE(vbeln, '') AS vbeln,
+            COALESCE(posnr, '000000') AS posnr,
+            COALESCE(parvw, '') AS parvw,
+            kunnr, recordstamp, operation_flag,
+            ROW_NUMBER() OVER (
+              PARTITION BY COALESCE(mandt, ''), COALESCE(vbeln, ''),
+                           COALESCE(posnr, '000000'), COALESCE(parvw, '')
+              ORDER BY recordstamp DESC,
+                       CASE WHEN operation_flag = 'D' THEN 'ZZ' ELSE operation_flag END DESC
+            ) AS rn
+          FROM src
+        )
+        SELECT mandt, vbeln, posnr, parvw, kunnr, recordstamp, operation_flag
+        FROM dedup WHERE rn = 1;
+
+        DELETE FROM cdc_vbpa
+        WHERE EXISTS (
+          SELECT 1 FROM delta_vbpa s
+          WHERE cdc_vbpa.mandt = s.mandt AND cdc_vbpa.vbeln = s.vbeln
+            AND cdc_vbpa.posnr = s.posnr AND cdc_vbpa.parvw = s.parvw
+            AND s.operation_flag = 'D'
+        );
+        UPDATE cdc_vbpa
+        SET kunnr = (
+              SELECT s.kunnr FROM delta_vbpa s
+              WHERE cdc_vbpa.mandt = s.mandt AND cdc_vbpa.vbeln = s.vbeln
+                AND cdc_vbpa.posnr = s.posnr AND cdc_vbpa.parvw = s.parvw
+            ),
+            recordstamp = (
+              SELECT s.recordstamp FROM delta_vbpa s
+              WHERE cdc_vbpa.mandt = s.mandt AND cdc_vbpa.vbeln = s.vbeln
+                AND cdc_vbpa.posnr = s.posnr AND cdc_vbpa.parvw = s.parvw
+            )
+        WHERE EXISTS (
+          SELECT 1 FROM delta_vbpa s
+          WHERE cdc_vbpa.mandt = s.mandt AND cdc_vbpa.vbeln = s.vbeln
+            AND cdc_vbpa.posnr = s.posnr AND cdc_vbpa.parvw = s.parvw
+            AND s.operation_flag != 'D'
+        );
+        """
+    )
+    after_delta = [dict(r) for r in conn.execute("SELECT * FROM cdc_vbpa").fetchall()]
+    assert len(after_delta) == 1
+    assert after_delta[0]["kunnr"] == "K_DELTA"
+
+    repo_root = pathlib.Path(__file__).parents[5]
+    for rel_path in (
+        "src/data_modules/cortex/sap/products/currency_conversion/definitions/exchange_rates.js",
+        "src/data_modules/cortex_v6_compatibility/sap/products/master_data/definitions/currency_conversion.js",
+        "src/data_modules/cortex_v6_compatibility/includes/cortex_v6_compatibility_currency.js",
+        "src/data_modules/cortex_v6_compatibility/includes/cortex_v6_compatibility_receivables.js",
+        "src/data_modules/cortex_v6_compatibility/sap/products/master_data/definitions/fiscal_date_dim.js",
+    ):
+        text = (repo_root / rel_path).read_text(encoding="utf-8")
+        assert "SAFE_CAST" in text, rel_path
+        assert "SAFE.PARSE_DATE" in text, rel_path
+        if not rel_path.endswith("fiscal_date_dim.js"):
+            assert "TRIM(CAST(" in text, rel_path
+
+    def _safe_int(val: str | None) -> int | None:
+        if val is None:
+            return None
+        s = val.strip()
+        if not s:
+            return None
+        try:
+            return int(s)
+        except ValueError:
+            return None
+
+    def _safe_parse_yyyymmdd(val: str | None) -> str | None:
+        if not val:
+            return None
+        try:
+            return dt.datetime.strptime(val, "%Y%m%d").date().isoformat()
+        except ValueError:
+            return None
+
+    def _safe_parse_iso_date(val: str | None) -> str | None:
+        if not val:
+            return None
+        try:
+            return dt.date.fromisoformat(val).isoformat()
+        except ValueError:
+            return None
+
+    conn.create_function("SAFE_CAST_INT", 1, _safe_int)
+    conn.create_function("SAFE_PARSE_YYYYMMDD", 1, _safe_parse_yyyymmdd)
+    conn.create_function("SAFE_PARSE_ISO_DATE", 1, _safe_parse_iso_date)
+
+    conn.executescript(
+        """
+        CREATE TABLE tcurr (gdatu TEXT);
+        INSERT INTO tcurr VALUES (''), ('   '), ('00000000'), ('NULL'), ('79759884');
+        CREATE TABLE t009b (bdatj TEXT, bumon TEXT, butag TEXT, reljr TEXT);
+        INSERT INTO t009b VALUES
+          ('', '', '', ''),
+          ('0000', '00', '00', '+0'),
+          ('2025', '02', '15', '-1');
+        """
+    )
+    gdatu_rows = conn.execute(
+        "SELECT gdatu, SAFE_PARSE_YYYYMMDD(CAST(99999999 - SAFE_CAST_INT(gdatu) AS TEXT)) AS dt "
+        "FROM tcurr"
+    ).fetchall()
+    assert [r["dt"] for r in gdatu_rows] == [None, None, None, None, "2024-01-15"]
+
+    t009b_rows = conn.execute(
+        """
+        SELECT
+          (SAFE_CAST_INT(bdatj) + SAFE_CAST_INT(reljr)) AS fy,
+          SAFE_PARSE_ISO_DATE(
+            printf('%04d-%02d-%02d',
+                   SAFE_CAST_INT(bdatj), SAFE_CAST_INT(bumon), SAFE_CAST_INT(butag))
+          ) AS end_dt
+        FROM t009b
+        """
+    ).fetchall()
+    assert [(r["fy"], r["end_dt"]) for r in t009b_rows] == [
+        (None, None),
+        (0, None),
+        (2024, "2025-02-15"),
+    ]
+
+    # Verify intermediate invalid gdatu is filtered before LEAD so windows never overlap.
+    conn.executescript(
+        """
+        CREATE TABLE tcurr_win (gdatu TEXT, ukurs REAL);
+        INSERT INTO tcurr_win VALUES ('79769898', 1.08), ('79759999', 1.09), ('79759798', 1.12);
+        """
+    )
+    win_rows = conn.execute(
+        """
+        WITH parsed AS (
+          SELECT
+            SAFE_PARSE_YYYYMMDD(CAST(99999999 - SAFE_CAST_INT(gdatu) AS TEXT)) AS start_date,
+            ukurs
+          FROM tcurr_win
+        )
+        SELECT
+          start_date,
+          COALESCE(
+            date(LEAD(start_date) OVER (ORDER BY start_date ASC), '-1 day'),
+            '9999-12-31'
+          ) AS end_date
+        FROM parsed
+        WHERE start_date IS NOT NULL
+        ORDER BY start_date ASC
+        """
+    ).fetchall()
+    assert [(r["start_date"], r["end_date"]) for r in win_rows] == [
+        ("2023-01-01", "2024-01-31"),
+        ("2024-02-01", "9999-12-31"),
+    ]
+
+    # Verify blank reljr coalesces to 0 and invalid 00/00/000 rows are dropped before MIN windows.
+    conn.executescript(
+        """
+        CREATE TABLE t009b_win (bdatj TEXT, bumon TEXT, butag TEXT, poper TEXT, reljr TEXT);
+        INSERT INTO t009b_win VALUES
+          ('0000', '00', '00', '000', ''),
+          ('', '01', '31', '001', '');
+        """
+    )
+    fisc_rows = conn.execute(
+        """
+        WITH valid AS (
+          SELECT
+            COALESCE(NULLIF(TRIM(bdatj), ''), '0000') AS bdatj,
+            bumon, butag, poper,
+            COALESCE(SAFE_CAST_INT(reljr), 0) AS reljr
+          FROM t009b_win
+          WHERE SAFE_CAST_INT(bumon) BETWEEN 1 AND 12
+            AND SAFE_CAST_INT(butag) BETWEEN 1 AND 31
+            AND SAFE_CAST_INT(poper) > 0
+        )
+        SELECT bdatj, MIN(bumon) OVER () AS mb, 2025 + reljr AS fy
+        FROM valid
+        """
+    ).fetchall()
+    assert [(r["bdatj"], r["mb"], r["fy"]) for r in fisc_rows] == [("0000", "01", 2025)]

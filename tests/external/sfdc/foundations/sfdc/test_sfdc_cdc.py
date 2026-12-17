@@ -279,9 +279,10 @@ def test_generate_foundation_query_incremental():
     query = _run_node_script(script)
 
     assert "WHERE `SystemModstamp` >=" in query
-    assert "TIMESTAMP_SUB(" in query
-    assert "IFNULL(MAX(`SystemModstamp`), TIMESTAMP('1980-01-01 00:00:00+00'))" in query
-    assert "INTERVAL 10 MINUTE" in query
+    assert "IF(" in query
+    assert "MAX(`SystemModstamp`) IS NULL," in query
+    assert "TIMESTAMP('1980-01-01 00:00:00+00')," in query
+    assert "TIMESTAMP_SUB(MAX(`SystemModstamp`), INTERVAL 10 MINUTE)" in query
     assert "FROM `my-project.sfdc_foundation.account`" in query
     assert "_dataform_row_number = 1" in query
 
@@ -311,8 +312,10 @@ def test_generate_foundation_query_custom_watermark_and_lookback():
 
     assert "ORDER BY `CreatedDate` DESC" in query
     assert "WHERE `CreatedDate` >=" in query
-    assert "IFNULL(MAX(`CreatedDate`), TIMESTAMP('1970-01-01 00:00:00+00'))" in query
-    assert "INTERVAL 15 MINUTE" in query
+    assert "IF(" in query
+    assert "MAX(`CreatedDate`) IS NULL," in query
+    assert "TIMESTAMP('1970-01-01 00:00:00+00')," in query
+    assert "TIMESTAMP_SUB(MAX(`CreatedDate`), INTERVAL 15 MINUTE)" in query
 
 
 def test_generate_foundation_query_non_cdc():

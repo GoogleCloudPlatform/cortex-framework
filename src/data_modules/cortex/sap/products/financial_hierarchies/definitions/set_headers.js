@@ -66,7 +66,7 @@ LEFT JOIN
   ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 'setheadert')} AS text
   ON header.mandt = text.mandt
   AND header.setclass = text.setclass
-  AND header.subclass = text.subclass
+  AND COALESCE(header.subclass, '') = COALESCE(text.subclass, '')
   AND header.setname = text.setname
 ${sql_helper.buildDynamicWhere([
   incremental.getFilter(ctx, ["header", "text"])

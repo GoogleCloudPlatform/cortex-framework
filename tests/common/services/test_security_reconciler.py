@@ -939,7 +939,7 @@ def test_reconciler_deploy_always_foundation_adhoc_optout_external_rls_and_forbi
     mock_bq_mgr.get_client.return_value = mock_client
 
     with mock.patch(
-        "common.services.security_reconciler.extract_foundation_table_items",
+        "common.builders.foundation_table_filter.extract_foundation_table_items",
         return_value=[f_item_always, f_item_unneeded],
     ):
         updated = SecuritySchemaReconciler(bq_manager=mock_bq_mgr).reconcile_workspace_policy_tags(
@@ -960,7 +960,7 @@ def test_reconciler_deploy_always_foundation_adhoc_optout_external_rls_and_forbi
     )
     with (
         mock.patch(
-            "common.services.security_reconciler.extract_foundation_table_items",
+            "common.builders.foundation_table_filter.extract_foundation_table_items",
             return_value=[f_item_always],
         ),
         pytest.raises(CortexGcpError, match="rowAccessPolicies.list"),
@@ -1448,3 +1448,666 @@ def test_reconciler_wraps_get_table_list_rls_and_ddl_api_errors() -> None:
         assert msg_part in ddl_exc.value.message
         assert ddl_exc.value.hint is not None
         assert hint_part in ddl_exc.value.hint
+
+
+def test_reconciler_includes_assertion_retained_foundation_table_from_template_file(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Assertion-retained foundation tables via templateFile are reconciled consistently."""
+    import dataclasses
+    from types import MappingProxyType
+
+    import pydantic
+    import yaml
+
+    from common.builders.foundation_builder import FoundationBuilder
+    from common.schemas.table_settings_schema import (
+        BaseFoundationTableItem,
+        BaseFoundationTarget,
+    )
+    from common.services.builder_resolver import PluginOverrides
+    from common.services.workspace_resolver import WorkspaceResolver
+
+    class _Item(BaseFoundationTableItem[BaseFoundationTarget]):
+        source: dict[str, object]
+
+        @property
+        def resolved_source_table_name(self) -> str:
+            return str(self.source["tableName"])
+
+        @property
+        def resolved_target_table_name(self) -> str:
+            return self.target.table_name or self.resolved_source_table_name
+
+        @property
+        def match_names(self) -> frozenset[str]:
+            return frozenset(
+                n.lower()
+                for n in (self.resolved_source_table_name, self.resolved_target_table_name)
+                if n
+            )
+
+    class _Settings(pydantic.BaseModel):
+        common: list[_Item] = []
+
+        def get_table_items(self, version: str | None = None) -> list[_Item]:
+            del version
+            return list(self.common)
+
+        def get_enabled_tables(
+            self,
+            version: str | None = None,
+            *,
+            lowercase: bool = True,
+            include_source_aliases: bool = True,
+        ) -> set[str]:
+            del version
+            names: set[str] = set()
+            for item in self.common:
+                names.add(item.resolved_target_table_name)
+                if include_source_aliases:
+                    names.add(item.resolved_source_table_name)
+            return {n.lower() for n in names} if lowercase else names
+
+    class _FndBuilder(FoundationBuilder):
+        plugin_id = "reconcile_tpl_fnd"
+        table_settings_schema = _Settings
+
+        def prepare_metadata(self, node, tables_to_process, ctx, **kwargs):
+            del node, tables_to_process, ctx, kwargs
+            return None
+
+        def render_table_js(self, **kwargs):
+            del kwargs
+            return ""
+
+    ns_root = tmp_path / "rec_ns"
+    fnd_dir = ns_root / "foundations" / "erp_fnd"
+    (fnd_dir / "assertions").mkdir(parents=True, exist_ok=True)
+    (fnd_dir / "manifest.yaml").write_text(
+        yaml.safe_dump({"category": "foundation", "builder": "reconcile_tpl_fnd"}),
+        encoding="utf-8",
+    )
+    (fnd_dir / "assertions" / "check_parent.sql").write_text(
+        'SELECT * FROM ${self()} LEFT JOIN ${ref("z_parent")} ON 1=1 WHERE z_parent.id IS NULL',
+        encoding="utf-8",
+    )
+    (fnd_dir / "table_settings.default.yaml").write_text(
+        yaml.safe_dump(
+            {
+                "common": [
+                    {
+                        "source": {"tableName": "vbap"},
+                        "target": {
+                            "tableName": "vbap",
+                            "assertions": {
+                                "customRules": [
+                                    {"name": "tpl_fk", "templateFile": "check_parent.sql"}
+                                ]
+                            },
+                        },
+                    },
+                    {
+                        "source": {"tableName": "z_parent"},
+                        "target": {
+                            "tableName": "z_parent",
+                            "security": {"columnTags": {"buyer_email": {"policyTag": "pii_email"}}},
+                        },
+                    },
+                    {
+                        "source": {"tableName": "unused_tbl"},
+                        "target": {
+                            "tableName": "unused_tbl",
+                            "security": {"columnTags": {"net_amount": {"policyTag": "fin_amount"}}},
+                        },
+                    },
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    prod_dir = ns_root / "products" / "orders_p"
+    prod_dir.mkdir(parents=True, exist_ok=True)
+    (prod_dir / "manifest.yaml").write_text(
+        yaml.safe_dump(
+            {
+                "category": "source_aligned_product",
+                "builder": "flat_product",
+                "dependencies": {
+                    "erp": {
+                        "modulePath": "rec_ns.foundations.erp_fnd",
+                        "tables": ["vbap"],
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    cfg = GlobalConfig.model_validate(
+        {
+            "data": {
+                "bigQueryLocation": "US",
+                "namespaces": [{"name": "rec_ns", "path": str(ns_root)}],
+                "datasets": [
+                    {"id": "raw", "projectId": "proj-raw", "datasetId": "ds_raw"},
+                    {"id": "cdc", "projectId": "proj-tgt", "datasetId": "ds_cdc"},
+                    {"id": "prd", "projectId": "proj-tgt", "datasetId": "ds_prd"},
+                ],
+                "security": {
+                    "enabled": True,
+                    "policyTags": {"pii_email": TAG_PII, "fin_amount": TAG_FIN},
+                },
+                "modules": {
+                    "foundations": [
+                        {
+                            "moduleId": "fnd_erp",
+                            "modulePath": "rec_ns.foundations.erp_fnd",
+                            "dataSourceId": "raw",
+                            "dataTargetId": "cdc",
+                        }
+                    ],
+                    "products": [
+                        {
+                            "moduleId": "mod_orders",
+                            "modulePath": "rec_ns.products.orders_p",
+                            "dataTargetId": "prd",
+                            "dependencyBindings": {"erp": "fnd_erp"},
+                        }
+                    ],
+                },
+            }
+        }
+    )
+
+    ws = WorkspaceResolver.resolve(
+        cfg,
+        config_dir=tmp_path,
+        plugins=PluginOverrides(builders=MappingProxyType({"reconcile_tpl_fnd": _FndBuilder})),
+    )
+    assert not ws.resolution_errors, ws.resolution_errors
+
+    # Exercise both WorkspaceResolver-populated active_table_items and unexpanded fallback path
+    f_unexpanded = dataclasses.replace(ws.foundations[0], required_tables=frozenset({"vbap"}))
+    assert f_unexpanded.active_table_items is None
+    ws_unexpanded = dataclasses.replace(ws, foundations=(f_unexpanded,))
+
+    for test_ws in (ws, ws_unexpanded):
+        t_vbap = bigquery.Table("proj-tgt.ds_cdc.vbap")
+        t_vbap.schema = [bigquery.SchemaField("vbeln", "STRING")]
+        t_parent = bigquery.Table("proj-tgt.ds_cdc.z_parent")
+        t_parent.schema = [bigquery.SchemaField("buyer_email", "STRING")]
+        tables_by_ref = {
+            "proj-tgt.ds_cdc.vbap": t_vbap,
+            "proj-tgt.ds_cdc.z_parent": t_parent,
+        }
+        mock_client = mock.MagicMock()
+        mock_client.get_table.side_effect = lambda ref, m=tables_by_ref: m[ref]
+        mock_client._connection.api_request.return_value = {}
+        mock_bq_mgr = mock.MagicMock()
+        mock_bq_mgr.get_client.return_value = mock_client
+
+        patched = SecuritySchemaReconciler(bq_manager=mock_bq_mgr).reconcile_workspace_policy_tags(
+            test_ws
+        )
+
+        assert patched == 1
+        inspected_refs = [c.args[0] for c in mock_client.get_table.call_args_list]
+        assert "proj-tgt.ds_cdc.z_parent" in inspected_refs
+        assert "proj-tgt.ds_cdc.unused_tbl" not in inspected_refs
+        assert t_parent.schema[0].to_api_repr()["policyTags"] == {"names": [TAG_PII]}
+
+
+def test_reconciler_skips_custom_default_view_product_builder_tables(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Product builders whose default_materialization_type is VIEW skip implicit views."""
+    import dataclasses
+    from types import MappingProxyType
+    from typing import ClassVar
+
+    import yaml
+
+    from common.builders.flat_product_builder import FlatProductBuilder
+    from common.services.builder_resolver import PluginOverrides
+    from common.services.workspace_resolver import WorkspaceResolver
+
+    class _ViewDefaultProductBuilder(FlatProductBuilder):
+        plugin_id = "view_default_sec_prod"
+        default_materialization_type: ClassVar[MaterializationType | None] = (
+            MaterializationType.VIEW
+        )
+
+    ns_root = tmp_path / "view_sec_ns"
+    mod_dir = ns_root / "products" / "reporting"
+    mod_dir.mkdir(parents=True, exist_ok=True)
+    (mod_dir / "manifest.yaml").write_text(
+        yaml.safe_dump({"category": "consumption_product", "builder": "view_default_sec_prod"}),
+        encoding="utf-8",
+    )
+
+    cfg = GlobalConfig.model_validate(
+        {
+            "data": {
+                "bigQueryLocation": "US",
+                "namespaces": [{"name": "view_sec_ns", "path": str(ns_root)}],
+                "datasets": [{"id": "ds_tgt", "projectId": "proj-tgt", "datasetId": "ds_tgt"}],
+                "security": {
+                    "enabled": True,
+                    "policyTags": {"pii_email": TAG_PII},
+                    "domainRules": [
+                        {
+                            "name": "cls_all",
+                            "moduleIds": ["mod_reporting"],
+                            "columnTags": [
+                                {"matchExact": ["buyer_email"], "policyTag": "pii_email"}
+                            ],
+                        }
+                    ],
+                },
+                "modules": {
+                    "products": [
+                        {
+                            "moduleId": "mod_reporting",
+                            "modulePath": "view_sec_ns.products.reporting",
+                            "dataTargetId": "ds_tgt",
+                            "inlineTableSettings": {
+                                "implicit_view": {"enabled": True},
+                                "renamed_view": {
+                                    "enabled": True,
+                                    "tableName": "pub_renamed_view",
+                                },
+                                "explicit_table": {
+                                    "enabled": True,
+                                    "materializationType": "table",
+                                },
+                            },
+                        }
+                    ]
+                },
+            }
+        }
+    )
+
+    ws = WorkspaceResolver.resolve(
+        cfg,
+        config_dir=tmp_path,
+        plugins=PluginOverrides(
+            builders=MappingProxyType({"view_default_sec_prod": _ViewDefaultProductBuilder})
+        ),
+    )
+    assert not ws.resolution_errors, ws.resolution_errors
+
+    # Also test fallback when table_materializations is empty on a manually constructed node
+    p_no_map = dataclasses.replace(ws.products[0], table_materializations={})
+    ws_no_map = dataclasses.replace(ws, products=(p_no_map,))
+
+    for test_ws in (ws, ws_no_map):
+        live_tbl = bigquery.Table("proj-tgt.ds_tgt.explicit_table")
+        live_tbl.schema = [bigquery.SchemaField("buyer_email", "STRING")]
+        mock_client = mock.MagicMock()
+        mock_client.get_table.return_value = live_tbl
+        mock_client._connection.api_request.return_value = {}
+        mock_bq_mgr = mock.MagicMock()
+        mock_bq_mgr.get_client.return_value = mock_client
+
+        patched = SecuritySchemaReconciler(bq_manager=mock_bq_mgr).reconcile_workspace_policy_tags(
+            test_ws
+        )
+
+        assert patched == 1
+        assert [c.args[0] for c in mock_client.get_table.call_args_list] == [
+            "proj-tgt.ds_tgt.explicit_table"
+        ]
+        assert live_tbl.schema[0].to_api_repr()["policyTags"] == {"names": [TAG_PII]}
+
+
+def test_reconciler_isolates_per_table_api_errors_and_raises_consolidated_error(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Per-table Forbidden/API errors continue patching remaining tables; auth errors fail fast."""
+    global_cfg = _make_security_global_config(security_enabled=True)
+    p_node = mock.MagicMock()
+    p_node.enabled = True
+    p_node.module_id = "mod_orders"
+    p_node.module_path = "cortex.generic.products.orders"
+    p_node.config = global_cfg.data.modules.products[0]
+    p_node.target_dataset = global_cfg.data.datasets[0]
+    p_node.effective_table_settings = {
+        "orders_forbidden_get": ProductTableItem(materializationType=MaterializationType.TABLE),
+        "orders_cls_api_err": ProductTableItem(materializationType=MaterializationType.TABLE),
+        "orders_rls_forbidden": ProductTableItem(materializationType=MaterializationType.TABLE),
+        "orders_ok": ProductTableItem(materializationType=MaterializationType.TABLE),
+    }
+
+    workspace = mock.MagicMock()
+    workspace.global_config = global_cfg
+    workspace.catalogs = ()
+    workspace.foundations = ()
+    workspace.products = (p_node,)
+
+    t_cls_err = bigquery.Table("proj-tgt.ds_tgt.orders_cls_api_err")
+    t_cls_err.schema = [bigquery.SchemaField("buyer_email", "STRING")]
+    t_rls_err = bigquery.Table("proj-tgt.ds_tgt.orders_rls_forbidden")
+    t_rls_err.schema = [bigquery.SchemaField("order_id", "STRING")]
+    t_ok = bigquery.Table("proj-tgt.ds_tgt.orders_ok")
+    t_ok.schema = [bigquery.SchemaField("buyer_email", "STRING")]
+
+    def get_table_side_effect(ref: str) -> bigquery.Table:
+        if ref.endswith(".orders_forbidden_get"):
+            raise api_exceptions.Forbidden("Access Denied: missing bigquery.tables.get")
+        if ref.endswith(".orders_cls_api_err"):
+            return t_cls_err
+        if ref.endswith(".orders_rls_forbidden"):
+            return t_rls_err
+        return t_ok
+
+    def update_table_side_effect(table: bigquery.Table, fields: list[str]) -> bigquery.Table:
+        del fields
+        if table is t_cls_err:
+            raise api_exceptions.InternalServerError("Transient 500 during tables.patch")
+        return table
+
+    def api_request_side_effect(*, method: str, path: str, query_params: dict[str, str]) -> dict:
+        del method, query_params
+        if path.endswith("/tables/orders_rls_forbidden/rowAccessPolicies"):
+            raise api_exceptions.Forbidden("Access Denied: missing bigquery.rowAccessPolicies.list")
+        return {}
+
+    mock_client = mock.MagicMock()
+    mock_client.get_table.side_effect = get_table_side_effect
+    mock_client.update_table.side_effect = update_table_side_effect
+    mock_client._connection.api_request.side_effect = api_request_side_effect
+    mock_bq_mgr = mock.MagicMock()
+    mock_bq_mgr.get_client.return_value = mock_client
+
+    with (
+        caplog.at_level(logging.ERROR, logger="common.services.security_reconciler"),
+        pytest.raises(CortexGcpError) as exc_info,
+    ):
+        SecuritySchemaReconciler(bq_manager=mock_bq_mgr).reconcile_workspace_policy_tags(workspace)
+
+    # Remaining governed table 'orders_ok' was still patched despite earlier failures
+    assert t_ok.schema[0].to_api_repr()["policyTags"] == {"names": [TAG_PII]}
+    assert mock_client.get_table.call_count == 4
+    assert any(call.args[0] is t_ok for call in mock_client.update_table.call_args_list)
+
+    # Consolidated error summarizes succeeded/patched vs failed tables and preserves hints
+    err = exc_info.value
+    assert "3 table(s)" in err.message
+    assert "1 succeeded, 1 patched" in err.message
+    assert "proj-tgt.ds_tgt.orders_forbidden_get" in err.message
+    assert "proj-tgt.ds_tgt.orders_cls_api_err" in err.message
+    assert "proj-tgt.ds_tgt.orders_rls_forbidden" in err.message
+    assert err.hint is not None
+    assert "bigquery.tables.get" in err.hint
+    assert "bigquery.rowAccessPolicies.list" in err.hint
+    error_logs = [r.message for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(error_logs) == 3
+
+    # Authentication errors remain fail-fast and do not attempt subsequent tables
+    auth_err = auth_exceptions.RefreshError("Expired ADC token")
+    client_auth = mock.MagicMock()
+    client_auth.get_table.side_effect = [auth_err, t_ok]
+    bq_auth = mock.MagicMock()
+    bq_auth.get_client.return_value = client_auth
+    with pytest.raises(CortexGcpError) as auth_exc:
+        SecuritySchemaReconciler(bq_manager=bq_auth).reconcile_workspace_policy_tags(workspace)
+    assert auth_exc.value.__cause__ is auth_err
+    assert client_auth.get_table.call_count == 1
+
+    # Unauthorized during CLS tables.patch also fails fast without continuing to later tables
+    unauth_err = api_exceptions.Unauthorized("401 Invalid credentials")
+    t_first = bigquery.Table("proj-tgt.ds_tgt.orders_forbidden_get")
+    t_first.schema = [bigquery.SchemaField("buyer_email", "STRING")]
+    client_unauth = mock.MagicMock()
+    client_unauth.get_table.side_effect = [t_first, t_ok]
+    client_unauth.update_table.side_effect = unauth_err
+    bq_unauth = mock.MagicMock()
+    bq_unauth.get_client.return_value = client_unauth
+    with pytest.raises(CortexGcpError) as unauth_exc:
+        SecuritySchemaReconciler(bq_manager=bq_unauth).reconcile_workspace_policy_tags(workspace)
+    assert unauth_exc.value.__cause__ is unauth_err
+    assert client_unauth.get_table.call_count == 1
+
+
+def test_reconciler_preserves_prior_failed_tables_when_later_table_aborts() -> None:
+    """Prior per-table failures are preserved when a later table raises an aborting error."""
+    from common.errors import CortexConfigError
+
+    global_cfg = _make_security_global_config(security_enabled=True)
+    p_node = mock.MagicMock()
+    p_node.enabled = True
+    p_node.module_id = "mod_orders"
+    p_node.module_path = "cortex.generic.products.orders"
+    p_node.config = global_cfg.data.modules.products[0]
+    p_node.target_dataset = global_cfg.data.datasets[0]
+    p_node.effective_table_settings = {
+        "orders_forbidden": ProductTableItem(materializationType=MaterializationType.TABLE),
+        "orders_ok": ProductTableItem(materializationType=MaterializationType.TABLE),
+        "orders_bad_cfg": ProductTableItem(materializationType=MaterializationType.TABLE),
+    }
+
+    workspace = mock.MagicMock()
+    workspace.global_config = global_cfg
+    workspace.catalogs = ()
+    workspace.foundations = ()
+    workspace.products = (p_node,)
+
+    t_ok = bigquery.Table("proj-tgt.ds_tgt.orders_ok")
+    t_ok.schema = [bigquery.SchemaField("buyer_email", "STRING")]
+    t_bad_cfg = bigquery.Table("proj-tgt.ds_tgt.orders_bad_cfg")
+    t_bad_cfg.schema = [bigquery.SchemaField("buyer_email", "STRING")]
+
+    def get_table_cfg_case(ref: str) -> bigquery.Table:
+        if ref.endswith(".orders_forbidden"):
+            raise api_exceptions.Forbidden("Access Denied: missing bigquery.tables.get")
+        if ref.endswith(".orders_ok"):
+            return t_ok
+        return t_bad_cfg
+
+    mock_client = mock.MagicMock()
+    mock_client.get_table.side_effect = get_table_cfg_case
+    mock_client._connection.api_request.return_value = {}
+    mock_bq_mgr = mock.MagicMock()
+    mock_bq_mgr.get_client.return_value = mock_client
+
+    orig_cfg_err = CortexConfigError(
+        "Invalid policy expression on orders_bad_cfg",
+        hint="Fix the security policy expression.",
+    )
+    real_resolve = __import__(
+        "common.services.security_reconciler", fromlist=["resolve_table_security"]
+    ).resolve_table_security
+
+    def resolve_side_effect(**kwargs: object) -> object:
+        if kwargs.get("table_name") == "orders_bad_cfg":
+            raise orig_cfg_err
+        return real_resolve(**kwargs)
+
+    with (
+        mock.patch(
+            "common.services.security_reconciler.resolve_table_security",
+            side_effect=resolve_side_effect,
+        ),
+        pytest.raises(CortexConfigError) as cfg_exc,
+    ):
+        SecuritySchemaReconciler(bq_manager=mock_bq_mgr).reconcile_workspace_policy_tags(workspace)
+
+    assert cfg_exc.value.__cause__ is orig_cfg_err
+    assert "proj-tgt.ds_tgt.orders_forbidden" in cfg_exc.value.message
+    assert "proj-tgt.ds_tgt.orders_bad_cfg" in cfg_exc.value.message
+    assert "1 succeeded, 1 patched" in cfg_exc.value.message
+    assert cfg_exc.value.hint is not None
+    assert "bigquery.tables.get" in cfg_exc.value.hint
+    assert "Fix the security policy expression." in cfg_exc.value.hint
+
+    # Prior Forbidden failure is also preserved when a later table fails with an auth error
+    auth_err = auth_exceptions.RefreshError("Expired ADC token")
+    client_mixed_auth = mock.MagicMock()
+    client_mixed_auth.get_table.side_effect = [
+        api_exceptions.Forbidden("Access Denied: missing bigquery.tables.get"),
+        auth_err,
+        t_bad_cfg,
+    ]
+    bq_mixed_auth = mock.MagicMock()
+    bq_mixed_auth.get_client.return_value = client_mixed_auth
+    with pytest.raises(CortexGcpError) as mixed_auth_exc:
+        SecuritySchemaReconciler(bq_manager=bq_mixed_auth).reconcile_workspace_policy_tags(
+            workspace
+        )
+    assert client_mixed_auth.get_table.call_count == 2
+    assert "proj-tgt.ds_tgt.orders_forbidden" in mixed_auth_exc.value.message
+    assert "proj-tgt.ds_tgt.orders_ok" in mixed_auth_exc.value.message
+    assert mixed_auth_exc.value.hint is not None
+    assert "bigquery.tables.get" in mixed_auth_exc.value.hint
+    assert "gcloud auth application-default login" in mixed_auth_exc.value.hint
+
+    # When no prior table failed, a standalone CortexConfigError propagates unchanged
+    p_single = mock.MagicMock()
+    p_single.enabled = True
+    p_single.module_id = "mod_orders"
+    p_single.module_path = "cortex.generic.products.orders"
+    p_single.config = global_cfg.data.modules.products[0]
+    p_single.target_dataset = global_cfg.data.datasets[0]
+    p_single.effective_table_settings = {
+        "orders_bad_cfg": ProductTableItem(materializationType=MaterializationType.TABLE),
+    }
+    ws_single = mock.MagicMock()
+    ws_single.global_config = global_cfg
+    ws_single.catalogs = ()
+    ws_single.foundations = ()
+    ws_single.products = (p_single,)
+    client_single = mock.MagicMock()
+    client_single.get_table.return_value = t_bad_cfg
+    bq_single = mock.MagicMock()
+    bq_single.get_client.return_value = client_single
+    with (
+        mock.patch(
+            "common.services.security_reconciler.resolve_table_security",
+            side_effect=orig_cfg_err,
+        ),
+        pytest.raises(CortexConfigError) as single_cfg_exc,
+    ):
+        SecuritySchemaReconciler(bq_manager=bq_single).reconcile_workspace_policy_tags(ws_single)
+    assert single_cfg_exc.value is orig_cfg_err
+
+
+def test_reconciler_reports_partial_cls_patch_when_rls_fails(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """When CLS policy tags are patched before RLS fails, errors note the partial update."""
+    global_cfg = _make_security_global_config(security_enabled=True)
+    p_single = mock.MagicMock()
+    p_single.enabled = True
+    p_single.module_id = "mod_orders"
+    p_single.module_path = "cortex.generic.products.orders"
+    p_single.config = global_cfg.data.modules.products[0]
+    p_single.target_dataset = global_cfg.data.datasets[0]
+    p_single.effective_table_settings = {
+        "orders_partial": ProductTableItem(materializationType=MaterializationType.TABLE),
+    }
+    ws_single = mock.MagicMock()
+    ws_single.global_config = global_cfg
+    ws_single.catalogs = ()
+    ws_single.foundations = ()
+    ws_single.products = (p_single,)
+
+    # 1. Single-table CLS-succeeds-then-RLS-fails surfaces the partial patch instead of raw error
+    t_partial = bigquery.Table("proj-tgt.ds_tgt.orders_partial")
+    t_partial.schema = [bigquery.SchemaField("buyer_email", "STRING")]
+    client_single = mock.MagicMock()
+    client_single.get_table.return_value = t_partial
+    client_single.update_table.side_effect = lambda tbl, fields: tbl
+    client_single._connection.api_request.side_effect = api_exceptions.Forbidden(
+        "Access Denied: missing bigquery.rowAccessPolicies.list"
+    )
+    bq_single = mock.MagicMock()
+    bq_single.get_client.return_value = client_single
+
+    with (
+        caplog.at_level(logging.ERROR, logger="common.services.security_reconciler"),
+        pytest.raises(CortexGcpError) as single_exc,
+    ):
+        SecuritySchemaReconciler(bq_manager=bq_single).reconcile_workspace_policy_tags(ws_single)
+
+    assert t_partial.schema[0].to_api_repr()["policyTags"] == {"names": [TAG_PII]}
+    assert "0 succeeded, 0 patched, 1 partially patched" in single_exc.value.message
+    assert "CLS policy tags already patched; RLS reconciliation failed" in single_exc.value.message
+    assert "rowAccessPolicies.list" in single_exc.value.message
+    assert any("CLS policy tags already patched" in rec.message for rec in caplog.records)
+
+    # 2. Multi-table batch reports both fully patched and partially patched counts accurately
+    p_batch = mock.MagicMock()
+    p_batch.enabled = True
+    p_batch.module_id = "mod_orders"
+    p_batch.module_path = "cortex.generic.products.orders"
+    p_batch.config = global_cfg.data.modules.products[0]
+    p_batch.target_dataset = global_cfg.data.datasets[0]
+    p_batch.effective_table_settings = {
+        "orders_ok": ProductTableItem(materializationType=MaterializationType.TABLE),
+        "orders_partial": ProductTableItem(materializationType=MaterializationType.TABLE),
+    }
+    ws_batch = mock.MagicMock()
+    ws_batch.global_config = global_cfg
+    ws_batch.catalogs = ()
+    ws_batch.foundations = ()
+    ws_batch.products = (p_batch,)
+
+    t_ok = bigquery.Table("proj-tgt.ds_tgt.orders_ok")
+    t_ok.schema = [bigquery.SchemaField("buyer_email", "STRING")]
+    t_partial_2 = bigquery.Table("proj-tgt.ds_tgt.orders_partial")
+    t_partial_2.schema = [bigquery.SchemaField("buyer_email", "STRING")]
+    client_batch = mock.MagicMock()
+    client_batch.get_table.side_effect = [t_ok, t_partial_2]
+    client_batch.update_table.side_effect = lambda tbl, fields: tbl
+
+    def batch_api_req(*, method: str, path: str, query_params: dict[str, str]) -> dict[str, str]:
+        del method, query_params
+        if path.endswith("/tables/orders_partial/rowAccessPolicies"):
+            raise api_exceptions.Forbidden("Access Denied: missing bigquery.rowAccessPolicies.list")
+        return {}
+
+    client_batch._connection.api_request.side_effect = batch_api_req
+    bq_batch = mock.MagicMock()
+    bq_batch.get_client.return_value = client_batch
+
+    with pytest.raises(CortexGcpError) as batch_exc:
+        SecuritySchemaReconciler(bq_manager=bq_batch).reconcile_workspace_policy_tags(ws_batch)
+
+    assert "1 succeeded, 1 patched, 1 partially patched" in batch_exc.value.message
+    assert "CLS policy tags already patched; RLS reconciliation failed" in batch_exc.value.message
+
+    # 3. Single-table auth abort during RLS after CLS patch preserves the partial-patch note
+    t_auth = bigquery.Table("proj-tgt.ds_tgt.orders_partial")
+    t_auth.schema = [bigquery.SchemaField("buyer_email", "STRING")]
+    client_auth = mock.MagicMock()
+    client_auth.get_table.return_value = t_auth
+    client_auth.update_table.side_effect = lambda tbl, fields: tbl
+    client_auth._connection.api_request.side_effect = auth_exceptions.RefreshError("Expired token")
+    bq_auth = mock.MagicMock()
+    bq_auth.get_client.return_value = client_auth
+
+    with pytest.raises(CortexGcpError) as auth_exc:
+        SecuritySchemaReconciler(bq_manager=bq_auth).reconcile_workspace_policy_tags(ws_single)
+
+    assert "CLS policy tags already patched; RLS reconciliation failed" in auth_exc.value.message
+
+    # 4. Dry-run partial failure uses dry-run wording
+    t_dry = bigquery.Table("proj-tgt.ds_tgt.orders_partial")
+    t_dry.schema = [bigquery.SchemaField("buyer_email", "STRING")]
+    client_dry = mock.MagicMock()
+    client_dry.get_table.return_value = t_dry
+    client_dry._connection.api_request.side_effect = api_exceptions.Forbidden(
+        "Access Denied: missing bigquery.rowAccessPolicies.list"
+    )
+    bq_dry = mock.MagicMock()
+    bq_dry.get_client.return_value = client_dry
+
+    with pytest.raises(CortexGcpError) as dry_exc:
+        SecuritySchemaReconciler(bq_manager=bq_dry).reconcile_workspace_policy_tags(
+            ws_single, dry_run=True
+        )
+
+    assert "1 would be partially patched" in dry_exc.value.message
+    assert "CLS policy tags would be patched; RLS reconciliation failed" in dry_exc.value.message

@@ -53,8 +53,14 @@ WITH
       target_currency,
       COUNT(DISTINCT CASE WHEN effective_balance_side IN ('S', 'H') THEN effective_balance_side END) AS active_contra_side_count,
       COUNT(DISTINCT leaf_financial_statement_item_ergsl) AS active_leaf_item_count,
-      SUM(period_net_amount_in_local_currency) AS total_period_net_local,
-      SUM(cumulative_amount_in_local_currency) AS total_cumulative_local
+      CASE
+        WHEN COUNT(period_net_amount_in_local_currency) = COUNT(*)
+          THEN SUM(period_net_amount_in_local_currency)
+      END AS total_period_net_local,
+      CASE
+        WHEN COUNT(cumulative_amount_in_local_currency) = COUNT(*)
+          THEN SUM(cumulative_amount_in_local_currency)
+      END AS total_cumulative_local
     FROM leaf_rows
     GROUP BY
       client_mandt,
@@ -72,46 +78,23 @@ WITH
   account_period_reconciliation AS (
     SELECT
       aps.*,
-      LAG(aps.posting_period_poper) OVER (
-        PARTITION BY
-          aps.client_mandt,
-          aps.company_code_bukrs,
-          aps.chart_of_accounts_ktopl,
-          aps.financial_statement_version_versn,
-          aps.language_key_spras,
-          aps.ledger_rldnr,
-          aps.gl_account_number_saknr,
-          aps.fiscal_year_gjahr,
-          aps.target_currency
-        ORDER BY aps.posting_period_poper ASC
-      ) AS prev_posting_period_poper,
-      LAG(aps.active_leaf_item_count) OVER (
-        PARTITION BY
-          aps.client_mandt,
-          aps.company_code_bukrs,
-          aps.chart_of_accounts_ktopl,
-          aps.financial_statement_version_versn,
-          aps.language_key_spras,
-          aps.ledger_rldnr,
-          aps.gl_account_number_saknr,
-          aps.fiscal_year_gjahr,
-          aps.target_currency
-        ORDER BY aps.posting_period_poper ASC
-      ) AS prev_active_leaf_item_count,
-      LAG(aps.total_cumulative_local) OVER (
-        PARTITION BY
-          aps.client_mandt,
-          aps.company_code_bukrs,
-          aps.chart_of_accounts_ktopl,
-          aps.financial_statement_version_versn,
-          aps.language_key_spras,
-          aps.ledger_rldnr,
-          aps.gl_account_number_saknr,
-          aps.fiscal_year_gjahr,
-          aps.target_currency
-        ORDER BY aps.posting_period_poper ASC
-      ) AS prev_cumulative_local
+      LAG(aps.posting_period_poper) OVER account_periods AS prev_posting_period_poper,
+      LAG(aps.active_leaf_item_count) OVER account_periods AS prev_active_leaf_item_count,
+      LAG(aps.total_cumulative_local) OVER account_periods AS prev_cumulative_local
     FROM account_period_summary AS aps
+    WINDOW account_periods AS (
+      PARTITION BY
+        aps.client_mandt,
+        aps.company_code_bukrs,
+        aps.chart_of_accounts_ktopl,
+        aps.financial_statement_version_versn,
+        aps.language_key_spras,
+        aps.ledger_rldnr,
+        aps.gl_account_number_saknr,
+        aps.fiscal_year_gjahr,
+        aps.target_currency
+      ORDER BY aps.posting_period_poper ASC
+    )
   )
 
 SELECT
@@ -151,20 +134,27 @@ WHERE (
     OR r.cumulative_sign_multiplier NOT IN (1, -1)
   )
   OR (
-    r.cumulative_amount_in_local_currency IS NOT NULL
-    AND r.display_cumulative_amount_in_local_currency IS NOT NULL
-    AND ABS(
+    r.period_net_amount_in_local_currency IS NULL
+    OR r.cumulative_amount_in_local_currency IS NULL
+    OR r.display_cumulative_amount_in_local_currency IS NULL
+    OR ABS(
       r.display_cumulative_amount_in_local_currency
       - (r.cumulative_amount_in_local_currency * r.cumulative_sign_multiplier)
-    ) > 0.0001
+    ) > CAST(0.0001 AS NUMERIC)
   )
   OR (
-    r.cumulative_amount_in_target_currency IS NOT NULL
-    AND r.display_cumulative_amount_in_target_currency IS NOT NULL
-    AND ABS(
+    (
+      r.cumulative_amount_in_target_currency IS NULL
+      AND r.display_cumulative_amount_in_target_currency IS NOT NULL
+    )
+    OR (
+      r.cumulative_amount_in_target_currency IS NOT NULL
+      AND r.display_cumulative_amount_in_target_currency IS NULL
+    )
+    OR ABS(
       r.display_cumulative_amount_in_target_currency
       - (r.cumulative_amount_in_target_currency * r.cumulative_sign_multiplier)
-    ) > 0.0001
+    ) > CAST(0.0001 AS NUMERIC)
   )
   OR (
     apr.active_contra_side_count > 1
@@ -176,5 +166,5 @@ WHERE (
     AND ABS(
       (apr.total_cumulative_local - apr.prev_cumulative_local)
       - apr.total_period_net_local
-    ) > 0.0001
+    ) > CAST(0.0001 AS NUMERIC)
   )

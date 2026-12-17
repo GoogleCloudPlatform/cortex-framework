@@ -16,7 +16,8 @@
 
 /**
  * Shared SAP Finance (FI) reporting CTE builders for `financial_statements`
- * (`balance_sheet` and `profit_and_loss` across SAP ECC and SAP S/4HANA).
+ * (`balance_sheet` and `profit_and_loss`) and subledger insights
+ * (`accounts_payable_insights`) across SAP ECC and SAP S/4HANA.
  */
 
 const alpha = require("includes/alpha.js");
@@ -350,6 +351,364 @@ function buildFsvContraEvaluationCtes(ctx, moduleConfig, options = {}) {
   )`;
 }
 
+function requireNonEmptyStringOption(options, fieldName, callerName) {
+  const val = options[fieldName];
+  if (typeof val !== "string" || val.trim() === "") {
+    throw new Error(`${callerName} requires a non-empty string '${fieldName}'.`);
+  }
+  return val.trim();
+}
+
+/**
+ * Emits CTEs that map distinct subledger dates to `YYYYPPP` fiscal periods via `T009`/`T009B`.
+ *
+ * Designed for single invocation per query. Emits canonical `dedup_fiscal_year_variants` and
+ * `fiscal_calendar_map` CTEs expecting `client_mandt` and `company_code_bukrs` on `sourceCte`.
+ *
+ * @param {object} ctx Dataform query context.
+ * @param {object} moduleConfig Product module configuration with `sapGlobalSettings` and
+ *   `sapFiscalYearVariants` sources.
+ * @param {{sourceCte: string, dateColumns: string[]}} options Required `sourceCte` and `dateColumns`.
+ * @return {string} SQL CTE definitions.
+ */
+function buildSubledgerFiscalCalendarCtes(ctx, moduleConfig, options) {
+  const callerName = "buildSubledgerFiscalCalendarCtes";
+  if (!options || typeof options !== "object" || Array.isArray(options)) {
+    throw new Error(`${callerName} requires an options object with 'sourceCte' and 'dateColumns'.`);
+  }
+  const sourceCte = requireNonEmptyStringOption(options, "sourceCte", callerName);
+  if (
+    !Array.isArray(options.dateColumns) ||
+    options.dateColumns.length === 0 ||
+    options.dateColumns.some((col) => typeof col !== "string" || col.trim() === "")
+  ) {
+    throw new Error(
+      `${callerName} requires a non-empty array of non-empty strings 'dateColumns'.`
+    );
+  }
+  const dateColumns = options.dateColumns.map((col) => col.trim());
+
+  return `distinct_calendar_dates AS (
+    SELECT DISTINCT
+      src.client_mandt AS client_mandt,
+      NULLIF(TRIM(companies.fiscal_year_variant_periv), '') AS fiscal_year_variant_periv,
+      dt AS calendar_date
+    FROM ${sourceCte} AS src
+    INNER JOIN ${ctx.ref(moduleConfig.sources.sapGlobalSettings.datasetId, "company_codes")} AS companies
+      ON src.client_mandt = companies.client_mandt
+      AND src.company_code_bukrs = companies.company_code_bukrs,
+    UNNEST([${dateColumns.map((c) => `src.${c}`).join(", ")}]) AS dt
+    WHERE dt IS NOT NULL
+      AND NULLIF(TRIM(companies.fiscal_year_variant_periv), '') IS NOT NULL
+  ),
+
+  calendar_date_candidate_years AS (
+    SELECT
+      dcd.client_mandt,
+      dcd.fiscal_year_variant_periv,
+      dcd.calendar_date,
+      EXTRACT(YEAR FROM dcd.calendar_date) + year_offset AS candidate_calendar_year,
+      year_offset AS year_offset
+    FROM distinct_calendar_dates AS dcd,
+    UNNEST([0, 1]) AS year_offset
+    WHERE EXTRACT(YEAR FROM dcd.calendar_date) + year_offset BETWEEN 1 AND 9999
+  ),
+
+  dedup_fiscal_year_variants AS (
+    SELECT
+      client_mandt,
+      fiscal_year_variant_periv,
+      is_calendar_year,
+      is_year_dependent,
+      normal_periods_anzbp
+    FROM (
+      SELECT
+        client_mandt,
+        NULLIF(TRIM(fiscal_year_variant_periv), '') AS fiscal_year_variant_periv,
+        COALESCE(TRIM(CAST(calendar_year_xkale AS STRING)), '') = 'X' AS is_calendar_year,
+        COALESCE(TRIM(CAST(year_dependent_xjabh AS STRING)), '') = 'X' AS is_year_dependent,
+        COALESCE(
+          NULLIF(SAFE_CAST(TRIM(CAST(number_of_posting_periods_anzbp AS STRING)) AS INT64), 0),
+          12
+        ) AS normal_periods_anzbp,
+        ROW_NUMBER() OVER (
+          PARTITION BY client_mandt, NULLIF(TRIM(fiscal_year_variant_periv), '')
+          ORDER BY source_last_updated_at DESC
+        ) AS row_num
+      FROM ${ctx.ref(moduleConfig.sources.sapFiscalYearVariants.datasetId, "fiscal_year_variants")}
+      WHERE NULLIF(TRIM(fiscal_year_variant_periv), '') IS NOT NULL
+    )
+    WHERE row_num = 1
+  ),
+
+  normalized_fiscal_year_variant_periods AS (
+    SELECT
+      client_mandt,
+      NULLIF(TRIM(fiscal_year_variant_periv), '') AS fiscal_year_variant_periv,
+      COALESCE(SAFE_CAST(TRIM(CAST(year_bdatj AS STRING)) AS INT64), 0) AS year_bdatj_num,
+      SAFE_CAST(TRIM(CAST(calendar_month_bumon AS STRING)) AS INT64) AS cal_month,
+      SAFE_CAST(TRIM(CAST(calendar_day_butag AS STRING)) AS INT64) AS cal_day,
+      SAFE_CAST(TRIM(CAST(posting_period_poper AS STRING)) AS INT64) AS fiscal_period,
+      COALESCE(SAFE_CAST(TRIM(CAST(year_shift_reljr AS STRING)) AS INT64), 0) AS year_shift_reljr
+    FROM ${ctx.ref(moduleConfig.sources.sapFiscalYearVariants.datasetId, "fiscal_year_variant_periods")}
+    WHERE NULLIF(TRIM(fiscal_year_variant_periv), '') IS NOT NULL
+      AND SAFE_CAST(TRIM(CAST(calendar_month_bumon AS STRING)) AS INT64) BETWEEN 1 AND 12
+      AND SAFE_CAST(TRIM(CAST(calendar_day_butag AS STRING)) AS INT64) BETWEEN 1 AND 31
+      AND COALESCE(SAFE_CAST(TRIM(CAST(posting_period_poper AS STRING)) AS INT64), 0) > 0
+  ),
+
+  year_dependent_year_bounds AS (
+    SELECT
+      client_mandt,
+      fiscal_year_variant_periv,
+      year_bdatj_num AS calendar_year,
+      MAX(
+        DATE(
+          year_bdatj_num,
+          cal_month,
+          LEAST(cal_day, EXTRACT(DAY FROM LAST_DAY(DATE(year_bdatj_num, cal_month, 1))))
+        )
+      ) AS max_year_end_date
+    FROM normalized_fiscal_year_variant_periods
+    WHERE year_bdatj_num BETWEEN 1 AND 9999
+    GROUP BY client_mandt, fiscal_year_variant_periv, year_bdatj_num
+  ),
+
+  year_independent_variant_coverage AS (
+    SELECT
+      client_mandt,
+      fiscal_year_variant_periv,
+      COUNT(DISTINCT fiscal_period) AS configured_period_count
+    FROM normalized_fiscal_year_variant_periods
+    WHERE year_bdatj_num = 0
+    GROUP BY client_mandt, fiscal_year_variant_periv
+  ),
+
+  fiscal_calendar_candidates AS (
+    SELECT
+      cdy.client_mandt,
+      cdy.fiscal_year_variant_periv,
+      cdy.calendar_date,
+      cdy.candidate_calendar_year + p.year_shift_reljr AS fiscal_year,
+      p.fiscal_period,
+      DATE(
+        cdy.candidate_calendar_year,
+        p.cal_month,
+        LEAST(
+          p.cal_day,
+          EXTRACT(DAY FROM LAST_DAY(DATE(cdy.candidate_calendar_year, p.cal_month, 1)))
+        )
+      ) AS segment_end_date
+    FROM calendar_date_candidate_years AS cdy
+    LEFT JOIN dedup_fiscal_year_variants AS fyv
+      ON cdy.client_mandt = fyv.client_mandt
+      AND cdy.fiscal_year_variant_periv = fyv.fiscal_year_variant_periv
+    LEFT JOIN year_dependent_year_bounds AS curr_yr
+      ON cdy.client_mandt = curr_yr.client_mandt
+      AND cdy.fiscal_year_variant_periv = curr_yr.fiscal_year_variant_periv
+      AND EXTRACT(YEAR FROM cdy.calendar_date) = curr_yr.calendar_year
+    LEFT JOIN year_independent_variant_coverage AS cov
+      ON cdy.client_mandt = cov.client_mandt
+      AND cdy.fiscal_year_variant_periv = cov.fiscal_year_variant_periv
+    INNER JOIN normalized_fiscal_year_variant_periods AS p
+      ON cdy.client_mandt = p.client_mandt
+      AND cdy.fiscal_year_variant_periv = p.fiscal_year_variant_periv
+    WHERE NOT COALESCE(fyv.is_calendar_year, FALSE)
+      AND (
+        (
+          COALESCE(fyv.is_year_dependent, FALSE)
+          AND p.year_bdatj_num = cdy.candidate_calendar_year
+          AND (
+            cdy.year_offset = 0
+            OR (
+              cdy.year_offset = 1
+              AND curr_yr.max_year_end_date IS NOT NULL
+              AND cdy.calendar_date > curr_yr.max_year_end_date
+              AND DATE_DIFF(
+                DATE(
+                  cdy.candidate_calendar_year,
+                  p.cal_month,
+                  LEAST(
+                    p.cal_day,
+                    EXTRACT(DAY FROM LAST_DAY(DATE(cdy.candidate_calendar_year, p.cal_month, 1)))
+                  )
+                ),
+                curr_yr.max_year_end_date,
+                DAY
+              ) <= CASE WHEN COALESCE(fyv.normal_periods_anzbp, 12) >= 12 THEN 45 ELSE 95 END
+            )
+          )
+        )
+        OR (
+          NOT COALESCE(fyv.is_year_dependent, FALSE)
+          AND p.year_bdatj_num = 0
+          AND (
+            cdy.year_offset = 0
+            OR COALESCE(cov.configured_period_count, 0) >= COALESCE(fyv.normal_periods_anzbp, 12)
+          )
+        )
+      )
+  ),
+
+  fiscal_calendar_map AS (
+    SELECT
+      client_mandt,
+      fiscal_year_variant_periv,
+      calendar_date,
+      resolved_fiscal_year_period
+    FROM (
+      SELECT
+        dcd.client_mandt,
+        dcd.fiscal_year_variant_periv,
+        dcd.calendar_date,
+        CASE
+          WHEN COALESCE(fyv.is_calendar_year, FALSE)
+            THEN FORMAT_DATE('%Y0%m', dcd.calendar_date)
+          WHEN cand.fiscal_period IS NOT NULL
+            AND cand.fiscal_year BETWEEN 1 AND 9999
+            THEN CONCAT(
+              LPAD(CAST(cand.fiscal_year AS STRING), 4, '0'),
+              LPAD(CAST(cand.fiscal_period AS STRING), 3, '0')
+            )
+          ELSE CAST(NULL AS STRING)
+        END AS resolved_fiscal_year_period,
+        ROW_NUMBER() OVER (
+          PARTITION BY dcd.client_mandt, dcd.fiscal_year_variant_periv, dcd.calendar_date
+          ORDER BY
+            CASE WHEN cand.fiscal_period IS NULL THEN 1 ELSE 0 END ASC,
+            cand.segment_end_date ASC,
+            cand.fiscal_year ASC,
+            cand.fiscal_period ASC
+        ) AS row_num
+      FROM distinct_calendar_dates AS dcd
+      LEFT JOIN dedup_fiscal_year_variants AS fyv
+        ON dcd.client_mandt = fyv.client_mandt
+        AND dcd.fiscal_year_variant_periv = fyv.fiscal_year_variant_periv
+      LEFT JOIN fiscal_calendar_candidates AS cand
+        ON NOT COALESCE(fyv.is_calendar_year, FALSE)
+        AND dcd.client_mandt = cand.client_mandt
+        AND dcd.fiscal_year_variant_periv = cand.fiscal_year_variant_periv
+        AND dcd.calendar_date = cand.calendar_date
+        AND cand.segment_end_date >= dcd.calendar_date
+    )
+    WHERE row_num = 1
+      AND resolved_fiscal_year_period IS NOT NULL
+  )`;
+}
+
+/**
+ * Emits 3 flat sibling CTEs resolving posting/clearing `YYYYPPP` periods and 4+3 slices.
+ *
+ * Designed for single invocation per query after `buildSubledgerFiscalCalendarCtes`. Requires
+ * canonical columns on `sourceCte`: `client_mandt`, `fiscal_year_variant_periv`,
+ * `stamped_fiscal_year_period`, `stamped_clearing_fiscal_year_period`, `posting_date_budat`,
+ * `clearing_date_augdt`, and `${clearingEligibleColumn}`.
+ *
+ * @param {{sourceCte: string, outputCte: string, clearingEligibleColumn: string}} options
+ *   Required CTE and eligibility boolean column names.
+ * @return {string} SQL CTE definitions ending in `${outputCte}`.
+ */
+function buildSubledgerPeriodResolutionCtes(options) {
+  const callerName = "buildSubledgerPeriodResolutionCtes";
+  if (!options || typeof options !== "object" || Array.isArray(options)) {
+    throw new Error(
+      `${callerName} requires an options object with 'sourceCte', 'outputCte', and 'clearingEligibleColumn'.`
+    );
+  }
+  const sourceCte = requireNonEmptyStringOption(options, "sourceCte", callerName);
+  const outputCte = requireNonEmptyStringOption(options, "outputCte", callerName);
+  const clearingEligibleColumn = requireNonEmptyStringOption(
+    options,
+    "clearingEligibleColumn",
+    callerName
+  );
+
+  return `${outputCte}_raw_periods AS (
+    SELECT
+      src.*,
+      COALESCE(
+        src.stamped_fiscal_year_period,
+        posting_fcm.resolved_fiscal_year_period,
+        CASE
+          WHEN company_fyv.fiscal_year_variant_periv IS NULL
+            THEN FORMAT_DATE('%Y0%m', src.posting_date_budat)
+          ELSE CAST(NULL AS STRING)
+        END
+      ) AS raw_posting_fiscal_year_period,
+      CASE
+        WHEN src.${clearingEligibleColumn}
+          THEN COALESCE(
+            src.stamped_clearing_fiscal_year_period,
+            clearing_fcm.resolved_fiscal_year_period,
+            CASE
+              WHEN company_fyv.fiscal_year_variant_periv IS NULL
+                THEN FORMAT_DATE('%Y0%m', src.clearing_date_augdt)
+              ELSE CAST(NULL AS STRING)
+            END
+          )
+        ELSE CAST(NULL AS STRING)
+      END AS raw_clearing_fiscal_year_period
+    FROM ${sourceCte} AS src
+    LEFT JOIN dedup_fiscal_year_variants AS company_fyv
+      ON src.client_mandt = company_fyv.client_mandt
+      AND NULLIF(TRIM(src.fiscal_year_variant_periv), '') = company_fyv.fiscal_year_variant_periv
+    LEFT JOIN fiscal_calendar_map AS posting_fcm
+      ON src.client_mandt = posting_fcm.client_mandt
+      AND NULLIF(TRIM(src.fiscal_year_variant_periv), '') = posting_fcm.fiscal_year_variant_periv
+      AND src.posting_date_budat = posting_fcm.calendar_date
+    LEFT JOIN fiscal_calendar_map AS clearing_fcm
+      ON src.client_mandt = clearing_fcm.client_mandt
+      AND NULLIF(TRIM(src.fiscal_year_variant_periv), '') = clearing_fcm.fiscal_year_variant_periv
+      AND src.clearing_date_augdt = clearing_fcm.calendar_date
+  ),
+
+  ${outputCte}_clamped_periods AS (
+    SELECT
+      rp.* EXCEPT (
+        stamped_fiscal_year_period,
+        stamped_clearing_fiscal_year_period,
+        raw_posting_fiscal_year_period,
+        raw_clearing_fiscal_year_period
+      ),
+      rp.raw_posting_fiscal_year_period AS fiscal_year_period,
+      CASE
+        WHEN rp.raw_clearing_fiscal_year_period IS NOT NULL
+          AND rp.raw_posting_fiscal_year_period IS NOT NULL
+          AND rp.raw_clearing_fiscal_year_period < rp.raw_posting_fiscal_year_period
+          AND rp.clearing_date_augdt >= rp.posting_date_budat
+          THEN rp.raw_posting_fiscal_year_period
+        ELSE rp.raw_clearing_fiscal_year_period
+      END AS clearing_fiscal_year_period
+    FROM ${outputCte}_raw_periods AS rp
+  ),
+
+  ${outputCte} AS (
+    SELECT
+      cp.*,
+      CASE
+        WHEN cp.fiscal_year_period IS NOT NULL
+          THEN SUBSTR(cp.fiscal_year_period, 1, 4)
+        ELSE CAST(NULL AS STRING)
+      END AS posting_fiscal_year,
+      CASE
+        WHEN cp.fiscal_year_period IS NOT NULL
+          THEN SUBSTR(cp.fiscal_year_period, 5, 3)
+        ELSE CAST(NULL AS STRING)
+      END AS posting_fiscal_period,
+      CASE
+        WHEN cp.clearing_fiscal_year_period IS NOT NULL
+          THEN SUBSTR(cp.clearing_fiscal_year_period, 1, 4)
+        ELSE CAST(NULL AS STRING)
+      END AS clearing_fiscal_year,
+      CASE
+        WHEN cp.clearing_fiscal_year_period IS NOT NULL
+          THEN SUBSTR(cp.clearing_fiscal_year_period, 5, 3)
+        ELSE CAST(NULL AS STRING)
+      END AS clearing_fiscal_period
+    FROM ${outputCte}_clamped_periods AS cp
+  )`;
+}
+
 module.exports = {
   VALID_ECC_GL_MODES,
   validateEccGlMode,
@@ -357,4 +716,6 @@ module.exports = {
   buildActivePeriodsCtes,
   buildCalendarAndExchangeRatesCtes,
   buildFsvContraEvaluationCtes,
+  buildSubledgerFiscalCalendarCtes,
+  buildSubledgerPeriodResolutionCtes,
 };

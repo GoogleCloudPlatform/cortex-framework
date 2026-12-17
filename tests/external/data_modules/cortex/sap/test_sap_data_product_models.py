@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import pathlib
+from collections.abc import Sequence
 
 import pydantic
 import pytest
@@ -1052,12 +1053,15 @@ def test_validate_sap_product_labels_and_tags_catches_invalid_configs(tmp_path: 
     assert "ECC and S4 label/tag mismatch on shared asset" in joined
 
 
-def validate_sap_product_display_names(sap_products_dir: pathlib.Path) -> list[str]:
-    """Validates that shipped SAP data product manifests use the 'SAP ' displayName prefix.
+def validate_sap_product_display_names(
+    sap_products_dir: pathlib.Path,
+    expected_prefix: str = "SAP ",
+    forbidden_prefixes: Sequence[str] = (),
+) -> list[str]:
+    """Validates that shipped SAP data product manifests use the expected displayName prefix.
 
     Kept self-contained per source suite to avoid cross-suite test helper coupling.
     """
-    expected_prefix = "SAP "
     errors: list[str] = []
 
     product_dirs = sorted(
@@ -1095,6 +1099,17 @@ def validate_sap_product_display_names(sap_products_dir: pathlib.Path) -> list[s
             )
             continue
 
+        matched_forbidden = next(
+            (prefix for prefix in forbidden_prefixes if display_name.startswith(prefix)),
+            None,
+        )
+        if matched_forbidden is not None:
+            errors.append(
+                f"[{product_dir.name}/manifest.yaml] displayName {display_name!r} "
+                f"must not start with {matched_forbidden!r}."
+            )
+            continue
+
         suffix = display_name.removeprefix(expected_prefix)
         if not suffix or not suffix[0].isalnum():
             errors.append(
@@ -1108,13 +1123,38 @@ def validate_sap_product_display_names(sap_products_dir: pathlib.Path) -> list[s
 
 def test_sap_product_manifest_display_name_prefixes(repo_root: pathlib.Path):
     """Validates all shipped SAP data product manifests start with the 'SAP ' prefix."""
-    sap_products_dir = repo_root / "src" / "data_modules" / "cortex" / "sap" / "products"
-    if not sap_products_dir.exists():
-        pytest.skip("No cortex/sap/products directory found.")
+    candidate_dirs = (
+        repo_root / "src" / "data_modules" / "cortex" / "sap" / "products",
+        repo_root / "src" / "data_modules" / "cortex_samples" / "sap" / "products",
+    )
+    missing = [d for d in candidate_dirs if not d.is_dir()]
+    assert not missing, f"Missing expected SAP products directories: {missing}"
 
-    errors = validate_sap_product_display_names(sap_products_dir)
+    errors: list[str] = []
+    for sap_products_dir in candidate_dirs:
+        errors.extend(
+            validate_sap_product_display_names(
+                sap_products_dir,
+                expected_prefix="SAP ",
+                forbidden_prefixes=("SAP BDC ",),
+            )
+        )
     if errors:
         pytest.fail("\n".join(["SAP displayName prefix validation errors:"] + errors))
+
+
+def test_sap_bdc_sample_product_manifest_display_name_prefixes(repo_root: pathlib.Path):
+    """Validates shipped SAP BDC sample manifests start with the 'SAP BDC ' prefix."""
+    sap_bdc_products_dir = (
+        repo_root / "src" / "data_modules" / "cortex_samples" / "sap_bdc" / "products"
+    )
+    assert sap_bdc_products_dir.is_dir(), (
+        f"Missing expected SAP BDC products directory: {sap_bdc_products_dir}"
+    )
+
+    errors = validate_sap_product_display_names(sap_bdc_products_dir, expected_prefix="SAP BDC ")
+    if errors:
+        pytest.fail("\n".join(["SAP BDC displayName prefix validation errors:"] + errors))
 
 
 def test_validate_sap_product_display_names_catches_invalid_prefixes(tmp_path: pathlib.Path):
@@ -1131,7 +1171,14 @@ def test_validate_sap_product_display_names_catches_invalid_prefixes(tmp_path: p
         )
 
     _write_manifest("valid_product", "displayName: SAP Accounts Payable Insights\n")
-    assert validate_sap_product_display_names(tmp_path) == []
+    assert (
+        validate_sap_product_display_names(
+            tmp_path,
+            expected_prefix="SAP ",
+            forbidden_prefixes=("SAP BDC ",),
+        )
+        == []
+    )
 
     (tmp_path / ".hidden").mkdir()
     (tmp_path / "__pycache__").mkdir()
@@ -1139,6 +1186,7 @@ def test_validate_sap_product_display_names_catches_invalid_prefixes(tmp_path: p
     _write_manifest("missing_display_name", "")
     _write_manifest("empty_display_name", 'displayName: ""\n')
     _write_manifest("unprefixed", "displayName: Accounts Payable Insights\n")
+    _write_manifest("forbidden_bdc_prefix", "displayName: SAP BDC Sales Performance\n")
     _write_manifest("bare_prefix", 'displayName: "SAP "\n')
     _write_manifest("bare_prefix_no_space", "displayName: SAP\n")
     _write_manifest("colon_prefix", 'displayName: "SAP: Accounts Payable"\n')
@@ -1150,7 +1198,11 @@ def test_validate_sap_product_display_names_catches_invalid_prefixes(tmp_path: p
     _write_manifest("leading_whitespace", 'displayName: " SAP Accounts Payable"\n')
     _write_manifest("trailing_whitespace", 'displayName: "SAP Accounts Payable "\n')
 
-    errors = validate_sap_product_display_names(tmp_path)
+    errors = validate_sap_product_display_names(
+        tmp_path,
+        expected_prefix="SAP ",
+        forbidden_prefixes=("SAP BDC ",),
+    )
     joined = "\n".join(errors)
     assert "valid_product" not in joined
     assert ".hidden" not in joined
@@ -1160,6 +1212,10 @@ def test_validate_sap_product_display_names_catches_invalid_prefixes(tmp_path: p
     assert (
         "[unprefixed/manifest.yaml] displayName 'Accounts Payable Insights' "
         "must start with 'SAP '." in joined
+    )
+    assert (
+        "[forbidden_bdc_prefix/manifest.yaml] displayName 'SAP BDC Sales Performance' "
+        "must not start with 'SAP BDC '." in joined
     )
     assert (
         "[bare_prefix/manifest.yaml] displayName 'SAP ' "
@@ -1203,6 +1259,80 @@ def test_validate_sap_product_display_names_catches_invalid_prefixes(tmp_path: p
     )
     assert (
         "[trailing_whitespace/manifest.yaml] displayName 'SAP Accounts Payable ' "
+        "must not have leading or trailing whitespace." in joined
+    )
+
+
+def test_validate_sap_bdc_product_display_names_catches_invalid_prefixes(tmp_path: pathlib.Path):
+    """Verifies positive and negative cases for validate_sap_product_display_names with SAP BDC."""
+
+    def _write_manifest(product_name: str, extra_lines: str) -> None:
+        product_dir = tmp_path / product_name
+        product_dir.mkdir(parents=True)
+        (product_dir / "manifest.yaml").write_text(
+            "description: Test SAP BDC product\n"
+            "category: consumption_product\n"
+            "builder: flat_product\n" + extra_lines,
+            encoding="utf-8",
+        )
+
+    _write_manifest("valid_sales", "displayName: SAP BDC Sales Performance\n")
+    _write_manifest(
+        "valid_weather",
+        "displayName: SAP BDC Supplier & Plant Weather Risk Insights\n",
+    )
+    assert validate_sap_product_display_names(tmp_path, expected_prefix="SAP BDC ") == []
+
+    (tmp_path / ".hidden").mkdir()
+    (tmp_path / "__pycache__").mkdir()
+
+    _write_manifest("wrong_prefix", "displayName: SAP Sales Performance\n")
+    _write_manifest("bare_prefix_no_space", "displayName: SAP BDC\n")
+    _write_manifest("bare_prefix", 'displayName: "SAP BDC "\n')
+    _write_manifest("colon_prefix", 'displayName: "SAP BDC: Sales"\n')
+    _write_manifest("dash_prefix", "displayName: SAP BDC - Sales\n")
+    _write_manifest("double_space_prefix", "displayName: SAP BDC  Sales\n")
+    _write_manifest("leading_whitespace", 'displayName: " SAP BDC Sales"\n')
+    _write_manifest("trailing_whitespace", 'displayName: "SAP BDC Sales "\n')
+
+    errors = validate_sap_product_display_names(tmp_path, expected_prefix="SAP BDC ")
+    joined = "\n".join(errors)
+    assert "valid_sales" not in joined
+    assert "valid_weather" not in joined
+    assert ".hidden" not in joined
+    assert "__pycache__" not in joined
+    assert (
+        "[wrong_prefix/manifest.yaml] displayName 'SAP Sales Performance' "
+        "must start with 'SAP BDC '." in joined
+    )
+    assert (
+        "[bare_prefix_no_space/manifest.yaml] displayName 'SAP BDC' "
+        "must start with 'SAP BDC '." in joined
+    )
+    assert (
+        "[bare_prefix/manifest.yaml] displayName 'SAP BDC ' "
+        "must not have leading or trailing whitespace." in joined
+    )
+    assert (
+        "[colon_prefix/manifest.yaml] displayName 'SAP BDC: Sales' "
+        "must start with 'SAP BDC '." in joined
+    )
+    assert (
+        "[dash_prefix/manifest.yaml] displayName 'SAP BDC - Sales' "
+        "must have a non-empty product title without leading whitespace or separators "
+        "after 'SAP BDC '." in joined
+    )
+    assert (
+        "[double_space_prefix/manifest.yaml] displayName 'SAP BDC  Sales' "
+        "must have a non-empty product title without leading whitespace or separators "
+        "after 'SAP BDC '." in joined
+    )
+    assert (
+        "[leading_whitespace/manifest.yaml] displayName ' SAP BDC Sales' "
+        "must not have leading or trailing whitespace." in joined
+    )
+    assert (
+        "[trailing_whitespace/manifest.yaml] displayName 'SAP BDC Sales ' "
         "must not have leading or trailing whitespace." in joined
     )
 

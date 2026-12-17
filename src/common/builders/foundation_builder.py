@@ -25,7 +25,6 @@ from typing import Any, ClassVar, cast
 import pydantic
 
 from common.builders.assertion_resolver import (
-    extract_assertion_table_references,
     record_blocking_assertions,
     resolve_table_assertions,
 )
@@ -35,6 +34,11 @@ from common.builders.context import (
     BuildContext,
     SecurityBuildContext,
 )
+from common.builders.foundation_table_filter import (
+    extract_foundation_item_match_names,
+    extract_foundation_item_target_name,
+    filter_required_foundation_tables,
+)
 from common.builders.security_resolver import (
     resolve_table_security,
 )
@@ -43,8 +47,19 @@ from common.schemas.annotation_schema import TableAnnotation
 from common.schemas.clustering import validate_cluster_column_type
 from common.schemas.enums import ConfigModuleCategory
 from common.schemas.manifest_schema import ManifestConfig
-from common.schemas.partitioning import declared_column_type, validate_partition_details
+from common.schemas.partitioning import (
+    compile_partition_pruning_filter,
+    declared_column_type,
+    validate_partition_details,
+)
 from common.schemas.protocols import FoundationTableItemProtocol
+from common.schemas.table_settings_schema import (
+    MAX_LOOKBACK_MINUTES,
+    LookbackMinutesAdapter,
+    PartitionPruning,
+    validate_partition_pruning_lookback_window,
+    validate_unique_key_prune_partition_conflict,
+)
 from common.schemas.workspace_schema import ResolvedFoundationModule
 from common.utils.dataform_js import DataformVar
 from common.utils.labels import get_module_labels, sanitize_labels
@@ -492,21 +507,7 @@ class FoundationBuilder(ModuleBuilder[ResolvedFoundationModule]):
     @staticmethod
     def _extract_item_match_names(item: Any) -> set[str]:
         """Returns lowercase match aliases for a foundation table item."""
-        m_names = getattr(item, "match_names", None)
-        if m_names is not None:
-            return {str(n).lower() for n in m_names if str(n)}
-        if isinstance(item, Mapping):
-            src = item.get("source")
-            tgt = item.get("target")
-            src_n = src.get("tableName") if isinstance(src, Mapping) else None
-            tgt_n = tgt.get("tableName") if isinstance(tgt, Mapping) else None
-            return {str(n).lower() for n in (tgt_n, src_n) if isinstance(n, str) and n}
-        tgt_obj = getattr(item, "target", None)
-        tgt_n = getattr(item, "resolved_target_table_name", None) or getattr(
-            tgt_obj, "table_name", None
-        )
-        src_n = getattr(item, "resolved_source_table_name", None)
-        return {str(n).lower() for n in (tgt_n, src_n) if isinstance(n, str) and n}
+        return extract_foundation_item_match_names(item)
 
     @classmethod
     def filter_required_tables[TItem: FoundationTableItemProtocol](
@@ -517,75 +518,16 @@ class FoundationBuilder(ModuleBuilder[ResolvedFoundationModule]):
         search_dirs: Sequence[pathlib.Path] = (),
     ) -> list[TItem]:
         """Filters foundation tables to those required by downstream products and assertions."""
-        if required_tables is None:
-            return list(raw_tables)
-
-        needed_names = {t.lower() for t in required_tables}
-        item_names = [cls._extract_item_match_names(item) for item in raw_tables]
-        kept_indices: set[int] = {
-            idx
-            for idx, item in enumerate(raw_tables)
-            if (
-                bool(item.get("deployAlways", False))
-                if isinstance(item, Mapping)
-                else bool(getattr(item, "deploy_always", False))
-            )
-            or bool(item_names[idx] & needed_names)
-        }
-
-        changed = True
-        while changed:
-            changed = False
-            parent_names: set[str] = set()
-            for idx in kept_indices:
-                item = raw_tables[idx]
-                if isinstance(item, Mapping):
-                    target = item.get("target")
-                    assertions = (
-                        target.get("assertions") if isinstance(target, Mapping) else None
-                    ) or item.get("assertions")
-                else:
-                    target = getattr(item, "target", None)
-                    assertions = (
-                        getattr(target, "assertions", None) if target is not None else None
-                    ) or getattr(item, "assertions", None)
-                for ref_name in extract_assertion_table_references(
-                    assertions,
-                    search_dirs=search_dirs,
-                    unqualified_only=True,
-                ):
-                    parent_names.add(ref_name.lower())
-
-            new_names = parent_names - needed_names
-            if new_names:
-                needed_names.update(new_names)
-                for idx, names in enumerate(item_names):
-                    if idx not in kept_indices and (names & needed_names):
-                        kept_indices.add(idx)
-                        changed = True
-
-        return [item for idx, item in enumerate(raw_tables) if idx in kept_indices]
+        return filter_required_foundation_tables(
+            raw_tables,
+            required_tables,
+            search_dirs=search_dirs,
+        )
 
     @staticmethod
     def _extract_item_target_name(item: Any) -> str | None:
         """Returns the lowercase target table name for a foundation table item."""
-        if isinstance(item, Mapping):
-            src = item.get("source")
-            tgt = item.get("target")
-            src_n = src.get("tableName") if isinstance(src, Mapping) else None
-            tgt_n = tgt.get("tableName") if isinstance(tgt, Mapping) else None
-            chosen = tgt_n or src_n
-            return str(chosen).lower() if isinstance(chosen, str) and chosen else None
-        src_n = getattr(item, "resolved_source_table_name", None)
-        if src_n is not None and not src_n:
-            return None
-        tgt_obj = getattr(item, "target", None)
-        chosen = (
-            getattr(item, "resolved_target_table_name", None)
-            or getattr(tgt_obj, "table_name", None)
-            or src_n
-        )
-        return str(chosen).lower() if isinstance(chosen, str) and chosen else None
+        return extract_foundation_item_target_name(item)
 
     @classmethod
     def expand_required_table_names(
@@ -775,6 +717,159 @@ class FoundationBuilder(ModuleBuilder[ResolvedFoundationModule]):
                     target_name,
                 )
         return partition_details
+
+    @staticmethod
+    def resolve_partition_pruning(
+        table_config: FoundationTableItemProtocol,
+        target_name: str,
+        *,
+        column_types: Mapping[str, str] | None = None,
+        default_lookback_minutes: int = 0,
+    ) -> str | None:
+        """Compiles ``target.partitionPruning`` into a BigQuery MERGE ON predicate."""
+        target = table_config.target
+        pruning = getattr(target, "partition_pruning", None) if target is not None else None
+        if pruning is None:
+            return None
+        source = table_config.source
+        if source is None or getattr(source, "is_cdc", False) is not True:
+            raise CortexConfigError(
+                f"'target.partitionPruning' on foundation table '{target_name}' is only "
+                "supported when 'source.isCdc' is true.",
+                hint=(
+                    f"Remove 'target.partitionPruning' on '{target_name}' or enable "
+                    "'source.isCdc: true'."
+                ),
+            )
+        part_model = table_config.partition_details
+        if part_model is not None and column_types:
+            col_name = part_model.column
+            col_type = column_types.get(col_name) or next(
+                (v for k, v in column_types.items() if k.lower() == col_name.lower()),
+                None,
+            )
+            declared_type = declared_column_type(part_model)
+            if col_type and declared_type:
+                norm_phys = "INT64" if col_type.upper() == "INTEGER" else col_type.upper()
+                if norm_phys != declared_type:
+                    raise CortexConfigError(
+                        f"Foundation table '{target_name}': 'partitionDetails' declares "
+                        f"'{declared_type}' for column '{col_name}', but the source table "
+                        f"column has type '{col_type}'; 'target.partitionPruning' cannot "
+                        "compile against a mismatched column type.",
+                        hint=(
+                            f"Update 'target.partitionDetails' on '{target_name}' to match "
+                            f"the physical column type '{col_type}'."
+                        ),
+                    )
+        compiled = compile_partition_pruning_filter(
+            pruning,
+            part_model,
+            target_name,
+        )
+        pruning_model = (
+            pruning
+            if isinstance(pruning, PartitionPruning)
+            else PartitionPruning.model_validate(pruning)
+        )
+        try:
+            validated_default_lookback = LookbackMinutesAdapter.validate_python(
+                default_lookback_minutes
+            )
+        except pydantic.ValidationError as exc:
+            raise CortexConfigError(
+                f"Invalid default 'lookbackMinutes' for table '{target_name}': {exc}",
+                hint=f"Provide an integer between 0 and {MAX_LOOKBACK_MINUTES}.",
+            ) from exc
+        explicit_lookback = FoundationBuilder.resolve_lookback_minutes(table_config, target_name)
+        effective_lookback = (
+            explicit_lookback if explicit_lookback is not None else validated_default_lookback
+        )
+        try:
+            validate_partition_pruning_lookback_window(
+                pruning_model,
+                effective_lookback,
+                table_label=target_name,
+            )
+        except ValueError as exc:
+            raise CortexConfigError(
+                str(exc),
+                hint=(
+                    f"Increase 'target.partitionPruning' on '{target_name}' so its rolling window "
+                    f"strictly exceeds effective steady-state 'lookbackMinutes' "
+                    f"({effective_lookback} minutes), or reduce 'target.lookbackMinutes'."
+                ),
+            ) from exc
+        assertions = (
+            getattr(target, "assertions", None) if target is not None else None
+        ) or getattr(table_config, "assertions", None)
+        try:
+            validate_unique_key_prune_partition_conflict(assertions, table_label=target_name)
+        except ValueError as exc:
+            raise CortexConfigError(
+                str(exc),
+                hint=(
+                    f"Set 'prunePartition: false' on unique_key assertions for '{target_name}' "
+                    "so duplicates across partitions are detected, or remove "
+                    "'target.partitionPruning'."
+                ),
+            ) from exc
+        is_rolling_tz_default = (
+            (pruning_model.lookback_days is not None or pruning_model.lookback_hours is not None)
+            and pruning_model.time_zone is None
+            and part_model is not None
+            and declared_column_type(part_model) in {"DATE", "DATETIME"}
+        )
+        tz_note = (
+            " Rolling DATE/DATETIME bounds default to timeZone='UTC'; set "
+            "'partitionPruning.timeZone' if your source system operates in another time zone."
+            if is_rolling_tz_default
+            else ""
+        )
+        logger.warning(
+            "Foundation table '%s' enables opt-in 'target.partitionPruning' (compiled filter: %r; "
+            "rolling bounds snap down to the configured timeGrain boundary). Ensure the partition "
+            "column stays immutable for each row's lifetime (never a change date or reschedulable "
+            "date) and the rolling window exceeds the business update horizon plus effective "
+            "steady-state 'lookbackMinutes' (%d minutes) (BigQuery's __NULL__ partition does not "
+            "match range predicates, and hard deletes for older partitions will be skipped); use "
+            "'--vars=cortex_partition_filter_mode=disabled' (or automatic suppression under "
+            "'--vars=cortex_watermark_override=2025-01-01T00:00:00Z' or "
+            "'--vars=cortex_lookback_minutes=<N>' with N > 0) during backfills.%s",
+            target_name,
+            compiled,
+            effective_lookback,
+            tz_note,
+        )
+        return compiled
+
+    @staticmethod
+    def resolve_lookback_minutes(
+        table_config: FoundationTableItemProtocol,
+        target_name: str,
+    ) -> int | None:
+        """Validates and returns ``target.lookbackMinutes`` for CDC foundation tables."""
+        target = table_config.target
+        raw_lookback = getattr(target, "lookback_minutes", None) if target is not None else None
+        if raw_lookback is None:
+            return None
+        source = table_config.source
+        if source is None or getattr(source, "is_cdc", False) is not True:
+            raise CortexConfigError(
+                f"'target.lookbackMinutes' on foundation table '{target_name}' is only "
+                "supported when 'source.isCdc' is true.",
+                hint=(
+                    f"Remove 'target.lookbackMinutes' on '{target_name}' or enable "
+                    "'source.isCdc: true'."
+                ),
+            )
+        try:
+            return LookbackMinutesAdapter.validate_python(raw_lookback)
+        except pydantic.ValidationError as exc:
+            raise CortexConfigError(
+                f"Invalid 'target.lookbackMinutes' for table '{target_name}': {exc}",
+                hint=f"Provide an integer between 0 and {MAX_LOOKBACK_MINUTES}.",
+            ) from exc
 
 
 def _validate_foundation_table_settings_schema(cls: type[Any]) -> None:

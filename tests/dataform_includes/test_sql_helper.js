@@ -544,3 +544,321 @@ test("buildSentinelCleanupPostOp and buildHierarchySentinelCleanupPostOp reject 
     Error
   );
 });
+
+test("extractPartitionFilterColumn handles nested BigQuery wrappers and rejects non-column expressions", () => {
+  assert.equal(
+    sqlHelper.extractPartitionFilterColumn({ partitionBy: "posting_date" }, null),
+    "`posting_date`"
+  );
+  assert.equal(
+    sqlHelper.extractPartitionFilterColumn({ partitionBy: "`posting_date`" }, null),
+    "`posting_date`"
+  );
+  assert.equal(
+    sqlHelper.extractPartitionFilterColumn({ partitionBy: "_partitiondate" }, null),
+    "_PARTITIONDATE"
+  );
+  assert.equal(
+    sqlHelper.extractPartitionFilterColumn({ partitionBy: "DATE(_PARTITIONTIME)" }, null),
+    "_PARTITIONTIME"
+  );
+  assert.equal(
+    sqlHelper.extractPartitionFilterColumn({ partitionBy: "DATE_TRUNC(DATE(ts), MONTH)" }, null),
+    "`ts`"
+  );
+  assert.equal(
+    sqlHelper.extractPartitionFilterColumn({ partitionBy: "DATE(TIMESTAMP_SECONDS(ts))" }, null),
+    "`ts`"
+  );
+  assert.equal(
+    sqlHelper.extractPartitionFilterColumn(
+      { partitionBy: "TIMESTAMP_TRUNC(CAST(`event_ts` AS TIMESTAMP), DAY)" },
+      null
+    ),
+    "`event_ts`"
+  );
+  assert.equal(
+    sqlHelper.extractPartitionFilterColumn(
+      { partitionBy: "RANGE_BUCKET(CAST(`customer_id` AS INT64), GENERATE_ARRAY(0, 1000, 100))" },
+      null
+    ),
+    "`customer_id`"
+  );
+  assert.equal(
+    sqlHelper.extractPartitionFilterColumn({ partitionBy: "DATE(ts, 'UTC')" }, null),
+    "`ts`"
+  );
+  assert.equal(
+    sqlHelper.extractPartitionFilterColumn({ partitionBy: "DATE((ts))" }, null),
+    "`ts`"
+  );
+  assert.equal(
+    sqlHelper.extractPartitionFilterColumn(null, { column: "budat", partitionType: "DATE" }),
+    "`budat`"
+  );
+  assert.equal(
+    sqlHelper.extractPartitionFilterColumn(null, { partitionType: "ingestion_time" }),
+    "_PARTITIONTIME"
+  );
+
+  for (const badExpr of [
+    "DATE(CURRENT_TIMESTAMP())",
+    "DATE(NULL)",
+    "COALESCE(a, b)",
+    "DATE(a + b)",
+    "DATE(ts) + 1",
+    "123_bad_expr()",
+    "DATE(123)",
+  ]) {
+    assert.equal(
+      sqlHelper.extractPartitionFilterColumn({ partitionBy: badExpr }, null),
+      "",
+      badExpr
+    );
+  }
+});
+
+test("hasRequirePartitionFilter, buildAllPartitionsWherePredicate, and buildDataformAllPartitionsUpdateFilter enforce strict boolean and fail fast", () => {
+  assert.equal(sqlHelper.hasRequirePartitionFilter({ requirePartitionFilter: true }, null), true);
+  assert.equal(sqlHelper.hasRequirePartitionFilter({ requirePartitionFilter: false }, null), false);
+  assert.equal(sqlHelper.hasRequirePartitionFilter({ requirePartitionFilter: "true" }, null), false);
+  assert.equal(sqlHelper.hasRequirePartitionFilter(null, { requirePartitionFilter: true }), true);
+  assert.equal(sqlHelper.hasRequirePartitionFilter(null, { require_partition_filter: true }), true);
+  assert.equal(sqlHelper.hasRequirePartitionFilter(null, { requirePartitionFilter: "yes" }), false);
+
+  assert.equal(
+    sqlHelper.buildAllPartitionsWherePredicate(
+      { partitionBy: "DATE_TRUNC(DATE(posting_date), MONTH)", requirePartitionFilter: true },
+      null
+    ),
+    "(`posting_date` IS NOT NULL OR `posting_date` IS NULL)"
+  );
+  assert.equal(
+    sqlHelper.buildAllPartitionsWherePredicate(
+      { partitionBy: "DATE(event_ts)", requirePartitionFilter: true },
+      null,
+      "T"
+    ),
+    "(T.`event_ts` IS NOT NULL OR T.`event_ts` IS NULL)"
+  );
+  assert.equal(
+    sqlHelper.buildAllPartitionsWherePredicate(
+      { partitionBy: "_PARTITIONTIME", requirePartitionFilter: true },
+      null,
+      "T"
+    ),
+    "(T._PARTITIONTIME IS NOT NULL OR T._PARTITIONTIME IS NULL)"
+  );
+  assert.equal(
+    sqlHelper.buildAllPartitionsWherePredicate(
+      { partitionBy: "_PARTITIONDATE", requirePartitionFilter: true },
+      null,
+      ""
+    ),
+    "(_PARTITIONDATE IS NOT NULL OR _PARTITIONDATE IS NULL)"
+  );
+  assert.equal(
+    sqlHelper.buildDataformAllPartitionsUpdateFilter(
+      { partitionBy: "DATE(TIMESTAMP_SECONDS(event_ts))", requirePartitionFilter: true },
+      null
+    ),
+    "`event_ts` IS NOT DISTINCT FROM T.`event_ts` AND (T.`event_ts` IS NOT NULL OR T.`event_ts` IS NULL)"
+  );
+  assert.equal(
+    sqlHelper.buildDataformAllPartitionsUpdateFilter(
+      { partitionBy: "_PARTITIONTIME", requirePartitionFilter: true },
+      null
+    ),
+    "_PARTITIONTIME IS NOT DISTINCT FROM T._PARTITIONTIME AND (T._PARTITIONTIME IS NOT NULL OR T._PARTITIONTIME IS NULL)"
+  );
+
+  assert.throws(
+    () =>
+      sqlHelper.buildAllPartitionsWherePredicate(
+        { partitionBy: "DATE(CURRENT_TIMESTAMP())", requirePartitionFilter: true },
+        null
+      ),
+    /requirePartitionFilter is enabled, but no partition column could be resolved/
+  );
+  assert.throws(
+    () =>
+      sqlHelper.buildDataformAllPartitionsUpdateFilter(
+        { partitionBy: "DATE(CURRENT_TIMESTAMP())", requirePartitionFilter: true },
+        null
+      ),
+    /requirePartitionFilter is enabled, but no partition column could be resolved/
+  );
+});
+
+test("parseWatermarkOverride validates strict ISO-8601 format, calendar dates, epoch, and future bounds", () => {
+  const fixedNow = Date.parse("2026-06-01T12:00:00Z");
+
+  assert.equal(
+    sqlHelper.parseWatermarkOverride("test", "wm", "  2025-01-01T00:00:00Z  ", fixedNow),
+    "2025-01-01T00:00:00Z"
+  );
+  assert.equal(
+    sqlHelper.parseWatermarkOverride("test", "wm", "2025-01-01T00:00:00z", fixedNow),
+    "2025-01-01T00:00:00Z"
+  );
+  assert.equal(
+    sqlHelper.parseWatermarkOverride("test", "wm", "2025-01-01 00:00:00+00", fixedNow),
+    "2025-01-01 00:00:00+00"
+  );
+  assert.equal(
+    sqlHelper.parseWatermarkOverride("test", "wm", "2024-02-29T23:59:59.123456-05:30", fixedNow),
+    "2024-02-29T23:59:59.123456-05:30"
+  );
+  assert.equal(
+    sqlHelper.parseWatermarkOverride("test", "wm", "1900-01-01T00:00:00.000001Z", fixedNow),
+    "1900-01-01T00:00:00.000001Z"
+  );
+
+  for (const bad of [
+    "",
+    "  ",
+    null,
+    123,
+    "2025-01-01",
+    "2025-01-01T00:00:00",
+    "2025-01-01 00:00:00 Europe/Berlin",
+    "2025-01-01T00:00:00+0200",
+    "2025-01-01T00:00:00.1234567Z",
+    "2025-01-01') OR 1=1 --",
+    "2025-02-29T00:00:00Z",
+    "2025-02-30T00:00:00Z",
+    "2025-01-01T00:00:00+14:01",
+  ]) {
+    assert.throws(
+      () => sqlHelper.parseWatermarkOverride("test", "wm", bad, fixedNow),
+      Error,
+      String(bad)
+    );
+  }
+
+  for (const epochBad of [
+    "1900-01-01T00:00:00Z",
+    "1900-01-01T01:00:00+02:00",
+    "1899-12-31T23:59:59Z",
+  ]) {
+    assert.throws(
+      () => sqlHelper.parseWatermarkOverride("test", "wm", epochBad, fixedNow),
+      /--full-refresh.*cortex_full_refresh/,
+      epochBad
+    );
+  }
+
+  for (const futureBad of ["2026-06-01T12:00:00.001Z", "2099-01-01T00:00:00Z"]) {
+    assert.throws(
+      () => sqlHelper.parseWatermarkOverride("test", "wm", futureBad, fixedNow),
+      /must not be in the future/,
+      futureBad
+    );
+  }
+});
+
+test("parseLookbackMinutes enforces 0..5259600 and isPartitionFilterDisabled validates runtime replay vars", () => {
+  assert.equal(sqlHelper.MAX_LOOKBACK_MINUTES, 5259600);
+  assert.equal(sqlHelper.parseLookbackMinutes("test", "lb", 0), "0");
+  assert.equal(sqlHelper.parseLookbackMinutes("test", "lb", 600000), "600000");
+  assert.equal(sqlHelper.parseLookbackMinutes("test", "lb", 5259600), "5259600");
+  assert.equal(sqlHelper.parseLookbackMinutes("test", "lb", "5259600"), "5259600");
+
+  for (const bad of [
+    "",
+    "  ",
+    null,
+    true,
+    -1,
+    1.5,
+    NaN,
+    Infinity,
+    5259601,
+    "5259601",
+    "99999999999999999999999999",
+  ]) {
+    assert.throws(
+      () => sqlHelper.parseLookbackMinutes("test", "lb", bad),
+      /must be an integer between 0 and 5259600/
+    );
+  }
+
+  const hadDataform = Object.prototype.hasOwnProperty.call(global, "dataform");
+  const prevDataform = global.dataform;
+  try {
+    delete global.dataform;
+    assert.equal(sqlHelper.isPartitionFilterDisabled(), false);
+
+    global.dataform = { projectConfig: { vars: { cortex_lookback_minutes: "0" } } };
+    assert.equal(sqlHelper.isPartitionFilterDisabled(), false);
+
+    global.dataform = { projectConfig: { vars: { cortex_lookback_minutes: "60" } } };
+    assert.equal(sqlHelper.isPartitionFilterDisabled(), true);
+
+    global.dataform = {
+      projectConfig: {
+        vars: { cortex_lookback_minutes: "60", cortex_partition_filter_mode: "force_enabled" },
+      },
+    };
+    assert.equal(sqlHelper.isPartitionFilterDisabled(), false);
+
+    global.dataform = { projectConfig: { vars: { cortex_lookback_minutes: "-1" } } };
+    assert.throws(
+      () => sqlHelper.isPartitionFilterDisabled(),
+      /must be an integer between 0 and 5259600/
+    );
+
+    global.dataform = { projectConfig: { vars: { cortex_lookback_minutes: "5259601" } } };
+    assert.throws(
+      () => sqlHelper.isPartitionFilterDisabled(),
+      /must be an integer between 0 and 5259600/
+    );
+
+    global.dataform = {
+      projectConfig: { vars: { cortex_watermark_override: "2025-01-01T00:00:00Z" } },
+    };
+    assert.equal(sqlHelper.isPartitionFilterDisabled(), true);
+
+    for (const emptyWm of [null, "", "   "]) {
+      global.dataform = { projectConfig: { vars: { cortex_watermark_override: emptyWm } } };
+      assert.equal(sqlHelper.isPartitionFilterDisabled(), false);
+    }
+
+    for (const badWm of [
+      "not-a-timestamp",
+      "2025-01-01",
+      "1900-01-01T00:00:00Z",
+      "2099-01-01T00:00:00Z",
+      123,
+    ]) {
+      global.dataform = { projectConfig: { vars: { cortex_watermark_override: badWm } } };
+      assert.throws(
+        () => sqlHelper.isPartitionFilterDisabled(),
+        /sql_helper\.isPartitionFilterDisabled: 'vars\.cortex_watermark_override'/,
+        String(badWm)
+      );
+    }
+  } finally {
+    if (hadDataform) {
+      global.dataform = prevDataform;
+    } else {
+      delete global.dataform;
+    }
+  }
+});
+
+test("attachIncrementalContext and getIncrementalContext freeze read-only metadata across prototypes", () => {
+  const base = {};
+  sqlHelper.attachIncrementalContext(base, {
+    selfPartitionFilter: "(`dt` IS NOT NULL OR `dt` IS NULL)",
+    tableLookbackMinutes: 1440,
+  });
+  assert.deepEqual(Object.keys(base), [], "attached context must be non-enumerable");
+  const child = Object.create(base);
+  const meta = sqlHelper.getIncrementalContext(child);
+  assert.equal(meta.selfPartitionFilter, "(`dt` IS NOT NULL OR `dt` IS NULL)");
+  assert.equal(meta.tableLookbackMinutes, 1440);
+  assert.equal(Object.isFrozen(meta), true);
+  assert.equal(sqlHelper.getIncrementalContext({}), null);
+  assert.equal(sqlHelper.getIncrementalContext(null), null);
+});

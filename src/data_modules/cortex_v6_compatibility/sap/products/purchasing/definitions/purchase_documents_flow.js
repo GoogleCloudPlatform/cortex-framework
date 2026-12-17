@@ -61,7 +61,7 @@ WITH
       MANDT,
       EBELN,
       EBELP,
-      ZEKKN,
+      COALESCE(NULLIF(TRIM(ZEKKN), ''), '00') AS ZEKKN,
       MAX(BUDAT) AS MAX_BUDAT,
       SUM(
         CASE
@@ -86,7 +86,7 @@ WITH
     SELECT
       EBELN,
       EBELP,
-      ZEKKN,
+      COALESCE(NULLIF(TRIM(ZEKKN), ''), '00') AS ZEKKN,
       BELNR,
       BUDAT
     FROM ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 'ekbe')}
@@ -119,7 +119,7 @@ WITH
       MANDT,
       EBELN,
       EBELP,
-      ZEKKN,
+      COALESCE(NULLIF(TRIM(ZEKKN), ''), '00') AS ZEKKN,
       MAX(BUDAT) AS MAX_BUDAT,
       SUM(
         CASE
@@ -144,7 +144,7 @@ WITH
     SELECT
       EBELN,
       EBELP,
-      ZEKKN,
+      COALESCE(NULLIF(TRIM(ZEKKN), ''), '00') AS ZEKKN,
       BELNR,
       BUDAT
     FROM ${ctx.ref(moduleConfig.sources.sapModule.datasetId, 'ekbe')}
@@ -167,6 +167,7 @@ WITH
       ON
         InvoiceReceiptStaging.EBELN = InvoiceReceiptStagingBELNR.EBELN
         AND InvoiceReceiptStaging.EBELP = InvoiceReceiptStagingBELNR.EBELP
+        AND InvoiceReceiptStaging.ZEKKN = InvoiceReceiptStagingBELNR.ZEKKN
         AND InvoiceReceiptStaging.MAX_BUDAT = InvoiceReceiptStagingBELNR.BUDAT
     GROUP BY 1, 2, 3, 4, 5, 6, 7
   )
@@ -575,7 +576,7 @@ SELECT
   InvoiceReceipt.MAX_BELNR AS LatestIrDocument_BELNR,
   InvoiceReceipt.MAX_BUDAT AS LatestIrDocumentDate_BUDAT,
   InvoiceReceipt.MENGE AS IrQuantity_MENGE,
-  COALESCE(EKKN.ZEKKN, '00') AS AccountAssignment_ZEKKN,
+  COALESCE(NULLIF(TRIM(EKKN.ZEKKN), ''), '00') AS AccountAssignment_ZEKKN,
   CASE
     WHEN EKKO.STATU = '' THEN 'No Quotation Exists/Not Created via Sales'
     WHEN EKKO.STATU = 'A' THEN 'Quotation Exists in Case of RFQ Item'
@@ -777,7 +778,7 @@ LEFT JOIN InvoiceReceipt
     EKKO.MANDT = InvoiceReceipt.MANDT
     AND EKKO.EBELN = InvoiceReceipt.EBELN
     AND EKPO.EBELP = InvoiceReceipt.EBELP
-    AND COALESCE(EKKN.ZEKKN, '00') = InvoiceReceipt.ZEKKN
+    AND COALESCE(NULLIF(TRIM(EKKN.ZEKKN), ''), '00') = InvoiceReceipt.ZEKKN
 LEFT JOIN CONV
   ON EKKO.MANDT = CONV.MANDT
     AND EKKO.WAERS = CONV.FCURR

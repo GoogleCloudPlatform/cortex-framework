@@ -70,9 +70,9 @@ LEFT JOIN
   ON node.mandt = text.mandt
   AND node.hryid = text.hryid
   AND node.hryver = text.hryver
-  AND node.nodecls = text.nodecls
+  AND COALESCE(node.nodecls, '') = COALESCE(text.nodecls, '')
   AND node.hrynode = text.hrynode
-  AND node.parnode = text.parnode
+  AND COALESCE(node.parnode, '') = COALESCE(text.parnode, '')
   AND node.hryvalto = text.hryvalto
 ${sql_helper.buildDynamicWhere([
   incremental.getFilter(ctx, ["node", "text"])

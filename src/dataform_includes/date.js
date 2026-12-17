@@ -14,14 +14,62 @@
  * limitations under the License.
  */
 
+const DEFAULT_YEARS_OFFSET = 20;
+const MAX_YEARS_OFFSET = 1000;
+
+/**
+ * Parses and validates an unquoted `INTERVAL <n> YEAR` offset at compile time,
+ * defaulting `undefined` or `null` to `DEFAULT_YEARS_OFFSET` and accepting only
+ * non-negative safe integers (or base-10 digit strings) in `[0, MAX_YEARS_OFFSET]`.
+ *
+ * @param {string} paramName Parameter name for error messages.
+ * @param {*} value Raw year-offset input.
+ * @return {string} Canonical integer string in `[0, MAX_YEARS_OFFSET]`.
+ * @throws {Error} On non-integer, negative, non-base-10 string, or out-of-range values.
+ */
+function parseYearOffset(paramName, value) {
+  if (value === undefined || value === null) {
+    return String(DEFAULT_YEARS_OFFSET);
+  }
+  let parsed;
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && !Object.is(value, -0)) {
+    parsed = value;
+  } else if (typeof value === "string" && /^\s*\d+\s*$/.test(value)) {
+    const normalized = value.trim().replace(/^0+(?=\d)/, "");
+    const num = Number(normalized);
+    if (Number.isSafeInteger(num) && String(num) === normalized) {
+      parsed = num;
+    }
+  }
+  if (parsed === undefined || parsed > MAX_YEARS_OFFSET) {
+    const formatted = Object.is(value, -0)
+      ? "-0"
+      : typeof value === "number" && !Number.isFinite(value)
+        ? String(value)
+        : JSON.stringify(value);
+    throw new Error(
+      `date.getDateDimension: '${paramName}' must be an integer between 0 and ${MAX_YEARS_OFFSET}, got ${formatted}.`
+    );
+  }
+  return String(parsed);
+}
+
 /**
  * Returns a SQL query string that generates a date dimension table.
  * The table includes various date-related columns derived from a range of dates.
- * @param {number=} startYearsPast The number of years before the current year to start the date range. Defaults to 20.
- * @param {number=} endYearsFuture The number of years after the current year to end the date range. Defaults to 20.
+ * Both year offsets default `undefined` or `null` to `20` and accept non-negative
+ * base-10 integers (or base-10 digit strings) in `[0, 1000]`, throwing at compile
+ * time on any other value.
+ * @param {(number|string)=} startYearsPast The number of years before the current year to start the date range. Defaults to 20.
+ * @param {(number|string)=} endYearsFuture The number of years after the current year to end the date range. Defaults to 20.
  * @return {string} A SQL query string.
  */
-function getDateDimension(startYearsPast = 20, endYearsFuture = 20) {
+function getDateDimension(
+  startYearsPast = DEFAULT_YEARS_OFFSET,
+  endYearsFuture = DEFAULT_YEARS_OFFSET
+) {
+  const yearsPast = parseYearOffset("startYearsPast", startYearsPast);
+  const yearsFuture = parseYearOffset("endYearsFuture", endYearsFuture);
   return `
 SELECT
   dt as date,
@@ -40,7 +88,7 @@ SELECT
   'Q' || EXTRACT(QUARTER FROM dt) as cal_quarter_str2,
   FORMAT_DATE('%B', dt) as cal_month_long_str,
   FORMAT_DATE('%b', dt) as cal_month_short_str,
-  '0' || (EXTRACT(WEEK FROM dt)) as cal_week_str,
+  LPAD(CAST(EXTRACT(WEEK FROM dt) AS STRING), 2, '0') as cal_week_str,
   FORMAT_DATE('%A', dt) as day_name_long,
   FORMAT_DATE('%a', dt) as day_name_short,
   EXTRACT(DAYOFWEEK FROM dt) as day_of_week,
@@ -49,11 +97,7 @@ SELECT
   IF(
     EXTRACT(QUARTER FROM dt) IN (1, 2),
     EXTRACT(DAYOFYEAR FROM dt),
-    IF(
-      EXTRACT(QUARTER FROM dt) = 3,
-      EXTRACT(DAYOFYEAR FROM dt) - EXTRACT(DAYOFYEAR FROM (DATE_TRUNC(dt, QUARTER) - 1)),
-      EXTRACT(DAYOFYEAR FROM dt) - EXTRACT(DAYOFYEAR FROM (DATE_TRUNC(DATE_SUB(dt, INTERVAL 3 MONTH), QUARTER)))
-    )
+    DATE_DIFF(dt, DATE_ADD(DATE_TRUNC(dt, YEAR), INTERVAL 6 MONTH), DAY) + 1
   ) as day_of_semester,
   EXTRACT(DAYOFYEAR FROM dt) as day_of_year,
   IF(
@@ -84,11 +128,12 @@ SELECT
   (LAST_DAY(dt, WEEK)) as week_end_date,
   (DATE_TRUNC(dt, MONTH)) as month_start_date,
   (LAST_DAY(dt, MONTH)) as month_end_date,
-  (EXTRACT(WEEK FROM LAST_DAY(dt, ISOYEAR)) = 53) as has_53_weeks
+  -- Reflects the ISO week-numbering year of dt (EXTRACT(ISOYEAR FROM dt)), not cal_year.
+  (EXTRACT(ISOWEEK FROM LAST_DAY(dt, ISOYEAR)) = 53) as has_53_weeks
 FROM UNNEST(GENERATE_DATE_ARRAY(
   DATE_SUB(
-    DATE_TRUNC(CURRENT_DATE(), YEAR), INTERVAL ${startYearsPast} YEAR),
-  LAST_DAY(DATE_ADD(CURRENT_DATE(), INTERVAL ${endYearsFuture} YEAR)),
+    DATE_TRUNC(CURRENT_DATE(), YEAR), INTERVAL ${yearsPast} YEAR),
+  LAST_DAY(DATE_ADD(CURRENT_DATE(), INTERVAL ${yearsFuture} YEAR), YEAR),
   INTERVAL 1 DAY)
 ) as dt
 `;

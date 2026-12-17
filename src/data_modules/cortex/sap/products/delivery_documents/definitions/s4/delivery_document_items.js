@@ -390,9 +390,9 @@ SELECT
   dimensional_date_erdat.cal_week AS week_of_creation_date_erdat,
   dimensional_date_erdat.day_of_month AS day_of_month_of_creation_date_erdat,
   dimensional_date_erdat.cal_quarter AS quarter_of_creation_date_erdat,
-  IFNULL(
-    lips.recordstamp,
-    TIMESTAMP('1900-01-01 00:00:00+00')
+  GREATEST(
+    IFNULL(lips.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')),
+    IFNULL(likp.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00'))
   ) AS source_last_updated_at,
   CURRENT_TIMESTAMP() AS bq_loaded_at
 FROM
@@ -406,7 +406,7 @@ LEFT JOIN date_dimension AS dimensional_date_erdat
 LEFT JOIN currency_decimal
   ON likp.waerk = currency_decimal.currkey
 ${sql_helper.buildDynamicWhere([
-  incremental.getFilter(ctx, ["lips"])
+  incremental.getFilter(ctx, ["lips", "likp"])
 ])}
 `
 );

@@ -13,6 +13,44 @@
 # limitations under the License.
 
 s4:
+  consolidation_versions:
+    materializationType: table
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_fi
+    - key: data_class
+      value: masterdata
+    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
+        masterdata, monthly]
+  group_journal_entries:
+    materializationType: incremental
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_fi
+    - key: data_class
+      value: transactional
+    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
+        transactional, daily]
+    assertions:
+      enabled: true
+      standardRules:
+        - ruleType: unique_key
+          blocking: false
+  universal_journal_entry_ledgers:
+    materializationType: table
+    bigQueryLabels:
+    - key: line_of_business
+      value: finance
+    - key: sap_module
+      value: sap_fi
+    - key: data_class
+      value: masterdata
+    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
+        masterdata, monthly]
   universal_journal_entry_line_items:
     materializationType: incremental
     bigQueryLabels:
@@ -67,27 +105,3 @@ s4:
             fsv_version: "BABE"
             chart_of_accounts: "CAUS"
             ledger: "0L"
-  universal_journal_entry_ledgers:
-    materializationType: table
-    bigQueryLabels:
-    - key: line_of_business
-      value: finance
-    - key: sap_module
-      value: sap_fi
-    - key: data_class
-      value: masterdata
-    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
-        masterdata, monthly]
-  group_journal_entries:
-    materializationType: incremental
-    bigQueryLabels:
-    - key: line_of_business
-      value: finance
-    - key: sap_module
-      value: sap_fi
-    - key: data_class
-      value: transactional
-    dataformTags: [sap, finance, sap_fi, sap_co, source_aligned_product, 
-        transactional, daily]
-    clusterDetails:
-      columns: [language_key_langu, fiscal_year_ryear, document_number_docnr]

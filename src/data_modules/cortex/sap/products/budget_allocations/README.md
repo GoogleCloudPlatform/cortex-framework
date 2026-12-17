@@ -132,3 +132,4 @@ To build these assets, the following source tables must be available in the data
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 02.07.2026 | Feature | Initial creation of the `budget_allocations` data product. |
+| 15.12.2026 | Bug Fix | Made the 10 optional shared `LEFT JOIN bpge` predicates (`lednr`, `posit`, `trgkz`, `wrttp`, `geber`, `versn`, `vorga`, `twaer`, `subvo`, `farea`) null-safe (`COALESCE(..., '') = COALESCE(..., '')`) in `budget_balances` so rows with `NULL` optional keys still match overall budget totals (DDIC primary key projections remain raw and rely on SAP Data Foundation `nullPrimaryKeyHandling` for key-level normalization). |

@@ -105,6 +105,7 @@ Salesforce foundation table settings are a **flat list** (no `s4:`/`ecc:`/`commo
 Both foundation builders accept two optional keys under `target:`:
 * **`security`** (Tier 3 of the row- and column-level security model in `data.security` of `<config_path>`): `enabled`, `columnTags` (column → `policyTag`, an alias from `data.security.policyTags` or a full Policy Tag URI; `null` clears an overridable Tier 2 tag) and `rowAccessPolicies` (`name`, `enabled`, `grantees`, `filterPredicate`, `inheritDomainFilter`). It must sit under `target:`; at the item root or under `source:` it is rejected. Policy names must be unique per table.
 * **`assertions`** (also accepted at the item root): `enabled`, `lookbackDays`, `standardRules`, `customRules`.
+  * **Dependency fan-in caution:** Every `blocking: true` rule on a foundation table adds a Dataform dependency edge to every downstream action published via `publisher.publish(...)` or `publisher.operate(...)` that calls `ctx.ref(...)` on that table. Keep foundation assertions `blocking: false` by default and see [data_quality_assertions.md](../../create_data_product/references/data_quality_assertions.md#dependency-fan-in-and-the-50-dependency-limit) for the Dataform 50-dependency limit.
 
 ```yaml
   target:

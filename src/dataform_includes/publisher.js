@@ -32,6 +32,9 @@
  * Current hooks (each implemented in its own module, see REF_HOOKS):
  *   - blocking_assertions.js: a ctx.ref() to a table that has `blocking: true`
  *     assertions makes the referencing action depend on those assertions.
+ *   - incremental.js / sfdc_cdc.js: incremental actions attach read-only metadata
+ *     (`selfPartitionFilter`, `tableLookbackMinutes`) via `sql_helper.attachIncrementalContext()`
+ *     and enforce `vars.cortex_partition_filter_mode` suppression on `bigquery.updatePartitionFilter`.
  *
  * Only definitions that go through publisher.publish() or publisher.operate() are
  * hooked. A bare publish() or operate() still compiles and runs, but silently skips
@@ -42,6 +45,7 @@
 
 const blocking_assertions = require("./blocking_assertions.js");
 const security_helper = require("./security_helper.js");
+const sql_helper = require("./sql_helper.js");
 
 /**
  * Hooks executed, in order, after every ctx.ref(...) made inside a gated contextable.
@@ -61,9 +65,10 @@ const REF_HOOKS = [blocking_assertions.addDependencies];
  * and keeps running against the real context.
  *
  * @param {*} query Function (ctx) => string|Array<string>, or a static SQL value.
+ * @param {?Object=} incrementalMeta Optional read-only incremental metadata attached to context.
  * @returns {*} Gated function, or the input when it is not a function.
  */
-function gate(query) {
+function gate(query, incrementalMeta = null) {
   if (typeof query !== "function") {
     return query;
   }
@@ -76,6 +81,9 @@ function gate(query) {
       }
       return sql;
     };
+    if (incrementalMeta) {
+      sql_helper.attachIncrementalContext(gated, incrementalMeta);
+    }
     return query(gated);
   };
 }
@@ -120,14 +128,15 @@ const GATED_METHODS = ["query", "queries", "preOps", "postOps"];
  * Wraps every SQL contextable method on a Dataform action so functions handed to it
  * pass through gate().
  * @param {!Object} action Dataform action instance.
+ * @param {?Object=} incrementalMeta Optional read-only incremental metadata attached to context.
  */
-function gateActionMethods(action) {
+function gateActionMethods(action, incrementalMeta = null) {
   for (const method of GATED_METHODS) {
     if (typeof action[method] !== "function") {
       continue;
     }
     const original = action[method].bind(action);
-    action[method] = (contextable) => original(gate(contextable));
+    action[method] = (contextable) => original(gate(contextable, incrementalMeta));
   }
 }
 
@@ -147,46 +156,128 @@ function cortexPublish(name, config) {
     typeof config !== "function" &&
     !Array.isArray(config);
 
-  if (isConfigObject && security_helper.hasSecurityConfig(config.security)) {
-    const isView = !config.type || config.type === "view";
-    if (!isView) {
-      if (config.type === "table" && security_helper.hasActiveGovernance(config.security)) {
-        return security_helper.createRlsTableOperateAdapter(name, config, cortexOperate);
+  let effectiveConfig = config;
+  const isIncremental = isConfigObject && config.type === "incremental";
+  const isGovernedIncremental = Boolean(
+    isIncremental &&
+      security_helper.hasSecurityConfig(config.security) &&
+      security_helper.hasActiveGovernance(config.security)
+  );
+  const partDetails = isConfigObject ? config.partitionDetails || config.partition || null : null;
+  const rawUpf =
+    isIncremental &&
+    config.bigquery &&
+    typeof config.bigquery.updatePartitionFilter === "string"
+      ? config.bigquery.updatePartitionFilter.trim()
+      : "";
+
+  if (isIncremental) {
+    const hasActiveUpf = Boolean(rawUpf && !sql_helper.isPartitionFilterDisabled());
+    const allPartitionsUpdateFilter =
+      !isGovernedIncremental && !hasActiveUpf
+        ? sql_helper.buildDataformAllPartitionsUpdateFilter(config.bigquery, partDetails)
+        : "";
+
+    if (rawUpf && !hasActiveUpf) {
+      const nextBq = Object.assign({}, config.bigquery);
+      if (allPartitionsUpdateFilter) {
+        nextBq.updatePartitionFilter = allPartitionsUpdateFilter;
+      } else {
+        delete nextBq.updatePartitionFilter;
       }
-      if (config.type === "incremental" && security_helper.hasActiveGovernance(config.security)) {
+      effectiveConfig = Object.assign({}, config);
+      if (Object.keys(nextBq).length > 0) {
+        effectiveConfig.bigquery = nextBq;
+      } else {
+        delete effectiveConfig.bigquery;
+      }
+    } else if (!rawUpf && allPartitionsUpdateFilter) {
+      const nextBq = Object.assign({}, config.bigquery, {
+        updatePartitionFilter: allPartitionsUpdateFilter,
+      });
+      effectiveConfig = Object.assign({}, config, { bigquery: nextBq });
+    }
+  }
+
+  const hasOwnLookback =
+    isConfigObject && Object.prototype.hasOwnProperty.call(effectiveConfig, "lookbackMinutes");
+  const tableLookbackMinutes =
+    isIncremental &&
+    hasOwnLookback &&
+    effectiveConfig.lookbackMinutes !== undefined &&
+    effectiveConfig.lookbackMinutes !== null
+      ? Number(
+          sql_helper.parseLookbackMinutes(
+            `publisher.publish('${name}')`,
+            "'tableConfig.lookbackMinutes'",
+            effectiveConfig.lookbackMinutes
+          )
+        )
+      : undefined;
+  const selfPartitionFilter = isIncremental
+    ? sql_helper.buildAllPartitionsWherePredicate(effectiveConfig.bigquery, partDetails, "")
+    : null;
+  const incrementalMeta =
+    selfPartitionFilter || tableLookbackMinutes !== undefined
+      ? {
+          ...(selfPartitionFilter ? { selfPartitionFilter } : {}),
+          ...(tableLookbackMinutes !== undefined ? { tableLookbackMinutes } : {}),
+        }
+      : null;
+
+  if (isConfigObject && security_helper.hasSecurityConfig(effectiveConfig.security)) {
+    const isView = !effectiveConfig.type || effectiveConfig.type === "view";
+    if (!isView) {
+      if (
+        effectiveConfig.type === "table" &&
+        security_helper.hasActiveGovernance(effectiveConfig.security)
+      ) {
+        return security_helper.createRlsTableOperateAdapter(name, effectiveConfig, cortexOperate);
+      }
+      if (isGovernedIncremental) {
         return security_helper.createGovernedIncrementalOperateAdapter(
           name,
-          config,
-          cortexOperate
+          effectiveConfig,
+          (opName, opCfg) => operateWithContext(opName, opCfg, incrementalMeta)
         );
       }
 
-      const updatedColumns = security_helper.applyColumnPolicyTags(config.columns, config.security);
-      const dataformConfig = Object.assign({}, config);
+      const updatedColumns = security_helper.applyColumnPolicyTags(
+        effectiveConfig.columns,
+        effectiveConfig.security
+      );
+      const dataformConfig = Object.assign({}, effectiveConfig);
       delete dataformConfig.security;
+      delete dataformConfig.lookbackMinutes;
       if (updatedColumns !== undefined) {
         dataformConfig.columns = updatedColumns;
       }
-      const postOpsConfig = Object.assign({}, dataformConfig, { security: config.security });
+      const postOpsConfig = Object.assign({}, dataformConfig, {
+        security: effectiveConfig.security,
+      });
       const dataformPublish = getPublishFunction();
       const action = dataformPublish(name, dataformConfig);
-      gateActionMethods(action);
+      gateActionMethods(action, incrementalMeta);
       security_helper.attachSecurityPostOps(action, name, postOpsConfig);
       return action;
     }
   }
 
-  let dataformConfig = config;
-  if (isConfigObject && Object.prototype.hasOwnProperty.call(config, "security")) {
-    dataformConfig = Object.assign({}, config);
+  let dataformConfig = effectiveConfig;
+  if (
+    isConfigObject &&
+    (Object.prototype.hasOwnProperty.call(effectiveConfig, "security") || hasOwnLookback)
+  ) {
+    dataformConfig = Object.assign({}, effectiveConfig);
     delete dataformConfig.security;
+    delete dataformConfig.lookbackMinutes;
   }
   const dataformPublish = getPublishFunction();
   const action = typeof config === "function" || config === undefined
     ? dataformPublish(name)
     : dataformPublish(name, dataformConfig);
 
-  gateActionMethods(action);
+  gateActionMethods(action, incrementalMeta);
 
   if (typeof config === "function") {
     action.query(config);
@@ -194,17 +285,7 @@ function cortexPublish(name, config) {
   return action;
 }
 
-/**
- * Drop-in replacement for Dataform's operate(): same arguments and return value, but
- * the function passed to .queries() (or directly as the second argument) is gated
- * (see gate()).
- *
- * @param {string} name Action name.
- * @param {(Object|Function|string|!Array<string>)=} config Operation config object, or
- *     contextable/static SQL queries.
- * @returns {!Object} The Dataform operation action, for chaining.
- */
-function cortexOperate(name, config) {
+function operateWithContext(name, config, incrementalMeta = null) {
   const dataformOperate = getOperateFunction();
   const isConfigObject =
     config !== null && typeof config === "object" && !Array.isArray(config);
@@ -220,12 +301,26 @@ function cortexOperate(name, config) {
     );
   }
 
-  gateActionMethods(action);
+  gateActionMethods(action, incrementalMeta);
 
   if (!isConfigObject && config !== undefined) {
     action.queries(config);
   }
   return action;
+}
+
+/**
+ * Drop-in replacement for Dataform's operate(): same arguments and return value, but
+ * the function passed to .queries() (or directly as the second argument) is gated
+ * (see gate()).
+ *
+ * @param {string} name Action name.
+ * @param {(Object|Function|string|!Array<string>)=} config Operation config object, or
+ *     contextable/static SQL queries.
+ * @returns {!Object} The Dataform operation action, for chaining.
+ */
+function cortexOperate(name, config) {
+  return operateWithContext(name, config);
 }
 
 module.exports = {

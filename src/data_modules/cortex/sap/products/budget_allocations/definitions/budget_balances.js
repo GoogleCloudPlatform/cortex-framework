@@ -87,17 +87,17 @@ SELECT
 FROM ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "bpja")} AS bpja
 LEFT JOIN ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "bpge")} AS bpge
   ON bpja.mandt = bpge.mandt
-  AND bpja.lednr = bpge.lednr
+  AND COALESCE(bpja.lednr, '') = COALESCE(bpge.lednr, '')
   AND bpja.objnr = bpge.objnr
-  AND bpja.posit = bpge.posit
-  AND bpja.trgkz = bpge.trgkz
-  AND bpja.wrttp = bpge.wrttp
-  AND bpja.geber = bpge.geber
-  AND bpja.versn = bpge.versn
-  AND bpja.vorga = bpge.vorga
-  AND bpja.twaer = bpge.twaer
-  AND bpja.subvo = bpge.subvo
-  AND bpja.farea = bpge.farea
+  AND COALESCE(bpja.posit, '') = COALESCE(bpge.posit, '')
+  AND COALESCE(bpja.trgkz, '') = COALESCE(bpge.trgkz, '')
+  AND COALESCE(bpja.wrttp, '') = COALESCE(bpge.wrttp, '')
+  AND COALESCE(bpja.geber, '') = COALESCE(bpge.geber, '')
+  AND COALESCE(bpja.versn, '') = COALESCE(bpge.versn, '')
+  AND COALESCE(bpja.vorga, '') = COALESCE(bpge.vorga, '')
+  AND COALESCE(bpja.twaer, '') = COALESCE(bpge.twaer, '')
+  AND COALESCE(bpja.subvo, '') = COALESCE(bpge.subvo, '')
+  AND COALESCE(bpja.farea, '') = COALESCE(bpge.farea, '')
 LEFT JOIN currency_decimal AS currency_decimal_twaer
   ON bpja.twaer = currency_decimal_twaer.currkey
 ${sql_helper.buildDynamicWhere([

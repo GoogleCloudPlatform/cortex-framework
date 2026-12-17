@@ -23,6 +23,7 @@ const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
 const publisher = require("includes/publisher.js");
 const sql_helper = require("includes/sql_helper.js");
+const sfdc_lead_conversion = require("includes/sfdc_lead_conversion.js");
 
 const DEFAULT_DECISION_MAKER_ROLES = [
   "Decision Maker",
@@ -263,43 +264,135 @@ changed_leads AS (
       ON ocr.opportunity_id = leads_ocr.converted_opportunity_id
     WHERE
       ocr.opportunity_id IS NOT NULL
-      AND ${incremental.getFilter(ctx, ["ocr.source_last_updated_at"])}`,
+      AND ${incremental.getFilter(ctx, ["ocr.source_last_updated_at"])}
+    UNION DISTINCT
+    SELECT
+      sibling_leads.lead_id AS lead_id
+    FROM
+      ${ctx.ref(moduleConfig.sources.sfdcLeads.datasetId, "leads")} AS leads
+    INNER JOIN
+      ${ctx.ref(moduleConfig.sources.sfdcLeads.datasetId, "leads")} AS sibling_leads
+      ON leads.converted_contact_id = sibling_leads.converted_contact_id
+    WHERE
+      leads.converted_contact_id IS NOT NULL
+      AND COALESCE(sibling_leads.is_converted, FALSE)
+      AND ${incremental.getFilter(ctx, ["leads.source_last_updated_at"])}
+    UNION DISTINCT
+    SELECT
+      existing_ev.lead_id AS lead_id
+    FROM
+      ${ctx.self()} AS existing_ev
+    CROSS JOIN
+      UNNEST(existing_ev.lead_activities) AS act_ev
+    INNER JOIN
+      ${ctx.ref(moduleConfig.sources.sfdcActivities.datasetId, "events")} AS events
+      ON act_ev.activity_id = events.event_id
+    WHERE
+      act_ev.activity_type = 'Event'
+      AND ${incremental.getFilter(ctx, ["events.source_last_updated_at"])}
+    UNION DISTINCT
+    SELECT
+      existing_tsk.lead_id AS lead_id
+    FROM
+      ${ctx.self()} AS existing_tsk
+    CROSS JOIN
+      UNNEST(existing_tsk.lead_activities) AS act_tsk
+    INNER JOIN
+      ${ctx.ref(moduleConfig.sources.sfdcActivities.datasetId, "tasks")} AS tasks
+      ON act_tsk.activity_id = tasks.task_id
+    WHERE
+      act_tsk.activity_type = 'Task'
+      AND ${incremental.getFilter(ctx, ["tasks.source_last_updated_at"])}
+    UNION DISTINCT
+    SELECT
+      prior_siblings.lead_id AS lead_id
+    FROM
+      ${ctx.self()} AS prior_lead
+    INNER JOIN
+      ${ctx.ref(moduleConfig.sources.sfdcLeads.datasetId, "leads")} AS leads
+      ON prior_lead.lead_id = leads.lead_id
+    LEFT JOIN
+      ${ctx.ref(moduleConfig.sources.sfdcOpportunities.datasetId, "opportunities")} AS prior_opp
+      ON prior_lead.opportunity_id = prior_opp.opportunity_id
+    LEFT JOIN
+      ${ctx.ref(moduleConfig.sources.sfdcContacts.datasetId, "contacts")} AS prior_contact
+      ON prior_lead.converted_contact_id = prior_contact.contact_id
+    INNER JOIN
+      ${ctx.ref(moduleConfig.sources.sfdcLeads.datasetId, "leads")} AS prior_siblings
+      ON prior_lead.converted_contact_id = prior_siblings.converted_contact_id
+    WHERE
+      COALESCE(prior_lead.is_converted, FALSE)
+      AND NOT COALESCE(prior_lead.is_deleted, FALSE)
+      AND prior_lead.lead_converted_date IS NOT NULL
+      AND prior_lead.converted_contact_id IS NOT NULL
+      AND (
+        prior_lead.opportunity_id IS NULL
+        OR COALESCE(prior_lead.is_converted_contact_in_buying_committee, FALSE)
+        OR prior_contact.contact_id IS NULL
+        OR (
+          COALESCE(prior_contact.is_deleted, FALSE)
+          AND NOT (${incremental.getFilter(ctx, ["prior_contact.source_last_updated_at"])})
+        )
+        OR ${incremental.getFilter(ctx, ["prior_opp.source_last_updated_at"])}
+        OR (
+          (
+            prior_opp.contact_id IS NULL
+            OR prior_lead.converted_contact_id != prior_opp.contact_id
+          )
+          AND NOT EXISTS (
+            SELECT
+              1
+            FROM
+              UNNEST(prior_lead.opportunity_contact_roles) AS prior_ocr
+            WHERE
+              prior_ocr.contact_id = prior_lead.converted_contact_id
+          )
+        )
+      )
+      AND COALESCE(prior_siblings.is_converted, FALSE)
+      AND (
+        leads.converted_contact_id IS DISTINCT FROM prior_lead.converted_contact_id
+        OR NOT COALESCE(leads.is_converted, FALSE)
+        OR COALESCE(leads.is_deleted, FALSE)
+      )
+      AND ${incremental.getFilter(ctx, ["leads.source_last_updated_at"])}`,
     `SELECT
       leads.lead_id AS lead_id
     FROM
       ${ctx.ref(moduleConfig.sources.sfdcLeads.datasetId, "leads")} AS leads`
   )}
 ),
-converted_leads_window AS (
+${sfdc_lead_conversion.buildConvertedLeadsCtes(
+  ctx.ref(moduleConfig.sources.sfdcLeads.datasetId, "leads")
+)},
+converted_contact_watermarks AS (
   SELECT
-    leads.lead_id AS lead_id,
-    LAG(leads.converted_date) OVER (
-      PARTITION BY leads.converted_contact_id
-      ORDER BY
-        IF(leads.converted_date IS NULL, 1, 0) ASC,
-        leads.converted_date ASC,
-        leads.created_date ASC,
-        leads.lead_id ASC
-    ) AS prev_converted_date
+    raw_leads.converted_contact_id AS converted_contact_id,
+    MAX(
+      IFNULL(raw_leads.source_last_updated_at, TIMESTAMP('1900-01-01 00:00:00+00'))
+    ) AS max_contact_lead_updated_at
   FROM
-    ${ctx.ref(moduleConfig.sources.sfdcLeads.datasetId, "leads")} AS leads
+    ${ctx.ref(moduleConfig.sources.sfdcLeads.datasetId, "leads")} AS raw_leads
   WHERE
-    COALESCE(leads.is_converted, FALSE)
-    AND NOT COALESCE(leads.is_deleted, FALSE)
-    AND leads.converted_contact_id IS NOT NULL
+    raw_leads.converted_contact_id IS NOT NULL
+  GROUP BY
+    raw_leads.converted_contact_id
 ),
 changed_leads_info AS (
   SELECT
     leads.lead_id AS lead_id,
     leads.owner_id AS lead_owner_id,
     COALESCE(leads.is_converted, FALSE) AS is_converted,
+    converted_leads_by_contact.lead_id IS NOT NULL AS is_contact_fallback_eligible,
     leads.converted_account_id AS converted_account_id,
     leads.converted_contact_id AS converted_contact_id,
     leads.converted_opportunity_id AS converted_opportunity_id,
-    leads.created_date AS lead_created_date,
+    converted_leads_by_contact.lead_created_datestamp AS lead_created_datestamp,
     leads.converted_date AS converted_date,
     leads.last_modified_date AS lead_last_modified_date,
-    converted_leads_window.prev_converted_date AS prev_converted_date,
+    converted_leads_by_contact.prev_converted_date AS prev_converted_date,
+    converted_leads_by_contact.conversion_window_end_ts AS conversion_window_end_ts,
+    converted_leads_by_contact.prev_conversion_window_end_ts AS prev_conversion_window_end_ts,
     opportunities.created_date AS opportunity_created_date
   FROM
     ${ctx.ref(moduleConfig.sources.sfdcLeads.datasetId, "leads")} AS leads
@@ -307,12 +400,11 @@ changed_leads_info AS (
     changed_leads AS changed_leads
     ON leads.lead_id = changed_leads.lead_id
   LEFT JOIN
-    converted_leads_window AS converted_leads_window
-    ON leads.lead_id = converted_leads_window.lead_id
+    converted_leads_by_contact AS converted_leads_by_contact
+    ON leads.lead_id = converted_leads_by_contact.lead_id
   LEFT JOIN
     ${ctx.ref(moduleConfig.sources.sfdcOpportunities.datasetId, "opportunities")} AS opportunities
     ON leads.converted_opportunity_id = opportunities.opportunity_id
-    AND NOT COALESCE(opportunities.is_deleted, FALSE)
 ),
 changed_converted_opportunities AS (
   SELECT DISTINCT
@@ -381,40 +473,19 @@ lead_matched_events AS (
     ${ctx.ref(moduleConfig.sources.sfdcActivities.datasetId, "events")} AS events
   INNER JOIN
     changed_leads_info AS cl
-    ON cl.is_converted
-    AND cl.converted_contact_id IS NOT NULL
+    ON cl.is_contact_fallback_eligible
     AND events.who_id = cl.converted_contact_id
   WHERE
     events.who_id IS NOT NULL
     AND NOT COALESCE(events.is_child, FALSE)
-    AND (
-      events.what_id IS NULL
-      OR events.what_id = cl.converted_account_id
-      OR (
-        events.what_id = cl.converted_opportunity_id
-        AND (
-          cl.opportunity_created_date IS NULL
-          OR events.created_date < cl.opportunity_created_date
-        )
-      )
-    )
-    AND (
-      cl.converted_date < DATE(cl.lead_created_date)
-      OR events.created_date >= cl.lead_created_date
-    )
-    AND DATE(events.created_date)
-      <= DATE_ADD(COALESCE(cl.converted_date, DATE(cl.lead_last_modified_date), CURRENT_DATE()), INTERVAL 1 DAY)
-    AND (
-      events.activity_date IS NULL
-      OR events.activity_date <= COALESCE(cl.converted_date, DATE(cl.lead_last_modified_date), CURRENT_DATE())
-    )
-    AND (
-      cl.prev_converted_date IS NULL
-      OR (
-        DATE(events.created_date) > cl.prev_converted_date
-        AND (events.activity_date IS NULL OR events.activity_date > cl.prev_converted_date)
-      )
-    )
+${sfdc_lead_conversion.buildConvertedContactActivityPredicate({
+  activityCreatedExpr: "events.created_date",
+  activityDateExpr: "events.activity_date",
+  whatIdExpr: "events.what_id",
+  leadAlias: "cl",
+  oppCreatedExpr: "cl.opportunity_created_date",
+  indent: "    "
+})}
 ),
 lead_matched_tasks AS (
   SELECT
@@ -477,39 +548,18 @@ lead_matched_tasks AS (
     ${ctx.ref(moduleConfig.sources.sfdcActivities.datasetId, "tasks")} AS tasks
   INNER JOIN
     changed_leads_info AS cl
-    ON cl.is_converted
-    AND cl.converted_contact_id IS NOT NULL
+    ON cl.is_contact_fallback_eligible
     AND tasks.who_id = cl.converted_contact_id
   WHERE
     tasks.who_id IS NOT NULL
-    AND (
-      tasks.what_id IS NULL
-      OR tasks.what_id = cl.converted_account_id
-      OR (
-        tasks.what_id = cl.converted_opportunity_id
-        AND (
-          cl.opportunity_created_date IS NULL
-          OR tasks.created_date < cl.opportunity_created_date
-        )
-      )
-    )
-    AND (
-      cl.converted_date < DATE(cl.lead_created_date)
-      OR tasks.created_date >= cl.lead_created_date
-    )
-    AND DATE(tasks.created_date)
-      <= DATE_ADD(COALESCE(cl.converted_date, DATE(cl.lead_last_modified_date), CURRENT_DATE()), INTERVAL 1 DAY)
-    AND (
-      tasks.activity_date IS NULL
-      OR tasks.activity_date <= COALESCE(cl.converted_date, DATE(cl.lead_last_modified_date), CURRENT_DATE())
-    )
-    AND (
-      cl.prev_converted_date IS NULL
-      OR (
-        DATE(tasks.created_date) > cl.prev_converted_date
-        AND (tasks.activity_date IS NULL OR tasks.activity_date > cl.prev_converted_date)
-      )
-    )
+${sfdc_lead_conversion.buildConvertedContactActivityPredicate({
+  activityCreatedExpr: "tasks.created_date",
+  activityDateExpr: "tasks.activity_date",
+  whatIdExpr: "tasks.what_id",
+  leadAlias: "cl",
+  oppCreatedExpr: "cl.opportunity_created_date",
+  indent: "    "
+})}
 ),
 lead_activities_union AS (
   SELECT
@@ -1270,7 +1320,9 @@ SELECT
     IFNULL(lead_record_types.source_last_updated_at, TIMESTAMP('1900-01-01 00:00:00+00')),
     IFNULL(opportunity_record_types.source_last_updated_at, TIMESTAMP('1900-01-01 00:00:00+00')),
     IFNULL(dated_conversion_rates.source_last_updated_at, TIMESTAMP('1900-01-01 00:00:00+00')),
-    IFNULL(currency_types.source_last_updated_at, TIMESTAMP('1900-01-01 00:00:00+00'))
+    IFNULL(currency_types.source_last_updated_at, TIMESTAMP('1900-01-01 00:00:00+00')),
+    -- Advance recomputed siblings' source_last_updated_at when Leads join or update on the same Contact (stateless 1:1 parity with full refresh).
+    IFNULL(converted_contact_watermarks.max_contact_lead_updated_at, TIMESTAMP('1900-01-01 00:00:00+00'))
   ) AS source_last_updated_at,
   CURRENT_TIMESTAMP() AS bq_loaded_at
 FROM
@@ -1281,6 +1333,10 @@ INNER JOIN
 LEFT JOIN
   lead_activity_metrics AS lead_activity_metrics
   ON leads.lead_id = lead_activity_metrics.lead_id
+LEFT JOIN
+  converted_contact_watermarks AS converted_contact_watermarks
+  ON COALESCE(leads.is_converted, FALSE)
+  AND leads.converted_contact_id = converted_contact_watermarks.converted_contact_id
 LEFT JOIN
   ${ctx.ref(moduleConfig.sources.sfdcOpportunities.datasetId, "opportunities")} AS opportunities
   ON leads.converted_opportunity_id = opportunities.opportunity_id

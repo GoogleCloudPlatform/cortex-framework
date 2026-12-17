@@ -1767,3 +1767,260 @@ def test_self_referencing_entitlement_table_rls_guard() -> None:
     )
     assert opted_out is not None
     assert opted_out.enabled is False
+
+
+def test_security_resolver_retains_assertion_and_alias_foundation_tables_in_rls_refs(
+    tmp_path: pathlib.Path,
+) -> None:
+    """RLS ${ref(...)} retains assertion-template parent and source-alias foundation tables."""
+    import dataclasses
+
+    from common.schemas.table_settings_schema import (
+        BaseFoundationTableItem,
+        BaseFoundationTarget,
+    )
+
+    class _TestFoundationItem(BaseFoundationTableItem[BaseFoundationTarget]):
+        source: dict[str, Any]
+
+        @property
+        def resolved_source_table_name(self) -> str:
+            return str(self.source["tableName"])
+
+        @property
+        def resolved_target_table_name(self) -> str:
+            return self.target.table_name or self.resolved_source_table_name
+
+        @property
+        def match_names(self) -> frozenset[str]:
+            return frozenset(
+                n.lower()
+                for n in (self.resolved_source_table_name, self.resolved_target_table_name)
+                if n
+            )
+
+    class _TestFoundationSettings:
+        def __init__(self, items: list[_TestFoundationItem]) -> None:
+            self._items = items
+
+        def get_table_items(self, version: str | None = None) -> list[_TestFoundationItem]:
+            del version
+            return list(self._items)
+
+        def get_enabled_tables(
+            self,
+            version: str | None = None,
+            *,
+            lowercase: bool = True,
+            include_source_aliases: bool = True,
+        ) -> set[str]:
+            del version
+            names: set[str] = set()
+            for item in self._items:
+                names.add(item.resolved_target_table_name)
+                if include_source_aliases:
+                    names.add(item.resolved_source_table_name)
+            return {n.lower() for n in names} if lowercase else names
+
+    mod_dir = tmp_path / "fnd_mod"
+    (mod_dir / "assertions").mkdir(parents=True, exist_ok=True)
+    (mod_dir / "assertions" / "check_parent.sql").write_text(
+        'SELECT * FROM ${self()} LEFT JOIN ${ref("z_parent")} ON 1=1 WHERE z_parent.id IS NULL',
+        encoding="utf-8",
+    )
+
+    items = [
+        _TestFoundationItem.model_validate(
+            {
+                "source": {"tableName": "vbap"},
+                "target": {
+                    "tableName": "vbap",
+                    "assertions": {
+                        "customRules": [
+                            {"name": "tpl_parent_fk", "templateFile": "check_parent.sql"}
+                        ]
+                    },
+                },
+            }
+        ),
+        _TestFoundationItem.model_validate(
+            {"source": {"tableName": "z_parent"}, "target": {"tableName": "z_parent"}}
+        ),
+        _TestFoundationItem.model_validate(
+            {"source": {"tableName": "vbpa"}, "target": {"tableName": "z_vbpa_target"}}
+        ),
+        _TestFoundationItem.model_validate(
+            {"source": {"tableName": "unused_tbl"}, "target": {"tableName": "unused_tbl"}}
+        ),
+    ]
+
+    cfg = _make_global_config(security={"enabled": True, "pipelineServiceAccount": PIPELINE_SA})
+    base_ws = _make_test_workspace(cfg)
+    f_node = dataclasses.replace(
+        base_ws.foundations[0],
+        module_dir=mod_dir,
+        table_settings=_TestFoundationSettings(items),  # type: ignore[arg-type]
+        required_tables=frozenset({"vbap", "vbpa"}),
+        active_table_items=None,
+    )
+    ws = dataclasses.replace(base_ws, foundations=(f_node,), all_foundations=(f_node,))
+    p_mod_cfg = cfg.data.modules.product[0]
+
+    # Transitive template-file assertion parent is retained via both dep key and dataset ID
+    rendered_dep, targets_dep = resolve_predicate_refs(
+        "id IN (SELECT id FROM ${ref('sap_foundation', 'z_parent')})",
+        module_config=p_mod_cfg,
+        global_config=cfg,
+        policy_name="p_parent",
+        table_name="sales_orders",
+        workspace=ws,
+    )
+    assert (
+        rendered_dep
+        == 'id IN (SELECT id FROM ${ref("target-proj", "sap_cdc_processed", "z_parent")})'
+    )
+    assert targets_dep[0].is_external_to_dag is False
+
+    rendered_ds, _ = resolve_predicate_refs(
+        "id IN (SELECT id FROM ${ref('sap_cdc', 'z_parent')})",
+        module_config=p_mod_cfg,
+        global_config=cfg,
+        policy_name="p_parent_ds",
+        table_name="sales_orders",
+        workspace=ws,
+    )
+    assert (
+        rendered_ds
+        == 'id IN (SELECT id FROM ${ref("target-proj", "sap_cdc_processed", "z_parent")})'
+    )
+
+    # Source-alias foundation target is also retained
+    rendered_alias, _ = resolve_predicate_refs(
+        "id IN (SELECT id FROM ${ref('sap_foundation', 'z_vbpa_target')})",
+        module_config=p_mod_cfg,
+        global_config=cfg,
+        policy_name="p_alias",
+        table_name="sales_orders",
+        workspace=ws,
+    )
+    assert (
+        rendered_alias
+        == 'id IN (SELECT id FROM ${ref("target-proj", "sap_cdc_processed", "z_vbpa_target")})'
+    )
+
+    # Genuinely pruned table still raises CortexConfigError
+    with pytest.raises(CortexConfigError, match="is pruned from 'required_tables'"):
+        resolve_predicate_refs(
+            "id IN (SELECT id FROM ${ref('sap_foundation', 'unused_tbl')})",
+            module_config=p_mod_cfg,
+            global_config=cfg,
+            policy_name="p_pruned",
+            table_name="sales_orders",
+            workspace=ws,
+        )
+
+
+def test_security_resolver_rejects_pruned_target_colliding_with_retained_source_alias() -> None:
+    """Pruned target matching another retained item's source alias is rejected as pruned."""
+    import dataclasses
+
+    from common.builders.security_resolver import _is_foundation_table_retained
+    from common.schemas.table_settings_schema import (
+        BaseFoundationTableItem,
+        BaseFoundationTarget,
+    )
+
+    class _AliasItem(BaseFoundationTableItem[BaseFoundationTarget]):
+        source: dict[str, Any]
+
+        @property
+        def resolved_source_table_name(self) -> str:
+            return str(self.source["tableName"])
+
+        @property
+        def resolved_target_table_name(self) -> str:
+            return self.target.table_name or self.resolved_source_table_name
+
+        @property
+        def match_names(self) -> frozenset[str]:
+            return frozenset(
+                n.lower()
+                for n in (self.resolved_source_table_name, self.resolved_target_table_name)
+                if n
+            )
+
+    class _AliasSettings:
+        def __init__(self, items: list[_AliasItem]) -> None:
+            self._items = items
+
+        def get_table_items(self, version: str | None = None) -> list[_AliasItem]:
+            del version
+            return list(self._items)
+
+        def get_enabled_tables(
+            self,
+            version: str | None = None,
+            *,
+            lowercase: bool = True,
+            include_source_aliases: bool = True,
+        ) -> set[str]:
+            del version
+            names: set[str] = set()
+            for item in self._items:
+                names.add(item.resolved_target_table_name)
+                if include_source_aliases:
+                    names.add(item.resolved_source_table_name)
+            return {n.lower() for n in names} if lowercase else names
+
+    items = [
+        _AliasItem.model_validate(
+            {"source": {"tableName": "vbpa"}, "target": {"tableName": "z_vbpa_curated"}}
+        ),
+        _AliasItem.model_validate(
+            {"source": {"tableName": "vbpa_raw"}, "target": {"tableName": "vbpa"}}
+        ),
+    ]
+    cfg = _make_global_config(security={"enabled": True, "pipelineServiceAccount": PIPELINE_SA})
+    base_ws = _make_test_workspace(cfg)
+    f_node = dataclasses.replace(
+        base_ws.foundations[0],
+        table_settings=_AliasSettings(items),  # type: ignore[arg-type]
+        required_tables=frozenset({"z_vbpa_curated"}),
+        active_table_items=None,
+    )
+    ws = dataclasses.replace(base_ws, foundations=(f_node,), all_foundations=(f_node,))
+    p_mod_cfg = cfg.data.modules.product[0]
+
+    # Retained target 'z_vbpa_curated' resolves cleanly
+    rendered, _ = resolve_predicate_refs(
+        "id IN (SELECT id FROM ${ref('sap_foundation', 'z_vbpa_curated')})",
+        module_config=p_mod_cfg,
+        global_config=cfg,
+        policy_name="p_retained",
+        table_name="sales_orders",
+        workspace=ws,
+    )
+    assert (
+        rendered
+        == 'id IN (SELECT id FROM ${ref("target-proj", "sap_cdc_processed", "z_vbpa_curated")})'
+    )
+
+    # Pruned target 'vbpa' must NOT falsely pass via retained item A's source alias 'vbpa'
+    with pytest.raises(CortexConfigError, match="is pruned from 'required_tables'"):
+        resolve_predicate_refs(
+            "id IN (SELECT id FROM ${ref('sap_foundation', 'vbpa')})",
+            module_config=p_mod_cfg,
+            global_config=cfg,
+            policy_name="p_pruned_collision",
+            table_name="sales_orders",
+            workspace=ws,
+        )
+
+    # Fallback to required_tables applies only when active_table_items and table_settings are None
+    mock_node = SimpleNamespace(
+        active_table_items=None,
+        table_settings=None,
+        required_tables=frozenset({"vbak"}),
+    )
+    assert _is_foundation_table_retained(mock_node, "vbak") is True
+    assert _is_foundation_table_retained(mock_node, "other") is False

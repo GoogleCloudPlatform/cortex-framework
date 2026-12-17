@@ -15,8 +15,9 @@
 description: This view is based on SAP S/4HANA Financial Accounting (FI), Controlling (CO)
   module in the Finance domain and provides group-level consolidation journal entries from S/4HANA's ACDOCU
   table, supporting corporate financial consolidation reporting. The data is captured at the granularity
-  of Client (System), Ledger, Dimension Rdimen, Fiscal Year, Document Number, Line Item, and Language
-  Key, ensuring a unique audit trail for every record.
+  of Client (System), Ledger, Dimension Rdimen, Fiscal Year, Document Number, and Line Item, ensuring
+  a unique audit trail for every record. Localized consolidation version descriptions are provided in
+  consolidation_versions.
 fields:
   - name: client_rclnt
     description: Client
@@ -30,14 +31,10 @@ fields:
     description: Document Number
   - name: line_item_docln
     description: Document Line Item
-  - name: language_key_langu
-    description: Language Key
   - name: record_type_rrcty
     description: Record Type
   - name: version_rvers
     description: Version
-  - name: version_description_txt
-    description: Version Description
   - name: balance_transaction_currency_rtcur
     description: Balance Transaction Currency
   - name: local_currency_rhcur
@@ -291,7 +288,7 @@ fields:
   - name: source_category_category_src
     description: Source Category for Plan Consolidation
   - name: source_ledger_rldnr_src
-    description: Source Category for Plan Consolidation
+    description: Source Ledger for Plan Consolidation
   - name: fiscal_year_variant_periv
     description: Fiscal Year Variant
   - name: reference_version_ref_version
@@ -301,7 +298,7 @@ fields:
   - name: execution_mode_exec_mode
     description: Run Mode
   - name: version_group_currency_group_curr
-    description: Group Currency of Consumption Vers
+    description: Consolidation Version Group Currency
   - name: source_ledger_rldnr_source
     description: Source Ledger
   - name: consolidation_ledger_rldnr_cons

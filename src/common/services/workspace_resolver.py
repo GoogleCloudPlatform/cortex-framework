@@ -76,6 +76,7 @@ from common.schemas.table_settings_schema import (
     extract_foundation_table_items,
     extract_product_table_map,
     merge_product_table_maps,
+    validate_product_table_map,
 )
 from common.schemas.workspace_schema import (
     BuildStage,
@@ -482,6 +483,7 @@ def _compute_product_table_resolution(
             )
         else:
             eff_dict = extract_product_table_map(draft.table_settings, version=active_variant)
+            validate_product_table_map(eff_dict)
     except Exception as exc:  # noqa: BLE001
         draft.has_table_settings_error = True
         if draft.mod_cfg.enabled:
@@ -964,6 +966,7 @@ class WorkspaceResolver:
                 )
 
         # --- Pass 2A: Downstream -> Upstream required_tables Lattice ---
+        warned_legacy_assertion_dirs: set[pathlib.Path] = set()
         required_tables_by_id, security_upstream_refs_by_id = cls._compute_required_tables_lattice(
             global_config=global_config,
             eff_config_dir=eff_config_dir,
@@ -978,6 +981,7 @@ class WorkspaceResolver:
             cycle_back_edges=cycle_back_edges,
             namespace_root_tiers=catalog.namespace_roots,
             resolution_errors=resolution_errors,
+            warned_legacy_assertion_dirs=warned_legacy_assertion_dirs,
         )
 
         # --- Materialize Immutable ResolvedModule Nodes ---
@@ -1028,6 +1032,20 @@ class WorkspaceResolver:
                         project_id="",
                         dataset_id="",
                     )
+                f_active_ver = resolve_builder_active_variant(
+                    cast(type[ModuleBuilderProtocol], draft.builder_cls),
+                    mod_variants,
+                ) or fallback_active_variants.get(m_id)
+                active_items = cls._compute_foundation_active_table_items(
+                    draft=draft,
+                    active_variant=f_active_ver,
+                    required_tables=req_tables,
+                    eff_config_dir=eff_config_dir,
+                    eff_workspace_root=eff_workspace_root,
+                    namespace_root_tiers=catalog.namespace_roots,
+                    warned_legacy_dirs=warned_legacy_assertion_dirs,
+                    resolution_errors=resolution_errors,
+                )
                 f_node = ResolvedFoundationModule(
                     module_id=f_cfg.module_id,
                     module_path=draft.blueprint.module_path,
@@ -1058,6 +1076,24 @@ class WorkspaceResolver:
                     source_dataset=src_ds,
                     target_dataset=tgt_ds,
                     external=f_cfg.external,
+                    active_table_items=active_items,
+                    _active_table_items_signature=(
+                        ResolvedFoundationModule._compute_active_table_items_signature(
+                            active_table_items=active_items,
+                            table_settings=cast(
+                                FoundationTableSettingsProtocol, draft.table_settings
+                            ),
+                            required_tables=req_tables,
+                            active_variant=f_active_ver,
+                            builder_cls=cast(type[ModuleBuilderProtocol], draft.builder_cls),
+                            module_dir=draft.blueprint.module_dir,
+                            table_settings_file=draft.table_settings_file,
+                            namespace_root=draft.namespace_root,
+                            namespace=draft.blueprint.namespace,
+                            is_table_settings_configured=draft.is_table_settings_configured,
+                            has_table_settings_error=draft.has_table_settings_error,
+                        )
+                    ),
                 )
                 if (
                     f_cfg.enabled
@@ -2099,6 +2135,95 @@ class WorkspaceResolver:
                         )
 
     @classmethod
+    def _build_draft_assertion_search_dirs(
+        cls,
+        *,
+        draft: _DraftModule,
+        eff_config_dir: pathlib.Path,
+        eff_workspace_root: pathlib.Path,
+        namespace_root_tiers: Mapping[str, tuple[pathlib.Path, ...]],
+        warned_legacy_dirs: set[pathlib.Path] | None = None,
+        resolution_errors: list[str] | None = None,
+    ) -> list[pathlib.Path]:
+        ns_roots = namespace_root_tiers.get(draft.blueprint.namespace) or (draft.namespace_root,)
+        get_shared_dirs = getattr(draft.builder_cls, "get_shared_assertion_dirs", None)
+        try:
+            shared_dirs = get_shared_dirs() if callable(get_shared_dirs) else ()
+        except Exception as exc:  # noqa: BLE001
+            if draft.mod_cfg.enabled and resolution_errors is not None:
+                err_msg = (
+                    f"Failed to resolve shared assertion directories for module "
+                    f"'{draft.mod_cfg.module_id}' via "
+                    f"{draft.builder_cls.__name__}.get_shared_assertion_dirs(): {exc}"
+                )
+                if err_msg not in resolution_errors:
+                    resolution_errors.append(err_msg)
+            shared_dirs = ()
+        return build_assertion_search_dirs(
+            draft.blueprint.module_dir / "annotations",
+            table_settings_file=draft.table_settings_file,
+            base_dir=eff_workspace_root,
+            config_dir=eff_config_dir,
+            shared_assertion_dirs=shared_dirs,
+            namespace_root=draft.namespace_root,
+            namespace_roots=ns_roots,
+            warned_legacy_dirs=warned_legacy_dirs,
+        )
+
+    @classmethod
+    def _compute_foundation_active_table_items(
+        cls,
+        *,
+        draft: _DraftModule,
+        active_variant: str | None,
+        required_tables: frozenset[str] | None,
+        eff_config_dir: pathlib.Path,
+        eff_workspace_root: pathlib.Path,
+        namespace_root_tiers: Mapping[str, tuple[pathlib.Path, ...]],
+        warned_legacy_dirs: set[pathlib.Path],
+        resolution_errors: list[str] | None = None,
+    ) -> tuple[FoundationTableItemProtocol, ...]:
+        """Computes canonical active foundation table items for a resolved foundation module."""
+        if (
+            not draft.is_table_settings_configured
+            or draft.has_table_settings_error
+            or draft.table_settings is None
+        ):
+            return ()
+        raw_items = [
+            item
+            for item in extract_foundation_table_items(
+                draft.table_settings,
+                version=active_variant,
+            )
+            if getattr(item, "enabled", True) is not False
+        ]
+        if not raw_items:
+            return ()
+        if required_tables is None:
+            return tuple(cast(Sequence[FoundationTableItemProtocol], raw_items))
+
+        f_search_dirs = cls._build_draft_assertion_search_dirs(
+            draft=draft,
+            eff_config_dir=eff_config_dir,
+            eff_workspace_root=eff_workspace_root,
+            namespace_root_tiers=namespace_root_tiers,
+            warned_legacy_dirs=warned_legacy_dirs,
+            resolution_errors=resolution_errors,
+        )
+        filter_fn = getattr(
+            draft.builder_cls,
+            "filter_required_tables",
+            FoundationBuilder.filter_required_tables,
+        )
+        filtered = filter_fn(
+            raw_items,
+            required_tables,
+            search_dirs=f_search_dirs,
+        )
+        return tuple(cast(Sequence[FoundationTableItemProtocol], filtered))
+
+    @classmethod
     def _compute_required_tables_lattice(
         cls,
         *,
@@ -2115,6 +2240,7 @@ class WorkspaceResolver:
         cycle_back_edges: set[tuple[str, str]],
         namespace_root_tiers: Mapping[str, tuple[pathlib.Path, ...]] = MappingProxyType({}),
         resolution_errors: list[str] | None = None,
+        warned_legacy_assertion_dirs: set[pathlib.Path] | None = None,
     ) -> tuple[dict[str, frozenset[str] | None], dict[str, dict[str, tuple[str, ...]]]]:
         """Computes downstream -> upstream absorbing lattice and RLS upstream table refs."""
         state: dict[str, set[str] | None | object] = {}
@@ -2143,7 +2269,9 @@ class WorkspaceResolver:
             ) or fallback_active_variants.get(m_id)
 
         assertions_enabled = global_config.data.assertions_enabled
-        warned_legacy_assertion_dirs: set[pathlib.Path] = set()
+        warned_dirs: set[pathlib.Path] = (
+            warned_legacy_assertion_dirs if warned_legacy_assertion_dirs is not None else set()
+        )
         datasets_by_id = {d.id: d for d in global_config.data.datasets}
         security_upstream_refs_by_id: dict[str, dict[str, tuple[str, ...]]] = {}
 
@@ -2304,7 +2432,7 @@ class WorkspaceResolver:
                             eff_config_dir=eff_config_dir,
                             eff_workspace_root=eff_workspace_root,
                             namespace_root_tiers=namespace_root_tiers,
-                            warned_legacy_dirs=warned_legacy_assertion_dirs,
+                            warned_legacy_dirs=warned_dirs,
                             resolution_errors=resolution_errors,
                         )
                     extra_refs = [*(consumer_assertion_refs or ()), *retained_sec]
@@ -2385,20 +2513,13 @@ class WorkspaceResolver:
             if not raw_items:
                 return set(base_required)
 
-            ns_roots = namespace_root_tiers.get(f_draft.blueprint.namespace) or (
-                f_draft.namespace_root,
-            )
-            get_shared_dirs = getattr(f_draft.builder_cls, "get_shared_assertion_dirs", None)
-            shared_dirs = get_shared_dirs() if callable(get_shared_dirs) else ()
-            f_search_dirs = build_assertion_search_dirs(
-                f_draft.blueprint.module_dir / "annotations",
-                table_settings_file=f_draft.table_settings_file,
-                base_dir=eff_workspace_root,
-                config_dir=eff_config_dir,
-                shared_assertion_dirs=shared_dirs,
-                namespace_root=f_draft.namespace_root,
-                namespace_roots=ns_roots,
-                warned_legacy_dirs=warned_legacy_assertion_dirs,
+            f_search_dirs = cls._build_draft_assertion_search_dirs(
+                draft=f_draft,
+                eff_config_dir=eff_config_dir,
+                eff_workspace_root=eff_workspace_root,
+                namespace_root_tiers=namespace_root_tiers,
+                warned_legacy_dirs=warned_dirs,
+                resolution_errors=resolution_errors,
             )
             expand_fn = getattr(
                 f_draft.builder_cls,
@@ -2517,28 +2638,13 @@ class WorkspaceResolver:
         """Extracts upstream table references from enabled assertions of ``consumer`` offline."""
         refs: list[str] = []
         seen: set[str] = set()
-        ns_roots = namespace_root_tiers.get(consumer.blueprint.namespace) or (
-            consumer.namespace_root,
-        )
-        try:
-            shared_dirs = consumer.builder_cls.get_shared_assertion_dirs()
-        except Exception as exc:  # noqa: BLE001
-            if consumer.mod_cfg.enabled and resolution_errors is not None:
-                resolution_errors.append(
-                    f"Failed to resolve shared assertion directories for module "
-                    f"'{consumer.mod_cfg.module_id}' via "
-                    f"{consumer.builder_cls.__name__}.get_shared_assertion_dirs(): {exc}"
-                )
-            shared_dirs = ()
-        search_dirs = build_assertion_search_dirs(
-            consumer.blueprint.module_dir / "annotations",
-            table_settings_file=consumer.table_settings_file,
-            base_dir=eff_workspace_root,
-            config_dir=eff_config_dir,
-            shared_assertion_dirs=shared_dirs,
-            namespace_root=consumer.namespace_root,
-            namespace_roots=ns_roots,
+        search_dirs = cls._build_draft_assertion_search_dirs(
+            draft=consumer,
+            eff_config_dir=eff_config_dir,
+            eff_workspace_root=eff_workspace_root,
+            namespace_root_tiers=namespace_root_tiers,
             warned_legacy_dirs=warned_legacy_dirs,
+            resolution_errors=resolution_errors,
         )
 
         if consumer.has_table_settings_error:

@@ -14,8 +14,8 @@
 
 description: This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Management (TRM) module in
   the Treasury domain and provides Treasury Financial Transaction Activities The data is captured at the
-  granularity of Client (System), Company Code, Financial Transaction, Activity Rfhazu, Entered On Dcrdat,
-  and Entry Time Tcrtim, ensuring a unique audit trail for every record.
+  granularity of Client (System), Company Code, Financial Transaction, and Activity Rfhazu, ensuring a
+  unique audit trail for every record.
 fields:
   - name: client_mandt
     description: Client (Mandant)

@@ -19,7 +19,7 @@
 
 const currency = require("includes/currency.js");
 const moduleConfig = config.product[moduleContext.moduleId];
-const materializationType = tableConfig.materializationType || "incremental";
+const materializationType = tableConfig.materializationType || "table";
 const incremental = require("includes/incremental.js");
 const publish_config = require("includes/publish_config.js");
 const publisher = require("includes/publisher.js");

@@ -41,6 +41,7 @@ from common.services.metadata_extractors.sap_ddic_extractor import (
 from common.services.metadata_manager import MetadataManager
 from common.services.sql_rewriter import (
     extract_executable_query,
+    extract_merge_on_keys_ast,
     format_sql,
     strip_sql_comments,
 )
@@ -144,13 +145,14 @@ def _enrich_from_resolved_foundation(
 
 def _extract_metadata_from_compiled_query(
     query: str | None,
+    target_table: str | None = None,
 ) -> tuple[str | None, dict[str, str], list[str], list[str]]:
     """Extracts table/column descriptions, unique keys, and projected columns from compiled SQL.
 
     Handles both declarative BigQuery models and procedural multi-statement operations scripts:
       - Table descriptions: Extracted from ALTER TABLE SET OPTIONS(description=...)
       - Column descriptions: Extracted from ALTER COLUMN col SET OPTIONS(description=...)
-      - Deduplication partition keys: Extracted from PARTITION BY or AST window specifications
+      - Deduplication keys: Extracted via ``sqlglot`` AST from ``MERGE ... ON`` or ``QUALIFY``
       - Column projections: Extracted from AST Select expressions via extract_executable_query
 
     Args:
@@ -186,35 +188,7 @@ def _extract_metadata_from_compiled_query(
         if col_desc:
             col_descs[col_name] = col_desc
 
-    keys: list[str] = []
-    # 1. Prefer explicit MERGE ... ON T.`key` = S.`key` predicates (SAP/SFDC CDC and
-    #    governed incremental operation scripts).
-    merge_on_m = re.search(
-        r"\bMERGE\s+(?:INTO\s+)?[`\w.\-%]+\s+(?:AS\s+)?T\s+USING\b.*?\bON\s+(.*?)\bWHEN\b",
-        clean_query,
-        re.IGNORECASE | re.DOTALL,
-    )
-    if merge_on_m:
-        for key_token in re.findall(
-            r"\bT\.`([^`]+)`\s*=\s*S\.`\1`",
-            merge_on_m.group(1),
-            flags=re.IGNORECASE,
-        ):
-            if key_token.lower() not in [k.lower() for k in keys]:
-                keys.append(key_token)
-
-    # 2. Fall back to window deduplication keys: OVER (PARTITION BY `key1`, `key2` ...)
-    if not keys:
-        part_m = re.search(
-            r"\bOVER\s*\(\s*PARTITION BY\s+([^\n\r;]+?)(?:\s+ORDER BY|\s*\))",
-            clean_query,
-            re.IGNORECASE | re.DOTALL,
-        )
-        if part_m:
-            raw_keys_str = part_m.group(1)
-            for key_token in re.findall(r"`([^`]+)`", raw_keys_str):
-                if key_token.lower() not in [k.lower() for k in keys]:
-                    keys.append(key_token)
+    keys = extract_merge_on_keys_ast(clean_query, target_table=target_table)
 
     projected_cols: list[str] = []
     try:
@@ -234,13 +208,22 @@ def _extract_metadata_from_compiled_query(
                     ):
                         projected_cols.append(alias)
 
-                # Discover deduplication partition keys via AST if not matched by regex
+                # Fall back to window deduplication keys via AST when no MERGE ON keys were found.
                 if not keys:
-                    for win in parsed_stmt.find_all(exp.Window):
+                    for win in parsed_stmt.find_all(exp.Window, bfs=False):
                         spec = win.args.get("spec")
-                        if spec and hasattr(spec, "args"):
-                            for part in spec.args.get("partition_by", []):
-                                k_name = getattr(part, "name", None)
+                        partition_exprs = (
+                            (
+                                spec.args.get("partition_by")
+                                if spec is not None and hasattr(spec, "args")
+                                else None
+                            )
+                            or win.args.get("partition_by")
+                            or []
+                        )
+                        for part in partition_exprs:
+                            for col in part.find_all(exp.Column, bfs=False):
+                                k_name = col.name
                                 if k_name and k_name.lower() not in [k.lower() for k in keys]:
                                     keys.append(k_name)
     except Exception as e:
@@ -283,7 +266,8 @@ def enrich_foundation_with_raw_schema(
         return
 
     sql_desc, sql_col_descs, sql_keys, proj_cols = _extract_metadata_from_compiled_query(
-        f_meta.compiled_query
+        f_meta.compiled_query,
+        target_table=f_meta.table_name or None,
     )
 
     if sql_desc and not f_meta.table_properties.description:
@@ -466,7 +450,10 @@ def extract_foundation_metadata(
         annot_col_descs_by_table[tbl_name.lower()] = annot_col_descs
 
         # Extract table/column descriptions and keys from raw compiled action query
-        sql_desc, sql_col_descs, sql_keys, _ = _extract_metadata_from_compiled_query(act.query)
+        sql_desc, sql_col_descs, sql_keys, _ = _extract_metadata_from_compiled_query(
+            act.query,
+            target_table=act.target.name or tbl_name,
+        )
 
         cols = [
             ColumnMetadata(

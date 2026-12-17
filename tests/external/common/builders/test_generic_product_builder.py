@@ -1439,3 +1439,148 @@ def test_serialize_module_settings_rejects_bad_keys_cycles_and_non_object_roots(
             "invalid",  # type: ignore[arg-type]
             module_id="mod_root",
         )
+
+
+def test_flat_product_builder_sparse_override_partition_pruning_end_to_end(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Sparse declarative partitionPruning compiles and propagates cleanly through builder -> JS."""
+    import subprocess
+
+    from common.schemas.table_settings_schema import merge_product_table_maps
+
+    part = {"column": "budat", "partitionType": "time", "dataType": "DATE", "timeGrain": "month"}
+    default_item = ProductTableItem.model_validate(
+        {
+            "materializationType": "incremental",
+            "partitionDetails": part,
+            "partitionPruning": {"lookbackDays": 30},
+            "bigquery": {"requirePartitionFilter": True},
+        }
+    )
+    override_item = ProductTableItem.model_validate(
+        {
+            "partitionPruning": {"lookbackDays": 90, "timeZone": "America/New_York"},
+            "lookbackMinutes": 1440,
+        }
+    )
+    merged = merge_product_table_maps({"journal": default_item}, {"journal": override_item})
+
+    with caplog.at_level("WARNING"):
+        table_config = FlatProductBuilder().build_table_config(
+            table_name="journal",
+            t_config=merged["journal"],
+            module_id="fin",
+            module_path="cortex.sap.products.universal_journal",
+            manifest=ManifestConfig(category=ModuleCategory.FOUNDATIONAL_PRODUCT),
+        )
+
+    expected_sql = (
+        "`budat` >= DATE_TRUNC(DATE_SUB(CURRENT_DATE('America/New_York'), INTERVAL 90 DAY), MONTH)"
+    )
+    assert "enables opt-in 'partitionPruning'" in caplog.text
+    assert "steady-state 'lookbackMinutes' (1440 minutes)" in caplog.text
+    assert "default to timeZone='UTC'" not in caplog.text
+    assert "cortex_partition_filter_mode=disabled" in caplog.text
+    assert "cortex_watermark_override=2025-01-01T00:00:00Z" in caplog.text
+    assert "cortex_lookback_minutes" in caplog.text
+    assert table_config["lookbackMinutes"] == 1440
+    assert table_config["bigquery"]["requirePartitionFilter"] is True
+    assert table_config["bigquery"]["updatePartitionFilter"] == expected_sql
+
+    # Omitted lookbackMinutes and timeZone report the 30-minute product default and UTC reminder.
+    caplog.clear()
+    with caplog.at_level("WARNING"):
+        FlatProductBuilder().build_table_config(
+            table_name="journal",
+            t_config=default_item,
+            module_id="fin",
+            module_path="cortex.sap.products.universal_journal",
+            manifest=ManifestConfig(category=ModuleCategory.FOUNDATIONAL_PRODUCT),
+        )
+    assert "steady-state 'lookbackMinutes' (30 minutes)" in caplog.text
+    assert "default to timeZone='UTC'" in caplog.text
+
+    from common.schemas.enums import MaterializationType
+
+    # Rolling window <= effective lookbackMinutes fails closed even if model validation was skipped.
+    narrow_item = ProductTableItem.model_construct(
+        materialization_type=MaterializationType.INCREMENTAL,
+        partition_details=default_item.partition_details,
+        partition_pruning=default_item.partition_pruning.model_copy(update={"lookback_days": 1}),  # type: ignore[union-attr]
+        lookback_minutes=1440,
+    )
+    with pytest.raises(CortexConfigError, match="must strictly exceed"):
+        FlatProductBuilder().build_table_config(
+            table_name="journal",
+            t_config=narrow_item,
+            module_id="fin",
+            module_path="cortex.sap.products.universal_journal",
+            manifest=ManifestConfig(category=ModuleCategory.FOUNDATIONAL_PRODUCT),
+        )
+
+    repo_root = pathlib.Path(__file__).resolve().parents[4]
+    publish_cfg_js = repo_root / "src" / "dataform_includes" / "publish_config.js"
+    script = (
+        f"const pc = require({json.dumps(str(publish_cfg_js))});"
+        f"const out = pc.getPublishConfig('incremental', {json.dumps(table_config)}, "
+        "{targetProjectId: 'p', targetDatasetId: 'd'}, ['id']);"
+        "console.log(JSON.stringify("
+        "{bigquery: out.bigquery, lookbackMinutes: out.lookbackMinutes}));"
+    )
+    res = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    js_out = json.loads(res.stdout)
+    assert js_out["lookbackMinutes"] == 1440
+    assert js_out["bigquery"]["requirePartitionFilter"] is True
+    assert js_out["bigquery"]["updatePartitionFilter"] == expected_sql
+
+
+def test_generic_product_builder_rejects_incremental_only_settings_under_table_default() -> None:
+    """GenericProductBuilder defaults omitted materializationType to table."""
+    part = {"column": "budat", "partitionType": "time", "dataType": "DATE"}
+    for payload in (
+        {"partitionDetails": part, "partitionPruning": {"minValue": "2026-01-01"}},
+        {"lookbackMinutes": 60},
+    ):
+        item = ProductTableItem.model_validate(payload)
+        with pytest.raises(CortexConfigError, match="incremental.*table"):
+            GenericProductBuilder().build_table_config(
+                table_name="contacts",
+                t_config=item,
+                module_id="crm",
+                module_path="custom.crm.products.contacts",
+                manifest=_make_manifest(),
+            )
+
+    # Legacy bigquery.updatePartitionFilter warns on load and remains an untouched 7.0 pass-through.
+    with pytest.warns(DeprecationWarning, match="bigquery.updatePartitionFilter"):
+        legacy_item = ProductTableItem.model_validate(
+            {
+                "materializationType": "incremental",
+                "partitionDetails": part,
+                "bigquery": {
+                    "requirePartitionFilter": True,
+                    "updatePartitionFilter": "budat >= DATE '2026-01-01'",
+                },
+            }
+        )
+    built = FlatProductBuilder().build_table_config(
+        table_name="contacts",
+        t_config=legacy_item,
+        module_id="crm",
+        module_path="custom.crm.products.contacts",
+        manifest=_make_manifest(),
+    )
+    assert built["bigquery"]["requirePartitionFilter"] is True
+    assert built["bigquery"]["updatePartitionFilter"] == "budat >= DATE '2026-01-01'"
+
+    # Unpartitioned table with partitionPruning fails closed in builder.
+    unpart_item = ProductTableItem.model_validate({"partitionPruning": {"lookbackDays": 30}})
+    with pytest.raises(CortexConfigError, match="partitionDetails"):
+        FlatProductBuilder().build_table_config(
+            table_name="journal",
+            t_config=unpart_item,
+            module_id="fin",
+            module_path="cortex.sap.products.universal_journal",
+            manifest=ManifestConfig(category=ModuleCategory.FOUNDATIONAL_PRODUCT),
+        )

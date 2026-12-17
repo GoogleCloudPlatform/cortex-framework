@@ -46,13 +46,16 @@ erDiagram
         string gjahr PK
         string lnran PK
         string afabe PK
+        string zujhr PK
+        string zucod PK
     }
     "acdoca (Source)" {
         string rclnt PK
+        string rldnr PK
         string rbukrs PK
         string belnr PK
         string gjahr PK
-        string buzei PK
+        string docln PK
     }
     "bkpf (Source)" {
         string mandt PK
@@ -67,6 +70,8 @@ erDiagram
         string anln2 PK
         string gjahr PK
         string afabe PK
+        string zujhr PK
+        string zucod PK
     }
     "faat_ydda (Source)" {
         string mandt PK
@@ -117,13 +122,16 @@ erDiagram
         string fiscal_year_gjahr PK
         string sequence_number_lnran PK
         string depreciation_area_afabe PK
+        string acquisition_year_zujhr PK
+        string acquisition_code_zucod PK
     }
     "asset_documents (S/4HANA)" {
         string client_mandt PK
+        string ledger_rldnr PK
         string company_code_bukrs PK
         string accounting_document_number_belnr PK
         string fiscal_year_gjahr PK
-        string accounting_document_line_item_buzei PK
+        string line_item_docln PK
     }
     "asset_accounting_statistical_line_items (S/4HANA)" {
         string client_mandt PK
@@ -186,7 +194,7 @@ erDiagram
     "anep (Source)" ||--|| "asset_document_items (ECC)" : "projects to"
     "acdoca (Source)" ||--|| "asset_documents (S/4HANA)" : "projects to"
     "bkpf (Source)" ||--o| "asset_documents (S/4HANA)" : "joins to"
-    "anlc (Source)" ||--|| "asset_annual_cumulative_balances (ECC/S4)" : "projects to"
+    "anlc (Source)" }o--|| "asset_annual_cumulative_balances (ECC/S4)" : "aggregates to"
     "faat_ydda (Source)" ||--|| "asset_annual_cumulative_balances (ECC/S4)" : "projects to"
     "acdoca (Source)" ||--o{ "asset_annual_cumulative_balances (ECC/S4)" : "aggregates to"
     "faat_doc_it (Source)" ||--|| "asset_accounting_statistical_line_items (S/4HANA)" : "projects to"
@@ -220,8 +228,8 @@ This section details the critical engineering and design decisions behind the tr
 
 *   **`asset_transaction_types`**: The grain of this asset is one row per client, language, and transaction type. Row uniqueness is strictly enforced on `client_mandt`, `language_key_spras`, and `transaction_type_bwasl`.
 *   **`asset_document_headers`**: One row per asset document header. Unique on `client_mandt`, `company_code_bukrs`, `asset_number_anln1`, `asset_subnumber_anln2`, `fiscal_year_gjahr`, and `sequence_number_lnran`.
-*   **`asset_document_items`**: One row per asset document line item. Unique on `client_mandt`, `company_code_bukrs`, `asset_number_anln1`, `asset_subnumber_anln2`, `fiscal_year_gjahr`, `sequence_number_lnran`, and `depreciation_area_afabe`.
-*   **`asset_documents`**: One row per asset ledger posting line item. Unique on `client_mandt`, `company_code_bukrs`, `accounting_document_number_belnr`, `fiscal_year_gjahr`, and `accounting_document_line_item_buzei`.
+*   **`asset_document_items`**: One row per asset document line item. Unique on `client_mandt`, `company_code_bukrs`, `asset_number_anln1`, `asset_subnumber_anln2`, `fiscal_year_gjahr`, `sequence_number_lnran`, `depreciation_area_afabe`, `acquisition_year_zujhr`, and `acquisition_code_zucod`.
+*   **`asset_documents`**: One row per ledger line item (`ACDOCA` `RLDNR`/`DOCLN`). Unique on `client_mandt`, `ledger_rldnr`, `company_code_bukrs`, `accounting_document_number_belnr`, `fiscal_year_gjahr`, and `line_item_docln`. Because the table stores one row per ledger line item, consumers summing amounts (such as `amount_posted_in_local_currency_hsl`) must filter `ledger_rldnr` to a single ledger (for example, the leading ledger) to avoid counting parallel-ledger postings more than once.
 *   **`asset_accounting_statistical_line_items`**: One row per statistical line item. Unique on `client_mandt`, `company_code_bukrs`, `asset_number_anln1`, `asset_subnumber_anln2`, `fiscal_year_gjahr`, `reference_procedure_awtyp`, `reference_document_awref`, `reference_org_unit_aworg`, `logical_system_source_awsys`, `sub_transaction_subta`, `depreciation_area_afabe`, `sla_line_item_type_slalittype`, and `debit_credit_indicator_drcrk`.
 *   **`planned_depreciations_and_revaluations`**: One row per planned value/revaluation. Unique on `client_mandt`, `company_code_bukrs`, `asset_number_anln1`, `asset_subnumber_anln2`, `fiscal_year_gjahr`, `depreciation_area_afabe`, `posting_period_poper`, and `sla_line_item_type_slalittype`.
 *   **`asset_annual_cumulative_balances`**: One row per asset annual cumulative balance. Unique on `client_mandt`, `company_code_bukrs`, `asset_number_anln1`, `asset_subnumber_anln2`, `depreciation_area_afabe`, and `fiscal_year_gjahr`.
@@ -238,7 +246,7 @@ This section details the critical engineering and design decisions behind the tr
     *   Joined `acdoca` with `bkpf` on client (`rclnt`/`mandt`), company code (`rbukrs`/`bukrs`), document number (`belnr`), and fiscal year (`gjahr`) to retrieve header fields (such as document date, posting date, entry time, and user).
     *   Joined with `currency_decimal` on local currency key (`rhcur`) and transaction currency key (`rwcur`) to apply decimal shifting.
 *   **`asset_annual_cumulative_balances`**:
-    *   *ECC:* No joins; uses `anlc` directly.
+    *   *ECC:* No joins; aggregates `anlc` across acquisition-year layers (`zujhr`, `zucod`) to the 6-key grain (`SUM` for additive balance measures, and `IF(COUNTIF(is_base) > 0, ...)` to take expired useful life from the base `'0000'`/`'0000'` layer with `MAX` fallback only when no base layer exists).
     *   *S/4HANA:* Left-joins `faat_ydda` (Year-Dependent Data) with annual movements aggregated from `acdoca` (Universal Journal line items) to compute cumulative balances over years.
 
 ### C. Incremental Load Strategy
@@ -252,7 +260,7 @@ This section details the critical engineering and design decisions behind the tr
     *   **`asset_accounting_statistical_line_items`**: Incremental updates based on `faat_doc_it.recordstamp`.
     *   **`planned_depreciations_and_revaluations`**: Incremental updates based on `faat_plan_values.recordstamp`.
     *   **`asset_annual_cumulative_balances`**:
-        *   *ECC:* Incremental updates based on `anlc.recordstamp`.
+        *   *ECC:* In incremental mode, the query first identifies updated 6-key `(mandt, bukrs, anln1, anln2, afabe, gjahr)` tuples via an `updated_assets` CTE using `anlc.recordstamp`, then re-scans all acquisition-year layers (`zujhr`, `zucod`) for those tuples so cumulative sums stay accurate when a single layer updates.
         *   *S/4HANA:* In incremental mode, the query first identifies assets with new/updated records in `acdoca` or `faat_ydda` since the last load, and then recalculates the entire history for only those assets. This ensures correct cumulative sums.
     *   **Merge Policy:** `EXTEND` on schema change to allow seamless field additions.
 
@@ -264,7 +272,7 @@ This section details the critical engineering and design decisions behind the tr
     *   *ECC Design:* Uses the traditional header/item table split where `ANEK` stores document headers and `ANEP` stores line items. The data assets `asset_document_headers` and `asset_document_items` are created specifically for ECC.
     *   *S/4HANA Design:* Uses the Universal Journal (`ACDOCA`) as the single source of truth for asset postings, eliminating the need for `ANEK` and `ANEP`. The unified data asset `asset_documents` is created for S/4HANA.
 *   **`asset_annual_cumulative_balances`**:
-    *   *ECC Design:* Source table is `ANLC`, which directly stores annual cumulative totals.
+    *   *ECC Design:* Source table is `ANLC`, which stores annual cumulative totals per acquisition-year layer (`zujhr`, `zucod`); the model aggregates across those layers to match S/4HANA's 6-key grain.
     *   *S/4HANA Design:* Source tables are `ACDOCA` (Universal Journal line items) and `FAAT_YDDA` (year-dependent asset attributes). Cumulative balances (APC, Ordinary Dep, Special Dep, Unplanned Dep) are calculated dynamically by aggregating transaction amounts.
     *   *Value Type Filters:* In S/4HANA, the value types are filtered using `SLALITTYPE` (Subledger-Specific Line Item Type) which are configurable via `table_settings.default.yaml` filters (`acquisition_and_production_costs`, `ordinary_depreciation`, `special_depreciation`, `unplanned_depreciation`).
 
@@ -281,3 +289,5 @@ This section details the critical engineering and design decisions behind the tr
 | :--- | :--- | :--- |
 | 02.07.2026 | Release 7.0 | Initial creation of the `asset_documents` data product, including `asset_transaction_types`, `asset_document_headers` (ECC), `asset_document_items` (ECC), `asset_documents` (S/4HANA), `asset_accounting_statistical_line_items` (S/4HANA), `planned_depreciations_and_revaluations` (S/4HANA), and `asset_annual_cumulative_balances` (ECC/S4). |
 | 27.11.2026 | Release 7.1 | - Added `TCURX` currency decimal-shift support to S/4HANA `asset_annual_cumulative_balances`.<br>- Guarded nullable `language_key_spras` in `asset_transaction_types` with `COALESCE(..., '')` and incremental sentinel cleanup.<br>- **IMPORTANT:** Existing 7.0.x deployments require a one-time targeted `--full-refresh` on S/4HANA `asset_annual_cumulative_balances` when non-2-decimal currencies are posted (recommended otherwise, and on `asset_transaction_types` to purge legacy `NULL`-key rows). |
+| 15.12.2026 | Bug Fix | - Added `ledger_rldnr` and `line_item_docln` to S/4HANA `asset_documents` and updated its unique keys to the 6-key `ACDOCA` grain (`client_mandt`, `ledger_rldnr`, `company_code_bukrs`, `accounting_document_number_belnr`, `fiscal_year_gjahr`, `line_item_docln`). Consumers summing amounts (such as `amount_posted_in_local_currency_hsl`) must filter `ledger_rldnr` to a single ledger to avoid counting parallel-ledger postings more than once.<br>- Expanded ECC `asset_document_items` unique keys to all 9 `ANEP` keys (`+ acquisition_year_zujhr`, `+ acquisition_code_zucod`).<br>- Aggregated ECC `asset_annual_cumulative_balances` (`ANLC`) across `zujhr`/`zucod` to the 6-key grain using a two-step `updated_assets` re-scan and base-layer-gated `ndabj`/`ndabp`.<br>- **Upgrade note:** Existing deployments require a one-time full refresh of the updated incremental tables to apply the schema/key changes and purge historical duplicate rows: run `dataform run --full-refresh` (scoped via `--actions` or `--tags`) for ungoverned tables, or pass shell-quoted `--vars='cortex_full_refresh=<table>;<table2>'` (or `true`/`1`/`all`/`*`) for RLS/CLS-governed tables. Enable SAP Data Foundation `nullPrimaryKeyHandling: sap_initial_value` when source replication delivers compressed-initial DDIC primary keys as `NULL`. |
+| 16.12.2026 | Bug Fix | Migrated S/4HANA `asset_annual_cumulative_balances` incremental watermark filters on `faat_ydda` and `acdoca` to `incremental.getFilter`, enabling `cortex_watermark_override` and `cortex_lookback_minutes` backfill overrides. |

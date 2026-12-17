@@ -19,8 +19,8 @@ This data product exposes the following BigQuery data assets:
 | :--- | :--- | :--- |
 | `financial_transaction_headers` | This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Management (TRM) module in the Treasury domain and provides Treasury Financial Transaction Headers The data is captured at the granularity of Client (System), Company Code, and Financial Transaction, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 | `financial_transaction_flows` | This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Management (TRM) module in the Treasury domain and provides Treasury Financial Transaction Flows The data is captured at the granularity of Client (System), Company Code, Financial Transaction, Activity Rfhazu, Entered On Dcrdat, Entry Time Tcrtim, and Flow Rfhazb, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `financial_transaction_activities` | This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Management (TRM) module in the Treasury domain and provides Treasury Financial Transaction Activities The data is captured at the granularity of Client (System), Company Code, Financial Transaction, Activity Rfhazu, Entered On Dcrdat, and Entry Time Tcrtim, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
-| `financial_transaction_npvs` | This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Management (TRM) module in the Treasury domain and provides Treasury Financial Transaction Net Present Values (NPV) The data is captured at the granularity of Client (System), Company Code, Financial Transaction, Contract Number Ranlvd, Price Npv Type Okuart, and Effective From Databs, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+| `financial_transaction_activities` | This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Management (TRM) module in the Treasury domain and provides Treasury Financial Transaction Activities The data is captured at the granularity of Client (System), Company Code, Financial Transaction, and Activity Rfhazu, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
+| `financial_transaction_npvs` | This view is based on SAP S/4HANA or SAP ECC Treasury and Risk Management (TRM) module in the Treasury domain and provides Treasury Financial Transaction Net Present Values (NPV) The data is captured at the granularity of Client (System), Contract Type Rantyp, Company Code, Financial Transaction, Contract Number Ranlvd, Price Npv Type Okuart, and Effective From Databs, ensuring a unique audit trail for every record. | `SAP ECC` / `SAP S/4HANA` |
 
 ### Entity Relationship Diagram (ERD)
 
@@ -37,8 +37,6 @@ erDiagram
         string company_code_bukrs PK
         string financial_transaction_rfha PK
         string activity_rfhazu PK
-        string entered_on_dcrdat PK
-        string entry_time_tcrtim PK
     }
     financial_transaction_flows {
         string client_mandt PK
@@ -51,6 +49,7 @@ erDiagram
     }
     financial_transaction_npvs {
         string client_mandt PK
+        string contract_type_rantyp PK
         string company_code_bukrs PK
         string financial_transaction_rfha PK
         string contract_number_ranlvd PK
@@ -83,8 +82,8 @@ To build these assets, the following source tables must be available in the data
 
 *   **`financial_transaction_headers`**: One row per financial transaction. Primary keys are `client_mandt`, `company_code_bukrs`, and `financial_transaction_rfha`.
 *   **`financial_transaction_flows`**: One row per transaction payment flow. Primary keys are `client_mandt`, `company_code_bukrs`, `financial_transaction_rfha`, `activity_rfhazu`, `entered_on_dcrdat`, `entry_time_tcrtim`, and `flow_rfhazb`.
-*   **`financial_transaction_activities`**: One row per transaction activity (e.g. Contract, Settlement). Primary keys are `client_mandt`, `company_code_bukrs`, `financial_transaction_rfha`, `activity_rfhazu`, `entered_on_dcrdat`, and `entry_time_tcrtim`.
-*   **`financial_transaction_npvs`**: One row per valuation date and type. Primary keys are `client_mandt`, `company_code_bukrs`, `financial_transaction_rfha`, `contract_number_ranlvd`, `price_npv_type_okuart`, and `effective_from_databs`.
+*   **`financial_transaction_activities`**: One row per transaction activity (e.g. Contract, Settlement). Primary keys are `client_mandt`, `company_code_bukrs`, `transaction_rfha`, and `activity_rfhazu` (matching physical `VTBFHAZU` keys; creation audit columns `entered_on_dcrdat` and `entry_time_tcrtim` remain projected as non-key attributes).
+*   **`financial_transaction_npvs`**: One row per valuation date, contract type, and NPV type. Primary keys are `client_mandt`, `contract_type_rantyp`, `company_code_bukrs`, `transaction_rfha`, `contract_number_ranlvd`, `price_npv_type_okuart`, and `effective_from_databs`.
 
 ### B. Joins & Relationship Logic
 
@@ -110,3 +109,4 @@ To build these assets, the following source tables must be available in the data
 | Date | Type of change | Change details |
 | :--- | :--- | :--- |
 | 03.07.2026 | Release | Initial onboarding of treasury_positions data product. |
+| 15.12.2026 | Bug Fix | Removed non-key audit columns (`entered_on_dcrdat`, `entry_time_tcrtim`) from `financial_transaction_activities` unique keys and added `contract_type_rantyp` to `financial_transaction_npvs` unique keys (matching physical `VTBFHAZU` and `VTVBAR` primary keys). Existing deployments require a one-time full refresh to apply the updated unique keys and purge historical duplicate rows: run `dataform run --full-refresh` (scoped via `--actions` or `--tags`) for ungoverned tables, or pass shell-quoted `--vars='cortex_full_refresh=<table>;<table2>'` (or `true`/`1`/`all`/`*`) for RLS/CLS-governed tables. Enable SAP Data Foundation `nullPrimaryKeyHandling: sap_initial_value` when source replication delivers compressed-initial DDIC primary keys as `NULL`. |

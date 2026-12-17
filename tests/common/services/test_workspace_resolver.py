@@ -7681,3 +7681,391 @@ def test_workspace_resolver_foundation_override_warnings_and_opt_outs(
     )
     assert ws_bad_default.resolution_errors == ()
     assert ws_bad_default.foundations[0].has_table_settings_error is False
+
+
+def test_workspace_resolver_validates_unmerged_default_product_partition_pruning(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Unmerged default product table settings fail if partitionPruning lacks partitionDetails."""
+    ns_dir = tmp_path / "pruning_ns"
+    mod_dir = ns_dir / "custom" / "products" / "bad_pruning"
+    _write_yaml(
+        mod_dir / "manifest.yaml",
+        {"category": "consumption_product", "builder": "flat_product"},
+    )
+    (mod_dir / "definitions").mkdir(parents=True, exist_ok=True)
+    (mod_dir / "definitions" / "orders.js").write_text("// stub\n", encoding="utf-8")
+    _write_yaml(
+        mod_dir / "table_settings.default.yaml",
+        {
+            "orders": {
+                "materializationType": "incremental",
+                "partitionPruning": {"lookbackDays": 30},
+            }
+        },
+    )
+
+    cfg = GlobalConfig.model_validate(
+        {
+            "data": {
+                "bigQueryLocation": "US",
+                "namespaces": [
+                    {"name": "cortex"},
+                    {"name": "pruning_ns", "path": str(ns_dir)},
+                ],
+                "datasets": [{"id": "out", "projectId": "p", "datasetId": "out"}],
+                "modules": {
+                    "foundation": [],
+                    "products": [
+                        {
+                            "moduleId": "bad_pruning_mod",
+                            "modulePath": "pruning_ns.custom.products.bad_pruning",
+                            "dataTargetId": "out",
+                        }
+                    ],
+                },
+            }
+        }
+    )
+    ws = WorkspaceResolver.resolve(cfg, config_dir=tmp_path)
+    assert ws.products[0].has_table_settings_error is True
+    assert any(
+        "bad_pruning_mod" in err and "partitionDetails" in err for err in ws.resolution_errors
+    )
+
+
+def test_workspace_resolver_populates_active_table_items_and_invalidates_on_replace(
+    tmp_path: pathlib.Path,
+) -> None:
+    """ResolvedFoundationModule caches active items and invalidates on replace mutations."""
+    import dataclasses
+    from typing import cast
+
+    from common.builders.foundation_table_filter import resolve_active_foundation_table_items
+    from common.schemas.protocols import ModuleBuilderProtocol
+
+    class _AliasFoundationItem(BaseFoundationTableItem[BaseFoundationTarget]):
+        source: dict[str, object]
+
+        @property
+        def resolved_source_table_name(self) -> str:
+            return str(self.source["tableName"])
+
+        @property
+        def resolved_target_table_name(self) -> str:
+            return self.target.table_name or self.resolved_source_table_name
+
+        @property
+        def match_names(self) -> frozenset[str]:
+            return frozenset(
+                n.lower()
+                for n in (self.resolved_source_table_name, self.resolved_target_table_name)
+                if n
+            )
+
+    class _AliasFoundationSettings(pydantic.BaseModel):
+        common: list[_AliasFoundationItem] = []
+
+        def get_table_items(self, version: str | None = None) -> list[_AliasFoundationItem]:
+            del version
+            return list(self.common)
+
+        def get_enabled_tables(
+            self,
+            version: str | None = None,
+            *,
+            lowercase: bool = True,
+            include_source_aliases: bool = True,
+        ) -> set[str]:
+            del version
+            names: set[str] = set()
+            for item in self.common:
+                names.add(item.resolved_target_table_name)
+                if include_source_aliases:
+                    names.add(item.resolved_source_table_name)
+            return {n.lower() for n in names} if lowercase else names
+
+    class _AliasFoundationBuilder(FoundationBuilder):
+        plugin_id = "alias_fnd_builder"
+        table_settings_schema = _AliasFoundationSettings
+
+        def prepare_metadata(self, node, tables_to_process, ctx, **kwargs):
+            del node, tables_to_process, ctx, kwargs
+            return None
+
+        def render_table_js(self, **kwargs):
+            del kwargs
+            return ""
+
+    ns_root = tmp_path / "active_fnd_ns"
+    fnd_dir = ns_root / "foundations" / "core_fnd"
+    _write_yaml(
+        fnd_dir / "manifest.yaml",
+        {"category": "foundation", "builder": "alias_fnd_builder"},
+    )
+    (fnd_dir / "assertions").mkdir(parents=True, exist_ok=True)
+    (fnd_dir / "assertions" / "check_parent.sql").write_text(
+        'SELECT * FROM ${self()} LEFT JOIN ${ref("z_parent")} ON 1=1 WHERE z_parent.id IS NULL',
+        encoding="utf-8",
+    )
+    _write_yaml(
+        fnd_dir / "table_settings.default.yaml",
+        {
+            "common": [
+                {
+                    "source": {"tableName": "vbap"},
+                    "target": {
+                        "tableName": "vbap",
+                        "assertions": {
+                            "customRules": [
+                                {"name": "parent_ref", "templateFile": "check_parent.sql"}
+                            ]
+                        },
+                    },
+                },
+                {"source": {"tableName": "z_parent"}, "target": {"tableName": "z_parent"}},
+                {"source": {"tableName": "vbpa"}, "target": {"tableName": "z_vbpa_target"}},
+                {
+                    "deployAlways": True,
+                    "source": {"tableName": "meta_always"},
+                    "target": {"tableName": "meta_always"},
+                },
+                {"source": {"tableName": "unused_tbl"}, "target": {"tableName": "unused_tbl"}},
+            ]
+        },
+    )
+    _write_yaml(
+        ns_root / "products" / "orders_prod" / "manifest.yaml",
+        {
+            "category": "source_aligned_product",
+            "builder": "flat_product",
+            "dependencies": {
+                "core": {
+                    "modulePath": "active_fnd_ns.foundations.core_fnd",
+                    "tables": ["vbap", "vbpa"],
+                }
+            },
+        },
+    )
+
+    cfg = GlobalConfig.model_validate(
+        {
+            "data": {
+                "bigQueryLocation": "US",
+                "namespaces": [{"name": "active_fnd_ns", "path": str(ns_root)}],
+                "datasets": [
+                    {"id": "raw", "projectId": "p", "datasetId": "raw"},
+                    {"id": "cdc", "projectId": "p", "datasetId": "cdc"},
+                    {"id": "prod", "projectId": "p", "datasetId": "prod"},
+                ],
+                "modules": {
+                    "foundations": [
+                        {
+                            "moduleId": "core_fnd",
+                            "modulePath": "active_fnd_ns.foundations.core_fnd",
+                            "dataSourceId": "raw",
+                            "dataTargetId": "cdc",
+                        }
+                    ],
+                    "products": [
+                        {
+                            "moduleId": "orders_prod",
+                            "modulePath": "active_fnd_ns.products.orders_prod",
+                            "dataTargetId": "prod",
+                            "dependencyBindings": {"core": "core_fnd"},
+                        }
+                    ],
+                },
+            }
+        }
+    )
+
+    ws = WorkspaceResolver.resolve(
+        cfg,
+        config_dir=tmp_path,
+        plugins=PluginOverrides(
+            builders=MappingProxyType({"alias_fnd_builder": _AliasFoundationBuilder})
+        ),
+    )
+    assert not ws.resolution_errors, ws.resolution_errors
+    f_node = ws.foundations[0]
+    assert f_node.active_table_items is not None
+    assert [i.resolved_target_table_name for i in f_node.active_table_items] == [
+        "vbap",
+        "z_parent",
+        "z_vbpa_target",
+        "meta_always",
+    ]
+
+    # Mutating required_tables via dataclasses.replace invalidates cached active_table_items
+    narrowed = dataclasses.replace(f_node, required_tables=frozenset({"vbap"}))
+    assert narrowed.active_table_items is None
+    recomputed = resolve_active_foundation_table_items(narrowed, workspace=ws)
+    assert [i.resolved_target_table_name for i in recomputed] == [
+        "vbap",
+        "z_parent",
+        "meta_always",
+    ]
+
+    # Mutating any signature-tracked metadata or error/config state also invalidates the cache
+    class _OtherFoundationBuilder(_AliasFoundationBuilder):
+        plugin_id = "other_fnd_builder"
+
+    for mutated in (
+        dataclasses.replace(f_node, module_dir=tmp_path / "other_dir"),
+        dataclasses.replace(
+            f_node, builder_cls=cast(type[ModuleBuilderProtocol], _OtherFoundationBuilder)
+        ),
+        dataclasses.replace(f_node, table_settings_file=tmp_path / "other.yaml"),
+        dataclasses.replace(f_node, namespace_root=tmp_path / "other_ns"),
+        dataclasses.replace(f_node, namespace="other_ns"),
+    ):
+        assert mutated.active_table_items is None
+
+    errored = dataclasses.replace(f_node, has_table_settings_error=True)
+    assert errored.active_table_items is None
+    assert resolve_active_foundation_table_items(errored, workspace=ws) == []
+
+    unconfigured = dataclasses.replace(f_node, is_table_settings_configured=False)
+    assert unconfigured.active_table_items is None
+    assert resolve_active_foundation_table_items(unconfigured, workspace=ws) == []
+
+
+def test_workspace_resolver_records_foundation_shared_assertion_dir_errors(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Exceptions in foundation get_shared_assertion_dirs() are surfaced cleanly."""
+    import dataclasses
+
+    from common.builders.foundation_table_filter import (
+        build_foundation_assertion_search_dirs,
+        resolve_active_foundation_table_items,
+    )
+    from common.errors import CortexConfigError
+
+    class _Item(BaseFoundationTableItem[BaseFoundationTarget]):
+        source: dict[str, object]
+
+        @property
+        def resolved_source_table_name(self) -> str:
+            return str(self.source["tableName"])
+
+        @property
+        def resolved_target_table_name(self) -> str:
+            return self.target.table_name or self.resolved_source_table_name
+
+        @property
+        def match_names(self) -> frozenset[str]:
+            return frozenset({self.resolved_source_table_name.lower()})
+
+    class _Settings(pydantic.BaseModel):
+        common: list[_Item] = []
+
+        def get_table_items(self, version: str | None = None) -> list[_Item]:
+            del version
+            return list(self.common)
+
+        def get_enabled_tables(
+            self,
+            version: str | None = None,
+            *,
+            lowercase: bool = True,
+            include_source_aliases: bool = True,
+        ) -> set[str]:
+            del version, include_source_aliases
+            names = {item.resolved_target_table_name for item in self.common}
+            return {n.lower() for n in names} if lowercase else names
+
+    class _BrokenSharedDirFoundationBuilder(FoundationBuilder):
+        plugin_id = "broken_shared_dir_fnd"
+        table_settings_schema = _Settings
+
+        @classmethod
+        def get_shared_assertion_dirs(cls) -> tuple[pathlib.Path, ...]:
+            raise RuntimeError("shared dir lookup failed")
+
+        def prepare_metadata(self, node, tables_to_process, ctx, **kwargs):
+            del node, tables_to_process, ctx, kwargs
+            return None
+
+        def render_table_js(self, **kwargs):
+            del kwargs
+            return ""
+
+    ns_root = tmp_path / "broken_dir_ns"
+    _write_yaml(
+        ns_root / "foundations" / "core_fnd" / "manifest.yaml",
+        {"category": "foundation", "builder": "broken_shared_dir_fnd"},
+    )
+    _write_yaml(
+        ns_root / "foundations" / "core_fnd" / "table_settings.default.yaml",
+        {"common": [{"source": {"tableName": "vbap"}, "target": {"tableName": "vbap"}}]},
+    )
+    _write_yaml(
+        ns_root / "products" / "orders_prod" / "manifest.yaml",
+        {
+            "category": "source_aligned_product",
+            "builder": "flat_product",
+            "dependencies": {
+                "core": {
+                    "modulePath": "broken_dir_ns.foundations.core_fnd",
+                    "tables": ["vbap"],
+                }
+            },
+        },
+    )
+
+    cfg = GlobalConfig.model_validate(
+        {
+            "data": {
+                "bigQueryLocation": "US",
+                "namespaces": [{"name": "broken_dir_ns", "path": str(ns_root)}],
+                "datasets": [
+                    {"id": "raw", "projectId": "p", "datasetId": "raw"},
+                    {"id": "cdc", "projectId": "p", "datasetId": "cdc"},
+                    {"id": "prod", "projectId": "p", "datasetId": "prod"},
+                ],
+                "modules": {
+                    "foundations": [
+                        {
+                            "moduleId": "core_fnd",
+                            "modulePath": "broken_dir_ns.foundations.core_fnd",
+                            "dataSourceId": "raw",
+                            "dataTargetId": "cdc",
+                        }
+                    ],
+                    "products": [
+                        {
+                            "moduleId": "orders_prod",
+                            "modulePath": "broken_dir_ns.products.orders_prod",
+                            "dataTargetId": "prod",
+                            "dependencyBindings": {"core": "core_fnd"},
+                        }
+                    ],
+                },
+            }
+        }
+    )
+
+    ws = WorkspaceResolver.resolve(
+        cfg,
+        config_dir=tmp_path,
+        plugins=PluginOverrides(
+            builders=MappingProxyType({"broken_shared_dir_fnd": _BrokenSharedDirFoundationBuilder})
+        ),
+    )
+    matching_errors = [
+        err
+        for err in ws.resolution_errors
+        if "core_fnd" in err
+        and "get_shared_assertion_dirs()" in err
+        and "shared dir lookup failed" in err
+    ]
+    assert len(matching_errors) == 1
+
+    # Direct search-dir helper and fallback recompute fail closed with CortexConfigError
+    f_node = dataclasses.replace(ws.foundations[0], active_table_items=None)
+    with pytest.raises(CortexConfigError, match="core_fnd.*shared dir lookup failed"):
+        build_foundation_assertion_search_dirs(f_node, workspace=ws)
+    with pytest.raises(CortexConfigError, match="core_fnd.*shared dir lookup failed"):
+        resolve_active_foundation_table_items(f_node, workspace=ws)

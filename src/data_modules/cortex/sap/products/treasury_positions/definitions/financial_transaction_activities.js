@@ -33,9 +33,7 @@ const publishConfig = publish_config.getPublishConfig(
     "client_mandt",
     "company_code_bukrs",
     "transaction_rfha",
-    "activity_rfhazu",
-    "entered_on_dcrdat",
-    "entry_time_tcrtim"
+    "activity_rfhazu"
   ]
 );
 

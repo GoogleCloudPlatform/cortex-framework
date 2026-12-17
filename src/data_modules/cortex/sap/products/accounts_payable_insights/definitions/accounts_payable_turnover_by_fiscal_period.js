@@ -54,6 +54,7 @@ WITH
       base.clearing_fiscal_period,
       base.posting_date_budat,
       base.clearing_date_augdt,
+      base.is_cleared_as_of_reference_date,
       base.signed_amount_target_currency,
       base.net_vendor_credit_purchases_amount_target_currency,
       base.source_last_updated_at
@@ -145,6 +146,7 @@ WITH
       fl.target_currency,
       fl.fiscal_year_period,
       fl.clearing_fiscal_year_period,
+      fl.is_cleared_as_of_reference_date,
       SUM(fl.signed_amount_target_currency) AS total_signed_amount_target_currency,
       SUM(fl.net_vendor_credit_purchases_amount_target_currency) AS total_net_purchases_amount_target_currency,
       MAX(fl.source_last_updated_at) AS source_last_updated_at
@@ -155,7 +157,8 @@ WITH
       fl.vendor_lifnr,
       fl.target_currency,
       fl.fiscal_year_period,
-      fl.clearing_fiscal_year_period
+      fl.clearing_fiscal_year_period,
+      fl.is_cleared_as_of_reference_date
   ),
 
   period_balances AS (
@@ -183,7 +186,10 @@ WITH
         SUM(
           CASE
             WHEN vpa.fiscal_year_period <= vpg.fiscal_year_period
-              AND (vpa.clearing_fiscal_year_period IS NULL OR vpa.clearing_fiscal_year_period > vpg.fiscal_year_period)
+              AND (
+                (NOT vpa.is_cleared_as_of_reference_date AND vpa.clearing_fiscal_year_period IS NULL)
+                OR vpa.clearing_fiscal_year_period > vpg.fiscal_year_period
+              )
               THEN vpa.total_signed_amount_target_currency
             ELSE 0
           END

@@ -670,6 +670,144 @@ def test_extract_metadata_from_compiled_query_strips_comments_and_extracts_proje
     assert projected == ["mandt", "kunnr", "land1", "ingest_ts"]
 
 
+def test_extract_metadata_preserves_composite_keys_with_coalesce_partition_by():
+    """Verify AST-based MERGE/window key extraction handles COALESCE(...) cleanly."""
+    from common.services.metadata_extractors.foundation_extractor import (
+        _extract_metadata_from_compiled_query,
+    )
+
+    non_cdc_sql = """
+    CREATE OR REPLACE TABLE `my_proj.my_ds.dd03l`
+    AS
+    SELECT
+      COALESCE(`tabname`, '') AS `tabname`,
+      COALESCE(`fieldname`, '') AS `fieldname`,
+      `position`
+    FROM `my_raw.dd03l`
+    WHERE TRUE
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY COALESCE(`tabname`, ''), COALESCE(`fieldname`, ''), `position`
+    ) = 1;
+    """
+    _, _, non_cdc_keys, non_cdc_cols = _extract_metadata_from_compiled_query(non_cdc_sql)
+    assert non_cdc_keys == ["tabname", "fieldname", "position"]
+    assert non_cdc_cols == ["tabname", "fieldname", "position"]
+
+    force_refresh_sql = """
+    BEGIN
+      INSERT INTO `my_proj.my_ds.fdsb` (`mandt`, `bukrs`, `avdat`, `recordstamp`, `operation_flag`)
+      SELECT
+        COALESCE(`mandt`, '') AS `mandt`,
+        COALESCE(`bukrs`, '') AS `bukrs`,
+        `avdat`,
+        `recordstamp`,
+        `operation_flag`
+      FROM `my_raw.fdsb`
+      WHERE TRUE
+      QUALIFY ROW_NUMBER() OVER (
+          PARTITION BY COALESCE(`mandt`, ''), COALESCE(`bukrs`, ''), `avdat`
+          ORDER BY `recordstamp` DESC, IF(`operation_flag` = 'D', 'ZZ', `operation_flag`) DESC
+      ) = 1
+      AND IFNULL(`operation_flag`, 'I') != 'D';
+    END;
+    """
+    _, _, refresh_keys, _ = _extract_metadata_from_compiled_query(force_refresh_sql)
+    assert refresh_keys == ["mandt", "bukrs", "avdat"]
+
+    from common.services.metadata_extractors.foundation_extractor import (
+        _extract_metadata_from_compiled_query,
+    )
+    from common.services.sql_rewriter import extract_merge_on_keys_ast, strip_sql_comments
+
+    # Fixture 1: Compiled sap_initial_value CDC script with guard containing '--vars=' and CASE
+    # WHEN inside update_partition_filter. Verify extract_merge_on_keys_ast parses MERGE directly
+    # (without falling back to window PARTITION BY) after quote-aware comment stripping.
+    sap_initial_cdc_sql = """
+IF EXISTS (
+  SELECT 1 FROM `my_proj.my_ds.INFORMATION_SCHEMA.TABLES` WHERE table_name = 'vbpa'
+) AND NOT EXISTS (
+  SELECT 1 FROM `my_proj.my_ds.INFORMATION_SCHEMA.TABLE_OPTIONS`
+  WHERE table_name = 'vbpa' AND option_name = 'labels'
+    AND REGEXP_CONTAINS(option_value, r'cortex_null_pk_handling.*sap_initial_value')
+) THEN
+  RAISE USING MESSAGE = 'Missing label. Run with --vars="cortex_full_refresh=true" before MERGE.';
+END IF;
+BEGIN
+  -- SCENARIO B: INCREMENTAL MERGE
+  MERGE `my_proj.my_ds.vbpa` T
+  USING (
+     SELECT * FROM `my_raw.vbpa`
+  ) S
+  ON T.`mandt` = S.`mandt` AND T.`posnr` = S.`posnr`
+    AND (T.`avdat` = S.`avdat` OR (T.`avdat` IS NULL AND S.`avdat` IS NULL))
+    AND CASE WHEN `avdat` IS NULL THEN DATE('1900-01-01') ELSE `avdat` END >= DATE('2020-01-01')
+  WHEN MATCHED AND S.`operation_flag` = 'D' THEN DELETE
+  WHEN MATCHED AND S.`operation_flag` IN ('I','U','L') THEN UPDATE SET `kunnr` = S.`kunnr`
+  WHEN NOT MATCHED AND IFNULL(S.`operation_flag`, 'I') != 'D' THEN
+    INSERT (`mandt`, `posnr`, `avdat`, `kunnr`)
+    VALUES (S.`mandt`, S.`posnr`, S.`avdat`, S.`kunnr`);
+EXCEPTION WHEN ERROR THEN
+  RAISE USING MESSAGE = @@error.message;
+END;
+"""
+    cleaned_guard = strip_sql_comments(sap_initial_cdc_sql)
+    assert '--vars="cortex_full_refresh=true"' in cleaned_guard
+    assert extract_merge_on_keys_ast(cleaned_guard) == ["mandt", "posnr", "avdat"]
+    _, _, cdc_keys, _ = _extract_metadata_from_compiled_query(sap_initial_cdc_sql)
+    assert cdc_keys == ["mandt", "posnr", "avdat"]
+
+    # Fixture 2: Preserve-mode CDC script with null-safe predicates and no window fallback.
+    preserve_cdc_sql = """
+BEGIN
+  MERGE `my_proj.my_ds.vbpa` T
+  USING `my_raw.vbpa` S
+  ON (T.`mandt` = S.`mandt` OR (T.`mandt` IS NULL AND S.`mandt` IS NULL))
+    AND (T.`posnr` = S.`posnr` OR (T.`posnr` IS NULL AND S.`posnr` IS NULL))
+    AND (T.`avdat` = S.`avdat` OR (T.`avdat` IS NULL AND S.`avdat` IS NULL))
+  WHEN MATCHED AND S.`operation_flag` = 'D' THEN DELETE;
+END;
+"""
+    assert extract_merge_on_keys_ast(strip_sql_comments(preserve_cdc_sql)) == [
+        "mandt",
+        "posnr",
+        "avdat",
+    ]
+    _, _, preserve_keys, _ = _extract_metadata_from_compiled_query(preserve_cdc_sql)
+    assert preserve_keys == ["mandt", "posnr", "avdat"]
+
+    # Fixture 3: Governed RLS cold-start (WHERE FALSE + INSERT INTO ... (cols) SELECT ...).
+    rls_cold_start_sql = """
+BEGIN
+  CREATE TABLE `my_proj.my_ds.vbpa`
+  AS SELECT `mandt`, `posnr`, `avdat`, `kunnr` FROM `my_raw.vbpa` WHERE FALSE;
+  INSERT INTO `my_proj.my_ds.vbpa` (`mandt`, `posnr`, `avdat`, `kunnr`)
+  SELECT COALESCE(`mandt`, '') AS `mandt`, COALESCE(`posnr`, '000000') AS `posnr`, `avdat`, `kunnr`
+  FROM `my_raw.vbpa`
+  WHERE TRUE
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY COALESCE(`mandt`, ''), COALESCE(`posnr`, '000000'), `avdat`
+  ) = 1;
+END;
+"""
+    _, _, rls_keys, rls_cols = _extract_metadata_from_compiled_query(rls_cold_start_sql)
+    assert rls_keys == ["mandt", "posnr", "avdat"]
+    assert rls_cols == ["mandt", "posnr", "avdat", "kunnr"]
+
+    # Verify AST fallback handles double-quoted literals containing 'ORDER BY' inside OVER(...).
+    _, _, ast_keys, _ = _extract_metadata_from_compiled_query(
+        """
+        SELECT COALESCE(`a`, "ORDER BY )"), `b`
+        FROM `my_raw.vbpa`
+        WHERE TRUE
+        QUALIFY ROW_NUMBER() OVER (
+            PARTITION BY COALESCE(`a`, "ORDER BY )"), `b`
+            ORDER BY `recordstamp` DESC
+        ) = 1
+        """
+    )
+    assert ast_keys == ["a", "b"]
+
+
 def test_enrich_foundation_with_dynamic_columns_and_expressions():
     """Verify _enrich_foundation_with_raw_schema synthesizes dynamically calculated columns."""
     from common.schemas.metadata_schema import ColumnMetadata, TableMetadata, TableProperties

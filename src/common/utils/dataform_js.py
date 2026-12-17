@@ -37,6 +37,18 @@ class DataformVar:
         self.fallbacks = fallbacks
 
 
+# Global runtime Dataform vars consumed directly by Dataform includes. Auto-generated leaf
+# fallbacks from module/extension configs must never populate these keys in workflow_settings.yaml.
+RESERVED_RUNTIME_VARS: frozenset[str] = frozenset(
+    {
+        "cortex_watermark_override",
+        "cortex_lookback_minutes",
+        "cortex_full_refresh",
+        "cortex_partition_filter_mode",
+    }
+)
+
+
 def dict_to_js_with_vars(
     d: Any, path: list[str], collected_vars: dict[str, Any] | None = None
 ) -> str:
@@ -67,7 +79,7 @@ def dict_to_js_with_vars(
                 fallbacks.append("cortex_" + path[0] + "_" + leaf)
             if len(path) > 1:
                 fallbacks.append("cortex_" + leaf)
-            fallbacks = list(dict.fromkeys(fallbacks))
+            fallbacks = [f for f in dict.fromkeys(fallbacks) if f not in RESERVED_RUNTIME_VARS]
         value = d
 
     for f in fallbacks:

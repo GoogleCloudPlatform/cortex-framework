@@ -44,28 +44,54 @@ const publishConfig = publish_config.getPublishConfig(
 publisher.publish(moduleContext.moduleId + "_" + tableConfig.tableName, publishConfig).query(
   (ctx) => `
 WITH
-  TCURR AS (
+  TCURR_PARSED AS (
     SELECT
       tcurr.mandt,
       tcurr.kurst,
       tcurr.fcurr,
       tcurr.tcurr,
       IF(tcurr.ukurs < 0, SAFE_DIVIDE(1, ABS(tcurr.ukurs)), tcurr.ukurs) AS ukurs,
-      PARSE_DATE("%Y%m%d", CAST(99999999 - CAST(tcurr.gdatu AS INT64) AS STRING)) AS start_date,
+      SAFE.PARSE_DATE("%Y%m%d", CAST(99999999 - SAFE_CAST(NULLIF(TRIM(CAST(tcurr.gdatu AS STRING)), '') AS INT64) AS STRING)) AS start_date,
+      tcurr.recordstamp
+    FROM
+      ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "tcurr")} AS tcurr
+  ),
+  TCURR AS (
+    SELECT
+      tcurr.mandt,
+      tcurr.kurst,
+      tcurr.fcurr,
+      tcurr.tcurr,
+      tcurr.ukurs,
+      tcurr.start_date,
       IF(
-        LEAD(PARSE_DATE("%Y%m%d", CAST(99999999 - CAST(tcurr.gdatu AS INT64) AS STRING))) OVER (
+        LEAD(tcurr.start_date) OVER (
           PARTITION BY tcurr.mandt, tcurr.kurst, tcurr.fcurr, tcurr.tcurr
-          ORDER BY tcurr.gdatu DESC) IS NULL,
+          ORDER BY tcurr.start_date ASC) IS NULL,
         DATE("9999-12-31"),
         DATE_SUB(
-          LEAD(PARSE_DATE("%Y%m%d", CAST(99999999 - CAST(tcurr.gdatu AS INT64) AS STRING))) OVER (
+          LEAD(tcurr.start_date) OVER (
             PARTITION BY tcurr.mandt, tcurr.kurst, tcurr.fcurr, tcurr.tcurr
-            ORDER BY tcurr.gdatu DESC),
+            ORDER BY tcurr.start_date ASC),
           INTERVAL 1 DAY)
       ) AS end_date,
       tcurr.recordstamp
     FROM
-      ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "tcurr")} AS tcurr
+      TCURR_PARSED AS tcurr
+    WHERE tcurr.start_date IS NOT NULL
+  ),
+  TCURF_PARSED AS (
+    SELECT
+      tcurf.mandt,
+      tcurf.kurst,
+      tcurf.fcurr,
+      tcurf.tcurr,
+      SAFE.PARSE_DATE("%Y%m%d", CAST(99999999 - SAFE_CAST(NULLIF(TRIM(CAST(tcurf.gdatu AS STRING)), '') AS INT64) AS STRING)) AS start_date,
+      COALESCE(NULLIF(tcurf.ffact, 0), 1) AS ffact,
+      COALESCE(NULLIF(tcurf.tfact, 0), 1) AS tfact,
+      tcurf.recordstamp
+    FROM
+      ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "tcurf")} AS tcurf
   ),
   TCURF AS (
     SELECT
@@ -73,23 +99,24 @@ WITH
       tcurf.kurst,
       tcurf.fcurr,
       tcurf.tcurr,
-      PARSE_DATE("%Y%m%d", CAST(99999999 - CAST(tcurf.gdatu AS INT64) AS STRING)) AS start_date,
+      tcurf.start_date,
       IF(
-        LEAD(PARSE_DATE("%Y%m%d", CAST(99999999 - CAST(tcurf.gdatu AS INT64) AS STRING))) OVER (
+        LEAD(tcurf.start_date) OVER (
           PARTITION BY tcurf.mandt, tcurf.kurst, tcurf.fcurr, tcurf.tcurr
-          ORDER BY tcurf.gdatu DESC) IS NULL,
+          ORDER BY tcurf.start_date ASC) IS NULL,
         DATE("9999-12-31"),
         DATE_SUB(
-          LEAD(PARSE_DATE("%Y%m%d", CAST(99999999 - CAST(tcurf.gdatu AS INT64) AS STRING))) OVER (
+          LEAD(tcurf.start_date) OVER (
             PARTITION BY tcurf.mandt, tcurf.kurst, tcurf.fcurr, tcurf.tcurr
-            ORDER BY tcurf.gdatu DESC),
+            ORDER BY tcurf.start_date ASC),
           INTERVAL 1 DAY)
       ) AS end_date,
-      COALESCE(NULLIF(tcurf.ffact, 0), 1) AS ffact,
-      COALESCE(NULLIF(tcurf.tfact, 0), 1) AS tfact,
+      tcurf.ffact,
+      tcurf.tfact,
       tcurf.recordstamp
     FROM
-      ${ctx.ref(moduleConfig.sources.sapModule.datasetId, "tcurf")} AS tcurf
+      TCURF_PARSED AS tcurf
+    WHERE tcurf.start_date IS NOT NULL
   ),
   CurrencyConversion AS (
     SELECT
@@ -100,7 +127,10 @@ WITH
       tcurr.ukurs * SAFE_DIVIDE(tcurf.tfact, tcurf.ffact) AS ukurs,
       GREATEST(tcurr.start_date, tcurf.start_date) AS start_date,
       LEAST(tcurr.end_date, tcurf.end_date) AS end_date,
-      GREATEST(tcurr.recordstamp, tcurf.recordstamp) as recordstamp
+      GREATEST(
+        IFNULL(tcurr.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00')),
+        IFNULL(tcurf.recordstamp, TIMESTAMP('1900-01-01 00:00:00+00'))
+      ) AS recordstamp
     FROM
       TCURR AS tcurr
     INNER JOIN

@@ -175,7 +175,7 @@ function resolveRateType(moduleSettings) {
  */
 function getExchangeRateRangesSql(ctx, datasetId, targetCurrency, rateType) {
   const effectiveDate = (column) =>
-    `PARSE_DATE("%Y%m%d", CAST(99999999 - CAST(${column} AS INT64) AS STRING))`;
+    `SAFE.PARSE_DATE("%Y%m%d", CAST(99999999 - SAFE_CAST(NULLIF(TRIM(CAST(${column} AS STRING)), '') AS INT64) AS STRING))`;
   return `
 SELECT
   tcurr.mandt AS Client_MANDT,
@@ -187,31 +187,48 @@ FROM (
   SELECT
     mandt,
     fcurr,
-    -- BIGNUMERIC keeps small rates (e.g. IDR -> USD with ratio 1000:1) exact.
-    IF(ukurs < 0, SAFE_DIVIDE(CAST(1 AS BIGNUMERIC), ABS(CAST(ukurs AS BIGNUMERIC))), CAST(ukurs AS BIGNUMERIC)) AS ukurs,
-    ${effectiveDate("gdatu")} AS valid_from,
+    ukurs,
+    valid_from,
     COALESCE(
       DATE_SUB(
-        LEAD(${effectiveDate("gdatu")}) OVER (PARTITION BY mandt, fcurr ORDER BY ${effectiveDate("gdatu")}),
+        LEAD(valid_from) OVER (PARTITION BY mandt, fcurr ORDER BY valid_from),
         INTERVAL 1 DAY),
       DATE '9999-12-31') AS valid_to
-  FROM ${ctx.ref(datasetId, "tcurr")}
-  WHERE kurst = '${rateType}' AND tcurr = '${targetCurrency}'
+  FROM (
+    SELECT
+      mandt,
+      fcurr,
+      -- BIGNUMERIC keeps small rates (e.g. IDR -> USD with ratio 1000:1) exact.
+      IF(ukurs < 0, SAFE_DIVIDE(CAST(1 AS BIGNUMERIC), ABS(CAST(ukurs AS BIGNUMERIC))), CAST(ukurs AS BIGNUMERIC)) AS ukurs,
+      ${effectiveDate("gdatu")} AS valid_from
+    FROM ${ctx.ref(datasetId, "tcurr")}
+    WHERE kurst = '${rateType}' AND tcurr = '${targetCurrency}'
+  )
+  WHERE valid_from IS NOT NULL
 ) AS tcurr
 INNER JOIN (
   SELECT
     mandt,
     fcurr,
-    COALESCE(NULLIF(ffact, 0), 1) AS ffact,
-    COALESCE(NULLIF(tfact, 0), 1) AS tfact,
-    ${effectiveDate("gdatu")} AS valid_from,
+    ffact,
+    tfact,
+    valid_from,
     COALESCE(
       DATE_SUB(
-        LEAD(${effectiveDate("gdatu")}) OVER (PARTITION BY mandt, fcurr ORDER BY ${effectiveDate("gdatu")}),
+        LEAD(valid_from) OVER (PARTITION BY mandt, fcurr ORDER BY valid_from),
         INTERVAL 1 DAY),
       DATE '9999-12-31') AS valid_to
-  FROM ${ctx.ref(datasetId, "tcurf")}
-  WHERE kurst = '${rateType}' AND tcurr = '${targetCurrency}'
+  FROM (
+    SELECT
+      mandt,
+      fcurr,
+      COALESCE(NULLIF(ffact, 0), 1) AS ffact,
+      COALESCE(NULLIF(tfact, 0), 1) AS tfact,
+      ${effectiveDate("gdatu")} AS valid_from
+    FROM ${ctx.ref(datasetId, "tcurf")}
+    WHERE kurst = '${rateType}' AND tcurr = '${targetCurrency}'
+  )
+  WHERE valid_from IS NOT NULL
 ) AS tcurf
   ON tcurr.mandt = tcurf.mandt
     AND tcurr.fcurr = tcurf.fcurr

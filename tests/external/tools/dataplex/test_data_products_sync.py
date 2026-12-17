@@ -23,6 +23,7 @@ import pytest
 from google.api_core.exceptions import PermissionDenied
 
 import common.services.dataplex.model as service_model
+from common.clients.bq.model import TableInfo
 from common.clients.dataplex.model import (
     BigQueryAssetLinks,
     BigQueryTableInfo,
@@ -30,7 +31,7 @@ from common.clients.dataplex.model import (
     DataProduct,
     DataProductInfo,
 )
-from common.clients.model.exception import ClientError, NotFoundError
+from common.clients.model.exception import ClientError, FailedOperationError, NotFoundError
 from common.errors import CortexConfigError, CortexDeployError, CortexGcpError
 from common.schemas.workspace_schema import ResolvedWorkspace
 from common.services.dataplex.data_products_sync import DataProductsSyncer
@@ -73,8 +74,10 @@ def mock_bigquery_manager() -> Iterator[MagicMock]:
 @pytest.fixture
 def mock_config_extractor() -> Iterator[MagicMock]:
     with patch(
-        "common.services.dataplex.data_products_sync.config_extractor.DataProductHandler"
+        "common.services.dataplex.data_products_sync.config_extractor.DataProductHandler",
+        autospec=True,
     ) as mock_class:
+        mock_class.return_value.extraction_failures = ()
         yield mock_class
 
 
@@ -806,3 +809,516 @@ def test_sync_rejects_conflicting_dry_run_and_enable_apis(
             dry_run=True,
             enable_apis=True,
         )
+
+
+def test_sync_data_products_no_change_when_manifest_has_documentation(
+    mock_bigquery_manager: MagicMock,
+    mock_config_extractor: MagicMock,
+    mock_data_product_client: MagicMock,
+) -> None:
+    """Verify manifest documentation does not trigger false updates when DP metadata matches."""
+    extractor_instance = mock_config_extractor.return_value
+    client_instance = mock_data_product_client.return_value
+
+    mock_product = service_model.data_product.DeploymentInfo(
+        id="sap_vendors",
+        project_id="proj",
+        location="loc",
+        bigquery_dataset_id="ds",
+        bigquery_table_ids=("t1",),
+        manifest_info=service_model.data_product.ManifestInfo(
+            category="sap",
+            display_name="Vendors",
+            description="Vendors description",
+            documentation="# Sales Docs",
+        ),
+    )
+    extractor_instance.extract_deployed_data_products.return_value = [mock_product]
+    client_instance.is_managed_data_product.return_value = True
+
+    existing_info = DataProductInfo(
+        id="sap-vendors",
+        project_id="kc-proj",
+        location="loc",
+        display_name="Vendors",
+        description="Vendors description",
+        owner_emails=("cortex-support@google.com",),
+        labels=label_utils.with_framework_labels(),
+        documentation=None,
+    )
+    existing_assets = (
+        DataAssetInfo(
+            id="t1",
+            linked_resource="//bigquery.googleapis.com/projects/proj/datasets/ds/tables/t1",
+        ),
+    )
+    existing_dp = DataProduct(data_product_info=existing_info, data_assets=existing_assets)
+    client_instance.get_data_product.return_value = existing_dp
+
+    syncer = DataProductsSyncer(
+        kc_project_id="kc-proj",
+        workspace=_make_mock_workspace(),
+        owner_email="cortex-support@google.com",
+        env_checker=MagicMock(),
+    )
+
+    assert (
+        syncer._check_data_product_sync_status(
+            deployed_data_product=mock_product,
+            data_product_client=client_instance,
+        )
+        == service_model.status.DataplexSyncAction.NO_CHANGE
+    )
+
+    syncer.sync_data_products()
+    client_instance.update_data_product.assert_not_called()
+
+
+def _make_real_sync_workspace(
+    product_specs: list[tuple[str, str, str, str]],
+) -> MagicMock:
+    """Builds a ResolvedWorkspace mock with realistic product modules for end-to-end sync tests."""
+    modules: list[MagicMock] = []
+    for mod_id, mod_path, project_id, dataset_id in product_specs:
+        module = MagicMock()
+        module.module_id = mod_id
+        module.module_path = mod_path
+        module.enabled = True
+        module.sync_to_kc = True
+        module.target_dataset.project_id = project_id
+        module.target_dataset.dataset_id = dataset_id
+        module.manifest.category = "source_aligned_product"
+        module.manifest.display_name = mod_id
+        module.manifest.description = f"Description for {mod_id}"
+        module.manifest.documentation = ""
+        module.manifest.labels = {}
+        modules.append(module)
+
+    workspace = MagicMock(spec=ResolvedWorkspace)
+    workspace.products = tuple(modules)
+    workspace.global_config = MagicMock()
+    workspace.global_config.data.big_query_location = "US"
+    return workspace
+
+
+def test_sync_isolates_bq_extraction_failure_syncs_healthy_products_and_raises(
+    mock_data_product_client: MagicMock,
+) -> None:
+    """A BigQuery ClientError on one product skips wiping it, syncs healthy ones, and raises."""
+    client_instance = mock_data_product_client.return_value
+    client_instance.get_data_product.side_effect = NotFoundError("Not found")
+
+    healthy_labels = label_utils.get_module_labels(
+        module_id="sap_healthy",
+        namespaced_type="cortex.sap.products.sales_documents",
+        module_type="sales_documents",
+    )
+
+    def _list_tables(*, project_id: str, dataset_id: str) -> list[TableInfo]:
+        del project_id
+        if dataset_id == "ds_broken":
+            raise FailedOperationError("Transient BigQuery failure")
+        return [TableInfo(id="sales_orders", dataset_id=dataset_id, labels=healthy_labels)]
+
+    workspace = _make_real_sync_workspace(
+        [
+            ("sap_failing", "cortex.sap.products.vendors", "proj", "ds_broken"),
+            ("sap_healthy", "cortex.sap.products.sales_documents", "proj", "ds_ok"),
+        ]
+    )
+
+    with patch(
+        "common.services.dataplex.data_products_sync.bigquery.BigQueryManager.list_dataset_tables",
+        side_effect=_list_tables,
+    ):
+        syncer = DataProductsSyncer(
+            kc_project_id="kc-proj",
+            workspace=workspace,
+            owner_email="cortex-support@google.com",
+            env_checker=MagicMock(),
+        )
+        with pytest.raises(CortexDeployError, match="Failed to sync 1 data product") as exc_info:
+            syncer.sync_data_products()
+
+    assert "sap_failing" in str(exc_info.value)
+    assert "sap_healthy" not in str(exc_info.value)
+    # Healthy product was still created, and failing product was never touched or wiped.
+    client_instance.get_data_product.assert_called_once_with(
+        location="us", data_product_id="sap-healthy"
+    )
+    client_instance.create_data_product.assert_called_once()
+    created_info = client_instance.create_data_product.call_args.kwargs["data_product_info"]
+    assert created_info.id == "sap-healthy"
+    client_instance.update_data_product.assert_not_called()
+
+
+def test_sync_raises_cortex_deploy_error_when_all_products_fail_extraction(
+    mock_data_product_client: MagicMock,
+) -> None:
+    """When every enabled product fails BigQuery extraction, sync fails closed with an error."""
+    workspace = _make_real_sync_workspace(
+        [("sap_only_product", "cortex.sap.products.vendors", "proj", "ds_broken")]
+    )
+
+    with patch(
+        "common.services.dataplex.data_products_sync.bigquery.BigQueryManager.list_dataset_tables",
+        side_effect=FailedOperationError("BigQuery unavailable"),
+    ):
+        syncer = DataProductsSyncer(
+            kc_project_id="kc-proj",
+            workspace=workspace,
+            owner_email="cortex-support@google.com",
+            env_checker=MagicMock(),
+        )
+        with pytest.raises(CortexDeployError, match="Failed to sync 1 data product") as exc_info:
+            syncer.sync_data_products()
+
+    assert "sap_only_product" in str(exc_info.value)
+    mock_data_product_client.assert_not_called()
+
+
+def test_sync_combines_extraction_and_sync_failures_in_consolidated_error(
+    mock_bigquery_manager: MagicMock,
+    mock_config_extractor: MagicMock,
+    mock_data_product_client: MagicMock,
+) -> None:
+    """Extraction failures and KC sync failures are both reported in the final CortexDeployError."""
+    del mock_bigquery_manager
+    extractor_instance = mock_config_extractor.return_value
+    client_instance = mock_data_product_client.return_value
+
+    product_ok = service_model.data_product.DeploymentInfo(
+        id="dp_ok",
+        project_id="proj",
+        location="loc",
+        bigquery_dataset_id="ds",
+        bigquery_table_ids=("t1",),
+        manifest_info=service_model.data_product.ManifestInfo(
+            category="source_aligned_product",
+            display_name="OK",
+            description="OK desc",
+        ),
+    )
+    product_sync_err = service_model.data_product.DeploymentInfo(
+        id="dp_sync_err",
+        project_id="proj",
+        location="loc",
+        bigquery_dataset_id="ds",
+        bigquery_table_ids=("t2",),
+        manifest_info=service_model.data_product.ManifestInfo(
+            category="source_aligned_product",
+            display_name="Sync Err",
+            description="Sync Err desc",
+        ),
+    )
+    extractor_instance.extract_deployed_data_products.return_value = [product_ok, product_sync_err]
+    extractor_instance.extraction_failures = ("dp_extract_err",)
+
+    def _get_dp(location: str, data_product_id: str) -> DataProduct:
+        del location
+        if data_product_id == "dp-sync-err":
+            raise ClientError("Dataplex error")
+        raise NotFoundError("Not found")
+
+    client_instance.get_data_product.side_effect = _get_dp
+
+    syncer = DataProductsSyncer(
+        kc_project_id="kc-proj",
+        workspace=_make_mock_workspace(),
+        owner_email="cortex-support@google.com",
+        env_checker=MagicMock(),
+    )
+    with pytest.raises(CortexDeployError, match="Failed to sync 2 data product") as exc_info:
+        syncer.sync_data_products()
+
+    err_text = str(exc_info.value)
+    assert "dp_extract_err" in err_text
+    assert "dp_sync_err" in err_text
+    assert "dp_ok" not in err_text
+    client_instance.create_data_product.assert_called_once()
+
+
+def test_sync_fails_closed_without_wiping_existing_assets_when_zero_tables_resolve(
+    mock_bigquery_manager: MagicMock,
+    mock_config_extractor: MagicMock,
+    mock_data_product_client: MagicMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Zero resolved tables for an existing product with linked assets fails closed without wipe."""
+    del mock_bigquery_manager
+    extractor_instance = mock_config_extractor.return_value
+    client_instance = mock_data_product_client.return_value
+
+    product_zero_tables = service_model.data_product.DeploymentInfo(
+        id="sap_vendors",
+        project_id="proj",
+        location="loc",
+        bigquery_dataset_id="ds",
+        bigquery_table_ids=(),
+        manifest_info=service_model.data_product.ManifestInfo(
+            category="source_aligned_product",
+            display_name="Vendors",
+            description="Vendors description",
+        ),
+    )
+    product_healthy = service_model.data_product.DeploymentInfo(
+        id="sap_customers",
+        project_id="proj",
+        location="loc",
+        bigquery_dataset_id="ds",
+        bigquery_table_ids=("customers_tbl",),
+        manifest_info=service_model.data_product.ManifestInfo(
+            category="source_aligned_product",
+            display_name="Customers",
+            description="Customers description",
+        ),
+    )
+    extractor_instance.extract_deployed_data_products.return_value = [
+        product_zero_tables,
+        product_healthy,
+    ]
+    client_instance.is_managed_data_product.return_value = True
+
+    existing_vendors = DataProduct(
+        data_product_info=DataProductInfo(
+            id="sap-vendors",
+            project_id="kc-proj",
+            location="loc",
+            display_name="Vendors",
+            description="Vendors description",
+            owner_emails=("cortex-support@google.com",),
+            labels=label_utils.with_framework_labels(),
+        ),
+        data_assets=(
+            DataAssetInfo(
+                id="vendors_md",
+                resource_name="projects/kc-proj/locations/loc/dataProducts/sap-vendors/dataAssets/vendors_md",
+                linked_resource="//bigquery.googleapis.com/projects/proj/datasets/ds/tables/vendors_md",
+            ),
+        ),
+    )
+
+    def _get_dp(location: str, data_product_id: str) -> DataProduct:
+        del location
+        if data_product_id == "sap-vendors":
+            return existing_vendors
+        raise NotFoundError("Not found")
+
+    client_instance.get_data_product.side_effect = _get_dp
+
+    caplog.set_level(logging.ERROR)
+    syncer = DataProductsSyncer(
+        kc_project_id="kc-proj",
+        workspace=_make_mock_workspace(),
+        owner_email="cortex-support@google.com",
+        env_checker=MagicMock(),
+    )
+    with pytest.raises(CortexDeployError, match="Failed to sync 1 data product") as exc_info:
+        syncer.sync_data_products()
+
+    assert "sap_vendors" in str(exc_info.value)
+    assert "sap_customers" not in str(exc_info.value)
+    assert "zero BigQuery tables matched" in caplog.text
+    assert "syncToKc: false" in caplog.text
+    assert "enabled: false" in caplog.text
+    client_instance.update_data_product.assert_not_called()
+    client_instance.create_data_product.assert_called_once()
+    created_info = client_instance.create_data_product.call_args.kwargs["data_product_info"]
+    assert created_info.id == "sap-customers"
+
+
+def test_sync_allows_creating_new_product_or_updating_empty_product_with_zero_tables(
+    mock_bigquery_manager: MagicMock,
+    mock_config_extractor: MagicMock,
+    mock_data_product_client: MagicMock,
+) -> None:
+    """Zero tables still allows creating a new product or updating an already-empty product."""
+    del mock_bigquery_manager
+    extractor_instance = mock_config_extractor.return_value
+    client_instance = mock_data_product_client.return_value
+
+    product_new = service_model.data_product.DeploymentInfo(
+        id="sap_new_empty",
+        project_id="proj",
+        location="loc",
+        bigquery_dataset_id="ds",
+        bigquery_table_ids=(),
+        manifest_info=service_model.data_product.ManifestInfo(
+            category="source_aligned_product",
+            display_name="New Empty",
+            description="New empty product",
+        ),
+    )
+    product_existing_empty = service_model.data_product.DeploymentInfo(
+        id="sap_existing_empty",
+        project_id="proj",
+        location="loc",
+        bigquery_dataset_id="ds",
+        bigquery_table_ids=(),
+        manifest_info=service_model.data_product.ManifestInfo(
+            category="source_aligned_product",
+            display_name="Existing Empty Updated",
+            description="Updated description",
+        ),
+    )
+    extractor_instance.extract_deployed_data_products.return_value = [
+        product_new,
+        product_existing_empty,
+    ]
+    client_instance.is_managed_data_product.return_value = True
+
+    existing_empty = DataProduct(
+        data_product_info=DataProductInfo(
+            id="sap-existing-empty",
+            project_id="kc-proj",
+            location="loc",
+            display_name="Existing Empty",
+            description="Old description",
+            owner_emails=("cortex-support@google.com",),
+            labels=label_utils.with_framework_labels(),
+        ),
+        data_assets=(),
+    )
+
+    def _get_dp(location: str, data_product_id: str) -> DataProduct:
+        del location
+        if data_product_id == "sap-existing-empty":
+            return existing_empty
+        raise NotFoundError("Not found")
+
+    client_instance.get_data_product.side_effect = _get_dp
+
+    syncer = DataProductsSyncer(
+        kc_project_id="kc-proj",
+        workspace=_make_mock_workspace(),
+        owner_email="cortex-support@google.com",
+        env_checker=MagicMock(),
+    )
+    syncer.sync_data_products()
+
+    client_instance.create_data_product.assert_called_once()
+    assert (
+        client_instance.create_data_product.call_args.kwargs["data_product_info"].id
+        == "sap-new-empty"
+    )
+    client_instance.update_data_product.assert_called_once()
+    assert (
+        client_instance.update_data_product.call_args.kwargs["data_product_info"].id
+        == "sap-existing-empty"
+    )
+
+
+def test_sync_fails_closed_end_to_end_when_table_label_drift_resolves_zero_tables(
+    mock_data_product_client: MagicMock,
+) -> None:
+    """Label drift causing zero resolved tables for an existing product fails closed end-to-end."""
+    client_instance = mock_data_product_client.return_value
+    client_instance.is_managed_data_product.return_value = True
+    client_instance.get_data_product.return_value = DataProduct(
+        data_product_info=DataProductInfo(
+            id="sap-vendors",
+            project_id="kc-proj",
+            location="us",
+            display_name="sap_vendors",
+            description="Description for sap_vendors",
+            owner_emails=("cortex-support@google.com",),
+            labels=label_utils.with_framework_labels(),
+        ),
+        data_assets=(
+            DataAssetInfo(
+                id="vendors_md",
+                resource_name="projects/kc-proj/locations/us/dataProducts/sap-vendors/dataAssets/vendors_md",
+                linked_resource="//bigquery.googleapis.com/projects/proj/datasets/ds_vendors/tables/vendors_md",
+            ),
+        ),
+    )
+
+    drifted_labels = label_utils.get_module_labels(
+        module_id="different_instance",
+        namespaced_type="cortex.sap.products.vendors",
+        module_type="vendors",
+    )
+    workspace = _make_real_sync_workspace(
+        [("sap_vendors", "cortex.sap.products.vendors", "proj", "ds_vendors")]
+    )
+
+    with patch(
+        "common.services.dataplex.data_products_sync.bigquery.BigQueryManager.list_dataset_tables",
+        return_value=[TableInfo(id="vendors_md", dataset_id="ds_vendors", labels=drifted_labels)],
+    ):
+        syncer = DataProductsSyncer(
+            kc_project_id="kc-proj",
+            workspace=workspace,
+            owner_email="cortex-support@google.com",
+            env_checker=MagicMock(),
+        )
+        with pytest.raises(CortexDeployError, match="Failed to sync 1 data product") as exc_info:
+            syncer.sync_data_products()
+
+    assert "sap_vendors" in str(exc_info.value)
+    client_instance.update_data_product.assert_not_called()
+
+
+def test_sync_updates_product_when_duplicate_existing_assets_exist_for_same_resource(
+    mock_bigquery_manager: MagicMock,
+    mock_config_extractor: MagicMock,
+    mock_data_product_client: MagicMock,
+) -> None:
+    """Duplicate KC DataAssets for one BigQuery table trigger NEEDS_UPDATE instead of NO_CHANGE."""
+    del mock_bigquery_manager
+    extractor_instance = mock_config_extractor.return_value
+    client_instance = mock_data_product_client.return_value
+
+    deployed_product = service_model.data_product.DeploymentInfo(
+        id="sap_vendors",
+        project_id="proj",
+        location="us",
+        bigquery_dataset_id="ds_vendors",
+        bigquery_table_ids=("vendors_md",),
+        manifest_info=service_model.data_product.ManifestInfo(
+            category="source_aligned_product",
+            display_name="Vendors",
+            description="Vendors description",
+        ),
+    )
+    extractor_instance.extract_deployed_data_products.return_value = [deployed_product]
+    client_instance.is_managed_data_product.return_value = True
+
+    linked_resource = (
+        "//bigquery.googleapis.com/projects/proj/datasets/ds_vendors/tables/vendors_md"
+    )
+    parent = "projects/kc-proj/locations/us/dataProducts/sap-vendors"
+    existing_product = DataProduct(
+        data_product_info=DataProductInfo(
+            id="sap-vendors",
+            project_id="kc-proj",
+            location="us",
+            display_name="Vendors",
+            description="Vendors description",
+            owner_emails=("cortex-support@google.com",),
+            labels=label_utils.with_framework_labels({"module_category": "source_aligned_product"}),
+        ),
+        data_assets=(
+            DataAssetInfo(
+                id="vendors_md_1",
+                resource_name=f"{parent}/dataAssets/vendors_md_1",
+                linked_resource=linked_resource,
+            ),
+            DataAssetInfo(
+                id="vendors_md_2",
+                resource_name=f"{parent}/dataAssets/vendors_md_2",
+                linked_resource=linked_resource,
+            ),
+        ),
+    )
+    client_instance.get_data_product.return_value = existing_product
+
+    syncer = DataProductsSyncer(
+        kc_project_id="kc-proj",
+        workspace=_make_mock_workspace(),
+        owner_email="cortex-support@google.com",
+        env_checker=MagicMock(),
+    )
+    syncer.sync_data_products()
+
+    client_instance.update_data_product.assert_called_once()

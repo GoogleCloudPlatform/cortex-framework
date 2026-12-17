@@ -16,11 +16,15 @@
 
 from __future__ import annotations
 
+import json
+import logging
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any, ClassVar
 
 import jinja2
 from cortex.schemas.sap_foundation_schemas import (
+    NullPrimaryKeyHandlingConfig,
+    NullPrimaryKeyHandlingMode,
     SapFoundationTableItem,
     SapFoundationTableSettings,
     SAPModuleSettings,
@@ -28,6 +32,7 @@ from cortex.schemas.sap_foundation_schemas import (
 
 from common.sdk import (
     BuildContext,
+    CortexBuildError,
     CortexConfigError,
     FoundationBuilder,
     ManifestConfig,
@@ -40,6 +45,14 @@ from common.sdk import (
 
 if TYPE_CHECKING:
     from cortex.metadata import sap_metadata_provider
+
+logger = logging.getLogger(__name__)
+
+# SAP DDIC character-like data types whose initial value is blank string ''.
+_SAP_CHAR_FAMILY_DDIC_TYPES = frozenset(
+    {"CHAR", "CLNT", "LANG", "CUKY", "UNIT", "STRG", "SSTR", "LCHR"}
+)
+_MAX_SAP_NUMC_LENGTH = 255
 
 
 class SapDataFoundationBuilder(FoundationBuilder):
@@ -105,6 +118,42 @@ class SapDataFoundationBuilder(FoundationBuilder):
                 f"SAP version missing for foundation module '{node.module_id}'.",
                 hint="Configure 'moduleSettings.sapVersion' ('ecc' or 's4') in config.yaml.",
             )
+        module_policy = _parse_module_null_pk_policy(node.module_settings)
+        typed_items = self.get_typed_table_items(node)
+        has_table_opt_in = any(
+            item.target
+            and item.target.null_primary_key_handling
+            == NullPrimaryKeyHandlingMode.SAP_INITIAL_VALUE
+            for item in typed_items
+        )
+        if node.external and (
+            module_policy.mode == NullPrimaryKeyHandlingMode.SAP_INITIAL_VALUE or has_table_opt_in
+        ):
+            raise CortexConfigError(
+                f"SAP foundation module '{node.module_id}' cannot enable "
+                "'nullPrimaryKeyHandling: sap_initial_value' when 'external: true'.",
+                hint=(
+                    "Remove 'nullPrimaryKeyHandling: sap_initial_value' (external foundations do "
+                    "not run Cortex CDC scripts) or set 'external: false'."
+                ),
+            )
+        known_names = {name for item in typed_items for name in item.match_names}
+        for field_label, configured_tables in (
+            ("includeTables", module_policy.include_tables),
+            ("excludeTables", module_policy.exclude_tables),
+        ):
+            if configured_tables is None:
+                continue
+            unknown = [tbl for tbl in configured_tables if str(tbl).lower() not in known_names]
+            if unknown:
+                raise CortexConfigError(
+                    f"Unknown table(s) in SAP foundation '{node.module_id}' "
+                    f"nullPrimaryKeyHandling.{field_label}: {', '.join(unknown)}.",
+                    hint=(
+                        f"Use table names configured in '{node.active_variant}'/'common' "
+                        "foundation table settings."
+                    ),
+                )
 
     def get_typed_table_items(
         self,
@@ -203,6 +252,11 @@ class SapDataFoundationBuilder(FoundationBuilder):
             sap_table=sap_table,
             keys_override=table_config.source.keys,
         )
+        key_field_metadata: Mapping[str, Mapping[str, Any]] | None = None
+        if isinstance(provider, MetadataProvider):
+            raw_meta = provider.get_key_field_metadata(base_table, sap_table=sap_table)
+            if isinstance(raw_meta, Mapping):
+                key_field_metadata = raw_meta
         return _render_data_foundation_js(
             module_id=node.module_id,
             table_config=table_config,
@@ -216,6 +270,8 @@ class SapDataFoundationBuilder(FoundationBuilder):
             cluster_details=cluster_details,
             merged_labels=merged_labels,
             security=security,
+            null_primary_key_handling=_parse_module_null_pk_policy(node.module_settings),
+            key_field_metadata=key_field_metadata,
         )
 
 
@@ -253,8 +309,14 @@ publisher.operate(
   sap_cdc.generateIncrementalMergeScript(ctx, {
     keys: {{ keys | tojson(indent=4) }},
     columns: {{ columns | tojson(indent=4) }},
-    {% if security and column_types %}
+    {% if (security or null_primary_key_handling == "sap_initial_value") and column_types %}
     column_types: {{ column_types | tojson(indent=4) }},
+    {% endif %}
+    {% if null_primary_key_handling == "sap_initial_value" %}
+    null_primary_key_handling: "sap_initial_value",
+    {% if normalized_key_defaults is not none %}
+    normalized_key_defaults: {{ normalized_key_defaults | tojson(indent=4) }},
+    {% endif %}
     {% endif %}
     is_cdc: {{ is_cdc | tojson }},
     table_description: {{ table_description | tojson }},
@@ -266,6 +328,12 @@ publisher.operate(
     ),
     {% if partition %}
     partition: {{ partition | tojson(indent=4) }},
+    {% endif %}
+    {% if update_partition_filter_js %}
+    update_partition_filter: {{ update_partition_filter_js }},
+    {% endif %}
+    {% if lookback_minutes is not none %}
+    lookback_minutes: {{ lookback_minutes | tojson }},
     {% endif %}
     {% if cluster %}
     cluster: {{ cluster | tojson(indent=4) }},
@@ -321,6 +389,152 @@ def _resolve_partition_details(
     )
 
 
+def _coerce_null_pk_policy(raw: Any) -> NullPrimaryKeyHandlingConfig:
+    """Normalizes string, enum, mapping, or model inputs into ``NullPrimaryKeyHandlingConfig``."""
+    if raw is None:
+        return NullPrimaryKeyHandlingConfig()
+    if isinstance(raw, NullPrimaryKeyHandlingConfig):
+        return raw
+    if isinstance(raw, NullPrimaryKeyHandlingMode):
+        return NullPrimaryKeyHandlingConfig(mode=raw)
+    if isinstance(raw, str):
+        try:
+            return NullPrimaryKeyHandlingConfig(
+                mode=NullPrimaryKeyHandlingMode(raw.strip().lower())
+            )
+        except ValueError as exc:
+            raise CortexConfigError(
+                f"Invalid 'nullPrimaryKeyHandling' mode: {raw!r}.",
+                hint="Use 'preserve' or 'sap_initial_value'.",
+            ) from exc
+    if isinstance(raw, Mapping):
+        try:
+            return NullPrimaryKeyHandlingConfig.model_validate(raw)
+        except Exception as exc:
+            raise CortexConfigError(
+                f"Invalid 'nullPrimaryKeyHandling' configuration: {exc}",
+                hint="Configure mode ('preserve' | 'sap_initial_value') with optional table list.",
+            ) from exc
+    raise CortexConfigError(
+        f"Invalid 'nullPrimaryKeyHandling' value of type {type(raw).__name__}.",
+        hint="Use 'preserve', 'sap_initial_value', or a structured policy object.",
+    )
+
+
+def _parse_module_null_pk_policy(module_settings: Any) -> NullPrimaryKeyHandlingConfig:
+    """Extracts the module-level SAP null primary-key policy from model or mapping settings."""
+    if isinstance(module_settings, SAPModuleSettings):
+        return _coerce_null_pk_policy(module_settings.null_primary_key_handling)
+    if isinstance(module_settings, Mapping):
+        raw = module_settings.get("nullPrimaryKeyHandling")
+        if raw is None:
+            raw = module_settings.get("null_primary_key_handling")
+        return _coerce_null_pk_policy(raw)
+    return NullPrimaryKeyHandlingConfig()
+
+
+def _resolve_table_null_pk_mode(
+    table_config: SapFoundationTableItem,
+    module_policy: NullPrimaryKeyHandlingConfig,
+) -> tuple[NullPrimaryKeyHandlingMode, bool]:
+    """Resolves effective mode and whether stripped-DD03L per-table opt-in fallback applies."""
+    if table_config.target and table_config.target.null_primary_key_handling is not None:
+        mode = table_config.target.null_primary_key_handling
+        return mode, mode == NullPrimaryKeyHandlingMode.SAP_INITIAL_VALUE
+    table_names = table_config.match_names
+    if module_policy.include_tables is not None:
+        if any(str(t).lower() in table_names for t in module_policy.include_tables):
+            return NullPrimaryKeyHandlingMode.SAP_INITIAL_VALUE, False
+        return NullPrimaryKeyHandlingMode.PRESERVE, False
+    if module_policy.exclude_tables is not None and any(
+        str(t).lower() in table_names for t in module_policy.exclude_tables
+    ):
+        return NullPrimaryKeyHandlingMode.PRESERVE, False
+    return module_policy.mode, False
+
+
+def _resolve_key_normalization_defaults(
+    *,
+    keys: Sequence[str],
+    column_types: Mapping[str, str],
+    key_field_metadata: Mapping[str, Mapping[str, Any]] | None,
+    target_name: str,
+) -> dict[str, str] | None:
+    """Computes DDIC-aware NULL replacement defaults per BigQuery ``STRING`` primary key.
+
+    Args:
+        keys: Primary key column list for the SAP table.
+        column_types: Physical BigQuery column type mapping.
+        key_field_metadata: Optional DDIC metadata map (``datatype`` and ``length``) per key.
+        target_name: Target table name used for diagnostic warnings.
+
+    Returns:
+        Mapping ``{key_name: default_literal}`` when DDIC metadata is present, or ``None``
+        when DDIC metadata is unavailable (caller fails closed to ``{}`` for module-level
+        settings and allows legacy ``STRING -> ''`` fallback only on explicit per-table
+        ``target.null_primary_key_handling=sap_initial_value``).
+    """
+    bq_base_types = {
+        str(col).lower(): str(dtype or "").split("<", 1)[0].split("(", 1)[0].strip().upper()
+        for col, dtype in column_types.items()
+    }
+    missing_key_types = [k for k in keys if not bq_base_types.get(str(k).lower())]
+    if missing_key_types:
+        raise CortexBuildError(
+            f"Cannot apply 'sap_initial_value' null primary key handling for SAP table "
+            f"'{target_name}': missing physical BigQuery column type(s) for primary key(s) "
+            f"{', '.join(missing_key_types)}.",
+            hint=(
+                "Ensure INFORMATION_SCHEMA.COLUMNS metadata is available during build so DDIC "
+                "CHAR/NUMC primary keys are not silently skipped."
+            ),
+        )
+
+    if key_field_metadata is None:
+        return None
+    ddic_by_lower = {
+        str(col).lower(): meta
+        for col, meta in key_field_metadata.items()
+        if isinstance(meta, Mapping)
+    }
+
+    defaults: dict[str, str] = {}
+    seen_lower: set[str] = set()
+    for key in keys:
+        lower_k = str(key).lower()
+        if lower_k in seen_lower or bq_base_types.get(lower_k) != "STRING":
+            continue
+        seen_lower.add(lower_k)
+        meta = ddic_by_lower.get(lower_k)
+        if meta is None:
+            logger.warning(
+                "Skipping primary key normalization for %s.%s because DD03L metadata is missing.",
+                target_name,
+                key,
+            )
+            continue
+        dtype = str(meta.get("datatype") or "").strip().upper()
+        if dtype in _SAP_CHAR_FAMILY_DDIC_TYPES:
+            defaults[key] = ""
+        elif dtype == "NUMC":
+            raw_len = meta.get("length")
+            if (
+                isinstance(raw_len, int)
+                and not isinstance(raw_len, bool)
+                and 1 <= raw_len <= _MAX_SAP_NUMC_LENGTH
+            ):
+                defaults[key] = "0" * raw_len
+            else:
+                logger.warning(
+                    "Skipping NUMC primary key normalization for %s.%s because DD03L length is "
+                    "missing or invalid (%r).",
+                    target_name,
+                    key,
+                    raw_len,
+                )
+    return defaults
+
+
 def _render_data_foundation_js(
     module_id: str,
     table_config: SapFoundationTableItem,
@@ -335,6 +549,11 @@ def _render_data_foundation_js(
     cluster_details: dict[str, Any] | None = None,
     merged_labels: dict[str, str] | None = None,
     security: dict[str, Any] | None = None,
+    null_primary_key_handling: NullPrimaryKeyHandlingMode
+    | NullPrimaryKeyHandlingConfig
+    | str
+    | None = None,
+    key_field_metadata: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> str:
     """Pure function to render the JavaScript Dataform definition for a Data Foundation table."""
     if not table_config.source:
@@ -347,6 +566,13 @@ def _render_data_foundation_js(
     tags = target_obj.dataform_tags or []
     target_name = table_config.resolved_target_table_name
     partition_details = _resolve_partition_details(table_config, column_types, target_name)
+    update_partition_filter = FoundationBuilder.resolve_partition_pruning(
+        table_config,
+        target_name,
+        column_types=column_types,
+        default_lookback_minutes=0,
+    )
+    lookback_minutes = FoundationBuilder.resolve_lookback_minutes(table_config, target_name)
     # Always resolved from the settings, so that the cluster columns are checked against the
     # source schema even when the caller passes the serialized details.
     checked_cluster = FoundationBuilder.resolve_cluster_details(
@@ -365,6 +591,33 @@ def _render_data_foundation_js(
         )
     )
     has_assertions = bool(assertions and assertions.get("enabled") is not False)
+    module_policy = _coerce_null_pk_policy(null_primary_key_handling)
+    resolved_mode, explicit_target_opt_in = _resolve_table_null_pk_mode(table_config, module_policy)
+    normalized_key_defaults: dict[str, str] | None = None
+    if resolved_mode == NullPrimaryKeyHandlingMode.SAP_INITIAL_VALUE:
+        normalized_key_defaults = _resolve_key_normalization_defaults(
+            keys=keys,
+            column_types=column_types,
+            key_field_metadata=key_field_metadata,
+            target_name=target_name,
+        )
+        if normalized_key_defaults is None:
+            if explicit_target_opt_in:
+                logger.warning(
+                    "DD03L datatype metadata unavailable for SAP Foundation table '%s'; "
+                    "applying explicit target.nullPrimaryKeyHandling empty-string fallback "
+                    "for BigQuery STRING primary keys.",
+                    target_name,
+                )
+            else:
+                normalized_key_defaults = {}
+                logger.warning(
+                    "DD03L datatype metadata unavailable for SAP Foundation table '%s'; "
+                    "skipping module-level sap_initial_value normalization to avoid coercing NUMC "
+                    "keys to ''. Replicate DD03L.DATATYPE/LENG or set "
+                    "target.nullPrimaryKeyHandling: sap_initial_value on verified CHAR-key tables.",
+                    target_name,
+                )
 
     return _JS_TEMPLATE.render(
         module_id=module_id,
@@ -378,11 +631,17 @@ def _render_data_foundation_js(
         column_descriptions=col_desc_dict,
         base_table=base_table,
         partition=partition_details,
+        update_partition_filter_js=(
+            json.dumps(update_partition_filter) if update_partition_filter is not None else None
+        ),
+        lookback_minutes=lookback_minutes,
         cluster=resolved_cluster,
         labels=labels,
         assertions=assertions,
         has_assertions=has_assertions,
         security=security,
+        null_primary_key_handling=resolved_mode.value,
+        normalized_key_defaults=normalized_key_defaults,
     )
 
 

@@ -27,7 +27,7 @@ In Cortex Dataform models, the `uniqueKeys` array passed to `publish_config.getP
   - If a 1:N relationship is joined without aggregation (`GROUP BY`) or 1:1 filtering, the output grain expands to item-level. `uniqueKeys` MUST expand accordingly, or the joined table must be aggregated in a CTE.
   - Lookup / dimension / text table joins MUST include all composite qualifiers (e.g. language key, client/tenant ID, date validity intervals) to prevent Cartesian explosion and duplicate rows.
 * **Incremental Invariants:** For incremental models (`materializationType === 'incremental'`), `uniqueKeys` MUST be non-empty and contain valid non-null identifying columns.
-* **Null-Guarded Keys from `LEFT JOIN`s:** A `uniqueKeys` column that comes from a `LEFT JOIN`ed table (e.g. a text table's language key) MUST be projected as `COALESCE(<alias>.<col>, '') AS <key_alias>`. A `NULL` key never matches in the incremental `MERGE`, so every run would insert duplicates. Incremental models with such keys MUST chain a post-operation that deletes the `''` placeholder row once the real child row arrives, so incremental results match a full refresh:
+* **Null-Guarded Keys from `LEFT JOIN`s:** A `uniqueKeys` column that comes from a `LEFT JOIN`ed table (e.g. a text table's language key) MUST be projected as `COALESCE(<alias>.<col>, '') AS <key_alias>` (or `IFNULL`). A `NULL` key never matches in the incremental `MERGE`, so every run would insert duplicates; likewise, never leave a bare `NULLIF(...)` (outside `COALESCE`/`IFNULL`) in an incremental `uniqueKey`. Incremental models with outer-joined null-guarded keys MUST chain a post-operation that deletes the `''` placeholder row once the real child row arrives, so incremental results match a full refresh:
   ```javascript
   publisher.publish(name, publishConfig).query((ctx) => `...`).postOps((ctx) =>
     materializationType === "incremental" && ctx.incremental()
@@ -35,7 +35,7 @@ In Cortex Dataform models, the `uniqueKeys` array passed to `publish_config.getP
       : []
   );
   ```
-  `buildSentinelCleanupPostOp` (`includes/sql_helper.js`) also accepts an options object (`clusterBoundColumns`, `childLookup`, `partitionDetails`, `bigqueryConfig`); see `universal_journal/definitions/s4/group_journal_entries.js` in the `cortex` namespace. For flattened hierarchies use `buildHierarchySentinelCleanupPostOp(ctx.self(), [<base_key_cols>], [<level_key_cols>])`.
+  `buildSentinelCleanupPostOp` (`includes/sql_helper.js`) also accepts an options object (`clusterBoundColumns`, `childLookup`, `partitionDetails`, `bigqueryConfig`); see `src/dataform_includes/sql_helper.js` and `tests/dataform_includes/test_sql_helper.js`. For flattened hierarchies use `buildHierarchySentinelCleanupPostOp(ctx.self(), [<base_key_cols>], [<level_key_cols>])`. Do **not** attach `buildSentinelCleanupPostOp` to a `COALESCE`/`IFNULL` column sourced from the base `FROM` / `INNER JOIN` table (it would delete valid blank-key base rows); normalize nullable source keys upstream instead (for SAP sources, use `nullPrimaryKeyHandling` in `sap_patterns.md` only when the wrapped column is a DD03L primary key of the foundation table—check with `cortex-metadata show`; otherwise keep the base-table `COALESCE`/`IFNULL`).
 
 ---
 
@@ -69,6 +69,7 @@ Every Cortex data product and reporting view MUST project:
 * **Template Literals:** NEVER escape the dollar sign (`$`). Use `${ctx.ref(...)}` directly.
 * **Dynamic WHERE:** Use `includes/sql_helper.js` (`buildDynamicWhere`) for incremental conditions.
 * **Aggregate `ORDER BY` NULL placement:** Inside `ARRAY_AGG`, `STRING_AGG` and `ARRAY_CONCAT_AGG`, never write `ASC NULLS LAST` or `DESC NULLS FIRST`; BigQuery rejects them at runtime. Use `ORDER BY IF(<col> IS NULL, 1, 0) ASC, <col> ASC` for nulls last, and plain `DESC` (nulls already sort last). Window functions (`ROW_NUMBER() OVER (... ORDER BY ... NULLS LAST)`) and `QUALIFY` are allowed.
+* **50-Dependency Ceiling:** Keep each action at or below 50 direct dependencies (counting both `ctx.ref(...)` targets and upstream `blocking: true` assertions attached via `includes/blocking_assertions.js`); split wide models into intermediate views or keep upstream assertions `blocking: false` (see [data_quality_assertions.md](../../create_data_product/references/data_quality_assertions.md#dependency-fan-in-and-the-50-dependency-limit) for source and failure behavior).
 * **Definition file rules:** placeholders, `moduleConfig.sources`, `getPublishConfig` and `uniqueKeys` are covered by the [definition rules](../../create_data_product/assets/definitions_rules.md).
 
 ---

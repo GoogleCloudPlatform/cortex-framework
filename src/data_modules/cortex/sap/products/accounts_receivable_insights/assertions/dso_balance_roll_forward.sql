@@ -47,25 +47,78 @@ SELECT
   balance_to_sales_dso_days
 FROM periods
 WHERE
-  (period_number = 1 AND opening_accounts_receivable_target_currency != 0)
-  OR (
-    period_number > 1
-    AND NOT (
-      (opening_accounts_receivable_target_currency IS NULL
-        AND previous_closing_accounts_receivable IS NULL)
-      OR ABS(opening_accounts_receivable_target_currency - previous_closing_accounts_receivable)
-        <= CAST(0.01 AS NUMERIC)
+  (
+    period_number = 1
+    AND (
+      opening_accounts_receivable_target_currency IS NULL
+      OR opening_accounts_receivable_target_currency != 0
     )
   )
-  OR ABS(
-    average_accounts_receivable_target_currency
-      - (opening_accounts_receivable_target_currency + closing_accounts_receivable_target_currency) / 2
-  ) > CAST(0.01 AS NUMERIC)
+  OR (
+    period_number > 1
+    AND (
+      (
+        opening_accounts_receivable_target_currency IS NULL
+        AND previous_closing_accounts_receivable IS NOT NULL
+      )
+      OR (
+        opening_accounts_receivable_target_currency IS NOT NULL
+        AND previous_closing_accounts_receivable IS NULL
+      )
+      OR ABS(
+        opening_accounts_receivable_target_currency
+          - previous_closing_accounts_receivable
+      ) > CAST(0.01 AS NUMERIC)
+    )
+  )
+  OR (
+    (
+      opening_accounts_receivable_target_currency IS NULL
+      OR closing_accounts_receivable_target_currency IS NULL
+    )
+    AND average_accounts_receivable_target_currency IS NOT NULL
+  )
+  OR (
+    opening_accounts_receivable_target_currency IS NOT NULL
+    AND closing_accounts_receivable_target_currency IS NOT NULL
+    AND (
+      average_accounts_receivable_target_currency IS NULL
+      OR ABS(
+        average_accounts_receivable_target_currency
+          - (opening_accounts_receivable_target_currency + closing_accounts_receivable_target_currency) / 2
+      ) > CAST(0.01 AS NUMERIC)
+    )
+  )
+  OR (
+    (
+      sales_billing_amount_target_currency IS NULL
+      OR sales_billing_amount_target_currency <= 0
+    )
+    AND balance_to_sales_dso_days IS NOT NULL
+  )
   OR (
     sales_billing_amount_target_currency > 0
-    AND ABS(
-      balance_to_sales_dso_days
-        - closing_accounts_receivable_target_currency * elapsed_days_in_fiscal_period
-          / sales_billing_amount_target_currency
-    ) > 0.01
+    AND (
+      (
+        (
+          closing_accounts_receivable_target_currency IS NULL
+          OR elapsed_days_in_fiscal_period IS NULL
+        )
+        AND balance_to_sales_dso_days IS NOT NULL
+      )
+      OR (
+        closing_accounts_receivable_target_currency IS NOT NULL
+        AND elapsed_days_in_fiscal_period IS NOT NULL
+        AND (
+          balance_to_sales_dso_days IS NULL
+          OR ABS(
+            balance_to_sales_dso_days
+              - SAFE_DIVIDE(
+                closing_accounts_receivable_target_currency * elapsed_days_in_fiscal_period,
+                sales_billing_amount_target_currency
+              )
+          ) > CAST(0.01 AS NUMERIC)
+        )
+      )
+    )
   )

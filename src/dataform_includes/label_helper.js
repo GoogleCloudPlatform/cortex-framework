@@ -219,6 +219,7 @@ module.exports = {
   MAX_LABEL_VALUE_LENGTH,
   MAX_LABELS_PER_RESOURCE,
   LABEL_HASH_SUFFIX_LENGTH,
+  sha256Hex,
   validateLabelKey,
   sanitizeLabelValue,
   sanitizeLabels,

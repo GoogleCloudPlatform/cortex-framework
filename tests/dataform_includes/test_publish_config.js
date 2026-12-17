@@ -383,3 +383,101 @@ test("publish_config.getPublishConfig fails closed when incremental has missing 
   assert.equal(outInc.onSchemaChange, "EXTEND");
   assert.deepEqual(outInc.uniqueKey, ["id"]);
 });
+
+test("publish_config forwards updatePartitionFilter and lookbackMinutes on incremental and strips them on table/view without inspecting runtime vars", () => {
+  const hadDataform = Object.prototype.hasOwnProperty.call(global, "dataform");
+  const prevDataform = global.dataform;
+
+  const restore = () => {
+    if (hadDataform) {
+      global.dataform = prevDataform;
+    } else {
+      delete global.dataform;
+    }
+  };
+
+  try {
+    delete global.dataform;
+    const filter = "`budat` >= DATE_SUB(CURRENT_DATE('UTC'), INTERVAL 365 DAY)";
+    const tableConfig = {
+      tableName: "journal",
+      bigquery: {
+        updatePartitionFilter: filter,
+      },
+    };
+    const rpfTableConfig = {
+      tableName: "journal_rpf",
+      partitionDetails: { column: "budat", partitionType: "time", dataType: "DATE" },
+      bigquery: {
+        requirePartitionFilter: true,
+        updatePartitionFilter: filter,
+      },
+    };
+    const snapshotBefore = JSON.stringify(tableConfig);
+    const rpfSnapshotBefore = JSON.stringify(rpfTableConfig);
+
+    // Emitted plainly on incremental as enumerable properties so spreading/copying preserves them.
+    const incOut = publish_config.getPublishConfig("incremental", tableConfig, MODULE_CONFIG, ["id"]);
+    assert.equal(JSON.stringify(tableConfig), snapshotBefore);
+    assert.equal(incOut.bigquery.updatePartitionFilter, filter);
+
+    // Top-level tableConfig.updatePartitionFilter and lookbackMinutes also forward plainly.
+    const topOut = publish_config.getPublishConfig(
+      "incremental",
+      { tableName: "journal", updatePartitionFilter: filter, lookbackMinutes: 1440 },
+      MODULE_CONFIG,
+      ["id"]
+    );
+    assert.equal(topOut.bigquery.updatePartitionFilter, filter);
+    assert.equal(topOut.lookbackMinutes, 1440);
+    assert.equal(Object.assign({}, topOut).lookbackMinutes, 1440);
+
+    // Stripped on table and view even when present on tableConfig.
+    const tblOut = publish_config.getPublishConfig(
+      "table",
+      Object.assign({}, rpfTableConfig, { lookbackMinutes: 1440 }),
+      MODULE_CONFIG
+    );
+    assert.equal(JSON.stringify(rpfTableConfig), rpfSnapshotBefore);
+    assert.equal("updatePartitionFilter" in tblOut.bigquery, false);
+    assert.equal("lookbackMinutes" in tblOut, false);
+    assert.equal(tblOut.bigquery.requirePartitionFilter, true);
+
+    const viewOut = publish_config.getPublishConfig("view", rpfTableConfig, MODULE_CONFIG);
+    assert.equal("bigquery" in viewOut, false);
+
+    // Empty bigquery dict is omitted when updatePartitionFilter was its only key.
+    const tblOnlyUpf = publish_config.getPublishConfig(
+      "table",
+      { tableName: "only_upf", bigquery: { updatePartitionFilter: filter } },
+      MODULE_CONFIG
+    );
+    assert.equal("bigquery" in tblOnlyUpf, false);
+
+    // Runtime suppression belongs in publisher.js; getPublishConfig stays pure and forwards
+    // updatePartitionFilter untouched even when vars.cortex_partition_filter_mode is set.
+    global.dataform = { projectConfig: { vars: { cortex_partition_filter_mode: "disabled" } } };
+    const pureOut = publish_config.getPublishConfig(
+      "incremental",
+      rpfTableConfig,
+      MODULE_CONFIG,
+      ["id"]
+    );
+    assert.equal(pureOut.bigquery.updatePartitionFilter, filter);
+    assert.equal(pureOut.bigquery.requirePartitionFilter, true);
+
+    // Invalid lookbackMinutes fails fast up front.
+    assert.throws(
+      () =>
+        publish_config.getPublishConfig(
+          "incremental",
+          { tableName: "bad_lb", lookbackMinutes: 5259601 },
+          MODULE_CONFIG,
+          ["id"]
+        ),
+      /must be an integer between 0 and 5259600/
+    );
+  } finally {
+    restore();
+  }
+});

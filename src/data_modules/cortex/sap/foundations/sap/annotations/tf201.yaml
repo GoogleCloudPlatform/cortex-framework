@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-description: 'Financial Statement Items: Descriptions'
+description: 'Consolidation Version Descriptions'
 fields:
 - name: mandt
   description: Client

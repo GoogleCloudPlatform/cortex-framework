@@ -107,7 +107,7 @@ sfdc_account_pipeline AS (
   SELECT
     a.account_id,
     a.name AS sfdc_account_name,
-    NULLIF(LTRIM(TRIM(COALESCE(a.source_system_identifier, a.account_number)), '0'), '') AS norm_erp_id,
+    COALESCE(NULLIF(LTRIM(TRIM(a.source_system_identifier), '0'), ''), NULLIF(LTRIM(TRIM(a.account_number), '0'), '')) AS norm_erp_id,
     a.corporate_currency_code,
     COUNTIF(
       op.opportunity_id IS NOT NULL

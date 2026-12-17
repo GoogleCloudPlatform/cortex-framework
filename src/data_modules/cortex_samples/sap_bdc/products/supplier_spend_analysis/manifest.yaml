@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-displayName: Supplier Spend Analysis
+displayName: SAP BDC Supplier Spend Analysis
 description: This data product includes information about supplier spend
   and is based on SAP S/4HANA data shared through SAP Business Data Cloud
   (SAP BDC) catalog sharing. It combines data from multiple SAP BDC data

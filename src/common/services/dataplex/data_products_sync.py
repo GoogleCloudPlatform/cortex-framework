@@ -169,26 +169,29 @@ class DataProductsSyncer:
         deployed_data_products: list[service_model.data_product.DeploymentInfo] = (
             self._extractor.extract_deployed_data_products()
         )
+        failed_syncs: list[str] = list(self._extractor.extraction_failures)
 
-        if not deployed_data_products:
+        if not deployed_data_products and not failed_syncs:
             logger.info(
                 "No data products are either found or enabled for sync to the Knowledge Catalog."
             )
             return
 
-        formatted_ids = "\n".join(f"- {data_product.id}" for data_product in deployed_data_products)
-        if self._dry_run:
-            logger.info(
-                "[DRY RUN] Checking Knowledge Catalog data products sync status:\n\n%s",
-                formatted_ids,
+        if deployed_data_products:
+            formatted_ids = "\n".join(
+                f"- {data_product.id}" for data_product in deployed_data_products
             )
-        else:
-            logger.info(
-                "Syncing data products:\n\n%s",
-                formatted_ids,
-            )
+            if self._dry_run:
+                logger.info(
+                    "[DRY RUN] Checking Knowledge Catalog data products sync status:\n\n%s",
+                    formatted_ids,
+                )
+            else:
+                logger.info(
+                    "Syncing data products:\n\n%s",
+                    formatted_ids,
+                )
 
-        failed_syncs: list[str] = []
         for deployed_data_product in deployed_data_products:
             telemetry_logger_instance: telemetry_logger.EventLogger | None = (
                 None
@@ -204,7 +207,10 @@ class DataProductsSyncer:
                 )
             )
             result = self._sync_data_product(deployed_data_product, telemetry_logger_instance)
-            if result == service_model.status.DataplexSyncStatus.ERROR:
+            if (
+                result == service_model.status.DataplexSyncStatus.ERROR
+                and deployed_data_product.id not in failed_syncs
+            ):
                 failed_syncs.append(deployed_data_product.id)
 
         if failed_syncs:
@@ -314,6 +320,9 @@ class DataProductsSyncer:
                     deployed_data_product.id,
                 )
                 return service_model.status.DataplexSyncStatus.SUCCESS
+
+            if sync_action == service_model.status.DataplexSyncAction.ERROR:
+                return service_model.status.DataplexSyncStatus.ERROR
 
             logger.error(
                 "An error occurred while syncing data product %s.",
@@ -428,6 +437,20 @@ class DataProductsSyncer:
                 for table_id in deployed_data_product.bigquery_table_ids
             }
 
+            if existing_data_product_linked_resources and not data_product_linked_resources:
+                logger.error(
+                    "Refusing to update data product %s: zero BigQuery tables matched in %s.%s, "
+                    "while %d existing Knowledge Catalog asset(s) are linked. Verify BigQuery "
+                    "table deployment and labels before re-syncing. If this product's tables "
+                    "were intentionally removed, disable Knowledge Catalog sync (syncToKc: false "
+                    "or enabled: false) or remove the stale assets/product in Knowledge Catalog.",
+                    deployed_data_product.id,
+                    deployed_data_product.project_id,
+                    deployed_data_product.bigquery_dataset_id,
+                    len(existing_data_product_linked_resources),
+                )
+                return service_model.status.DataplexSyncAction.ERROR
+
             existing_labels = dict(existing_data_product.data_product_info.labels or {})
             expected_labels = label_utils.merge_with_existing_labels(
                 existing_labels=existing_labels,
@@ -435,9 +458,14 @@ class DataProductsSyncer:
             )
             labels_match = existing_labels == expected_labels
 
+            has_duplicate_assets = len(existing_data_product.data_assets) != len(
+                existing_data_product_linked_resources
+            )
+
             if (
                 data_product_info == existing_data_product.data_product_info
                 and existing_data_product_linked_resources == data_product_linked_resources
+                and not has_duplicate_assets
                 and labels_match
             ):
                 return service_model.status.DataplexSyncAction.NO_CHANGE

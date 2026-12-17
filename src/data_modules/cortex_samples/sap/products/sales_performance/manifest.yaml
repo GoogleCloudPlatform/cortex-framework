@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-displayName: Sales Performance
+displayName: SAP Sales Performance
 description: This data product includes information about sales performance
   from the Sales and Distribution (SD) module in SAP S/4HANA or
   SAP ECC. This data product provides a comprehensive view of sales performance across

@@ -44,8 +44,8 @@ SELECT
   tcurr AS TCURR,
   IF(ukurs < 0, SAFE_DIVIDE(1, ABS(ukurs)), ukurs) AS ExchangeRate_UKURS,
   IF(ukurs < 0, SAFE_DIVIDE(1, ABS(ukurs)), ukurs) AS UKURS,
-  PARSE_DATE("%Y%m%d", CAST(99999999 - CAST(gdatu AS INT64) AS STRING)) AS ConvDate,
-  PARSE_DATE("%Y%m%d", CAST(99999999 - CAST(gdatu AS INT64) AS STRING)) AS conv_date
+  SAFE.PARSE_DATE("%Y%m%d", CAST(99999999 - SAFE_CAST(NULLIF(TRIM(CAST(gdatu AS STRING)), '') AS INT64) AS STRING)) AS ConvDate,
+  SAFE.PARSE_DATE("%Y%m%d", CAST(99999999 - SAFE_CAST(NULLIF(TRIM(CAST(gdatu AS STRING)), '') AS INT64) AS STRING)) AS conv_date
 FROM
   ${ctx.ref(datasetId, 'tcurr')}
 WHERE

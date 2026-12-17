@@ -478,3 +478,179 @@ def test_validate_security_include_target_bigquery_apis_skips_lakehouse_catalogs
     }
     assert len(api_calls) == len(set(api_calls))
     assert all(proj != "cat-proj" for proj, _ in api_calls)
+
+
+def test_preflight_retains_template_assertion_and_source_alias_without_preexpanded_required_tables(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Preflight matches template-file assertion parents and source aliases even unexpanded."""
+    import dataclasses
+
+    tag_assertion_uri = "projects/tax-proj/locations/us/taxonomies/111/policyTags/333"
+    tag_alias_uri = "projects/tax-proj/locations/us/taxonomies/111/policyTags/444"
+    tag_unused_uri = "projects/tax-proj/locations/us/taxonomies/111/policyTags/555"
+
+    tpl_dir = tmp_path / "assertions"
+    tpl_dir.mkdir(parents=True, exist_ok=True)
+    (tpl_dir / "check_parent.sql").write_text(
+        'SELECT * FROM ${self()} LEFT JOIN ${ref("z_parent")} ON 1=1 WHERE z_parent.vbeln IS NULL',
+        encoding="utf-8",
+    )
+
+    cfg = _build_config(
+        security={
+            "enabled": True,
+            "policyTags": {
+                "pii_email": TAG_URI_1,
+                "tag_assertion": tag_assertion_uri,
+                "tag_alias": tag_alias_uri,
+                "tag_unused": tag_unused_uri,
+            },
+        }
+    )
+    prod_cfg = cfg.data.modules.product[0]
+    prod_cfg.module_path = "cortex.sap.products.sales_documents"
+    prod_cfg.dependency_bindings = {"sapModule": "sap_fnd"}
+    fnd_cfg = cfg.data.modules.foundation[0]
+    assert isinstance(fnd_cfg.inline_table_settings, dict)
+    fnd_cfg.inline_table_settings["common"].extend(
+        [
+            {
+                "source": {"tableName": "vbap", "sapTableName": "VBAP", "isCdc": True},
+                "target": {
+                    "tableName": "vbap",
+                    "assertions": {
+                        "customRules": [
+                            {
+                                "name": "fk_parent_tpl",
+                                "templateFile": "assertions/check_parent.sql",
+                            }
+                        ]
+                    },
+                },
+            },
+            {
+                "source": {"tableName": "z_parent", "sapTableName": "Z_PARENT", "isCdc": True},
+                "target": {
+                    "tableName": "z_parent",
+                    "security": {
+                        "columnTags": {"secret_col": {"policyTag": "tag_assertion"}},
+                    },
+                },
+            },
+            {
+                "source": {"tableName": "vbpa", "sapTableName": "VBPA", "isCdc": True},
+                "target": {
+                    "tableName": "z_vbpa_target",
+                    "security": {
+                        "columnTags": {"alias_col": {"policyTag": "tag_alias"}},
+                    },
+                },
+            },
+            {
+                "source": {"tableName": "z_unused", "sapTableName": "Z_UNUSED", "isCdc": True},
+                "target": {
+                    "tableName": "z_unused",
+                    "security": {
+                        "columnTags": {"unused_col": {"policyTag": "tag_unused"}},
+                    },
+                },
+            },
+        ]
+    )
+    ws = WorkspaceResolver.resolve(cfg, config_dir=tmp_path)
+    assert not ws.resolution_errors, f"Unexpected errors: {ws.resolution_errors}"
+
+    # 1. Resolved workspace with populated active_table_items
+    resolved_plan = GcpEnvironmentChecker(cfg, workspace=ws)._collect_security_preflight_plan()
+    assert resolved_plan.policy_tag_uris == {TAG_URI_1, tag_assertion_uri, tag_alias_uri}
+
+    # 2. Unexpanded required_tables (source alias 'vbpa' + 'vbap') with active_table_items=None
+    f_unexpanded = dataclasses.replace(
+        ws.foundations[0],
+        required_tables=frozenset({"vbak", "vbap", "vbpa"}),
+    )
+    assert f_unexpanded.active_table_items is None
+    ws_unexpanded = dataclasses.replace(ws, foundations=(f_unexpanded,))
+    fallback_plan = GcpEnvironmentChecker(
+        cfg, workspace=ws_unexpanded
+    )._collect_security_preflight_plan()
+    assert fallback_plan.policy_tag_uris == {TAG_URI_1, tag_assertion_uri, tag_alias_uri}
+
+
+def test_preflight_skips_default_view_product_builder_tables_without_materialization_map(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Preflight uses canonical product materialization resolution even with empty map."""
+    import dataclasses
+    from types import MappingProxyType
+    from typing import ClassVar
+
+    import yaml
+
+    from common.builders.flat_product_builder import FlatProductBuilder
+    from common.schemas.enums import MaterializationType
+    from common.services.builder_resolver import PluginOverrides
+
+    class _ViewDefaultBuilder(FlatProductBuilder):
+        plugin_id = "preflight_view_default"
+        default_materialization_type: ClassVar[MaterializationType | None] = (
+            MaterializationType.VIEW
+        )
+
+    ns_root = tmp_path / "pf_view_ns"
+    mod_dir = ns_root / "products" / "views_only"
+    mod_dir.mkdir(parents=True, exist_ok=True)
+    (mod_dir / "manifest.yaml").write_text(
+        yaml.safe_dump({"category": "consumption_product", "builder": "preflight_view_default"}),
+        encoding="utf-8",
+    )
+
+    cfg = GlobalConfig.model_validate(
+        {
+            "data": {
+                "bigQueryLocation": "US",
+                "namespaces": [{"name": "pf_view_ns", "path": str(ns_root)}],
+                "datasets": [{"id": "prd_ds", "projectId": "prd-proj", "datasetId": "rep_ds"}],
+                "security": {
+                    "enabled": True,
+                    "policyTags": {"pii_email": TAG_URI_1},
+                    "domainRules": [
+                        {
+                            "name": "view_only_rule",
+                            "moduleIds": ["views_only_prod"],
+                            "columnTags": [{"matchExact": ["email"], "policyTag": "pii_email"}],
+                        }
+                    ],
+                },
+                "modules": {
+                    "products": [
+                        {
+                            "moduleId": "views_only_prod",
+                            "modulePath": "pf_view_ns.products.views_only",
+                            "dataTargetId": "prd_ds",
+                            "inlineTableSettings": {
+                                "implicit_view": {"enabled": True},
+                            },
+                        }
+                    ]
+                },
+            }
+        }
+    )
+
+    ws = WorkspaceResolver.resolve(
+        cfg,
+        config_dir=tmp_path,
+        plugins=PluginOverrides(
+            builders=MappingProxyType({"preflight_view_default": _ViewDefaultBuilder})
+        ),
+    )
+    assert not ws.resolution_errors, ws.resolution_errors
+
+    # Even with empty table_materializations, _collect_product_items_security skips implicit views
+    p_no_map = dataclasses.replace(ws.products[0], table_materializations={})
+    ws_no_map = dataclasses.replace(ws, products=(p_no_map,))
+    plan = GcpEnvironmentChecker(cfg, workspace=ws_no_map)._collect_security_preflight_plan()
+    assert plan.policy_tag_uris == set()
+    assert plan.cls_target_projects == set()

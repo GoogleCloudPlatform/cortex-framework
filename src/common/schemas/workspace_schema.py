@@ -38,10 +38,11 @@ from .config_schema import (
     DatasetConfig,
     GlobalConfig,
 )
-from .enums import ModuleCategory
+from .enums import MaterializationType, ModuleCategory
 from .manifest_schema import DependencyType, ManifestConfig
 from .protocols import (
     BuildNodeProtocol,
+    FoundationTableItemProtocol,
     FoundationTableSettingsProtocol,
     ModuleBuilderProtocol,
     ProductTableSettingsProtocol,
@@ -413,6 +414,66 @@ class ResolvedFoundationModule(ResolvedModule):
     target_dataset: DatasetConfig | None = dataclasses.field(kw_only=True)
     external: bool = dataclasses.field(default=False, kw_only=True)
     table_settings: FoundationTableSettingsProtocol = dataclasses.field(kw_only=True)
+    active_table_items: tuple[FoundationTableItemProtocol, ...] | None = dataclasses.field(
+        default=None, kw_only=True
+    )
+    _active_table_items_signature: tuple[Any, ...] | None = dataclasses.field(
+        default=None, kw_only=True, repr=False, compare=False
+    )
+
+    @staticmethod
+    def _compute_active_table_items_signature(
+        *,
+        active_table_items: tuple[FoundationTableItemProtocol, ...] | None,
+        table_settings: FoundationTableSettingsProtocol,
+        required_tables: frozenset[str] | None,
+        active_variant: str | None,
+        builder_cls: type[ModuleBuilderProtocol],
+        module_dir: pathlib.Path,
+        table_settings_file: pathlib.Path | None,
+        namespace_root: pathlib.Path,
+        namespace: str,
+        is_table_settings_configured: bool,
+        has_table_settings_error: bool,
+    ) -> tuple[Any, ...]:
+        """Builds the canonical signature guarding cached ``active_table_items``."""
+        return (
+            active_table_items,
+            table_settings,
+            required_tables,
+            active_variant,
+            builder_cls,
+            module_dir,
+            table_settings_file,
+            namespace_root,
+            namespace,
+            is_table_settings_configured,
+            has_table_settings_error,
+        )
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if self._active_table_items_signature is not None:
+            sig = self._active_table_items_signature
+            if sig[0] is not self.active_table_items:
+                object.__setattr__(self, "_active_table_items_signature", None)
+                return
+            current_sig = self._compute_active_table_items_signature(
+                active_table_items=self.active_table_items,
+                table_settings=self.table_settings,
+                required_tables=self.required_tables,
+                active_variant=self.active_variant,
+                builder_cls=self.builder_cls,
+                module_dir=self.module_dir,
+                table_settings_file=self.table_settings_file,
+                namespace_root=self.namespace_root,
+                namespace=self.namespace,
+                is_table_settings_configured=self.is_table_settings_configured,
+                has_table_settings_error=self.has_table_settings_error,
+            )
+            if sig[1] is not self.table_settings or sig[2:] != current_sig[2:]:
+                object.__setattr__(self, "active_table_items", None)
+                object.__setattr__(self, "_active_table_items_signature", None)
 
     @property
     def published_dataset(self) -> DatasetConfig:
@@ -823,6 +884,57 @@ def resolve_builder_active_variant(
         only_vals = next(iter(domain_variants.values()))
         return next(iter(only_vals)) if len(only_vals) == 1 else None
     return None
+
+
+def resolve_product_table_materialization(
+    p_node: Any,
+    pub_name: str,
+    p_item: Any | None = None,
+    *,
+    default_fallback: MaterializationType | str = MaterializationType.TABLE,
+) -> str:
+    """Resolves the canonical lowercase materialization type for a product table."""
+    table_mats = getattr(p_node, "table_materializations", None)
+    if isinstance(table_mats, Mapping):
+        resolved_mt = table_mats.get(pub_name)
+        if isinstance(resolved_mt, MaterializationType):
+            return resolved_mt.value.lower()
+        if isinstance(resolved_mt, str) and resolved_mt:
+            return resolved_mt.lower()
+
+    item_mt: MaterializationType | str | None = None
+    if p_item is not None:
+        raw_item_mt = getattr(p_item, "materialization_type", None)
+        if isinstance(raw_item_mt, (MaterializationType, str)):
+            item_mt = raw_item_mt
+        fields_set = getattr(p_item, "model_fields_set", None)
+        if (
+            isinstance(fields_set, (set, frozenset))
+            and "materialization_type" in fields_set
+            and item_mt is not None
+        ):
+            if isinstance(item_mt, MaterializationType):
+                return item_mt.value.lower()
+            return item_mt.lower()
+
+    builder_cls = getattr(p_node, "builder_cls", None)
+    if isinstance(builder_cls, type):
+        default_mt = getattr(builder_cls, "default_materialization_type", None)
+        if isinstance(default_mt, MaterializationType):
+            return default_mt.value.lower()
+        if isinstance(default_mt, str) and default_mt:
+            return default_mt.lower()
+
+    if isinstance(item_mt, MaterializationType):
+        return item_mt.value.lower()
+    if isinstance(item_mt, str) and item_mt:
+        return item_mt.lower()
+
+    return (
+        default_fallback.value.lower()
+        if isinstance(default_fallback, MaterializationType)
+        else str(default_fallback).lower()
+    )
 
 
 # Static structural verification of leaf protocols when typechecking.

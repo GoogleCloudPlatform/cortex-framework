@@ -35,20 +35,30 @@ class DataProductTableResolver:
         self._cache_lock = threading.Lock()
 
     def resolve_data_product_tables(
-        self, *, project_id: str, dataset_id: str, data_product_type_fqn: str
+        self,
+        *,
+        project_id: str,
+        dataset_id: str,
+        data_product_type_fqn: str,
+        module_id: str | None = None,
     ) -> list[str]:
-        """
-        Returns the list of all tables in the given dataset.
+        """Returns the list of matching BigQuery table IDs in the given dataset.
 
         Args:
             project_id: The Google Cloud project id.
             dataset_id: The BigQuery dataset id.
-
             data_product_type_fqn: The fully qualified namespaced type of the data
-              product (e.g. cortex.sap.s4.accounting_documents).
+              product (e.g. ``example.domain.products.orders``).
+            module_id: Optional module instance id used to disambiguate multiple
+              instances of the same data product deployed into the same dataset.
 
         Returns:
-            A list of table names.
+            A list of matching BigQuery table IDs.
+
+        Raises:
+            ValueError: If ``project_id``, ``dataset_id``, or ``data_product_type_fqn``
+              is empty.
+            common_client_exception.ClientError: If listing BigQuery dataset tables fails.
         """
 
         if not project_id:
@@ -74,6 +84,10 @@ class DataProductTableResolver:
         data_product_type_fqn_label_value = labels.get_module_labels(
             namespaced_type=data_product_type_fqn
         )[labels.LABEL_NAMESPACED_MODULE_TYPE]
+        normalized_module_id = module_id.strip() if module_id else ""
+        expected_module_id_label_value = (
+            labels.sanitize_label_value(normalized_module_id) if normalized_module_id else None
+        )
 
         if table_infos is None:
             try:
@@ -87,21 +101,39 @@ class DataProductTableResolver:
                     dataset_id,
                     str(e),
                 )
-                return []
+                raise
 
-        with self._cache_lock:
-            self._table_cache[cache_key] = table_infos
+            with self._cache_lock:
+                self._table_cache[cache_key] = table_infos
 
         filtered_tables: list[str] = []
         for table_info in table_infos:
             table_labels = table_info.labels
             if table_labels is None:
                 continue
-            if (
-                table_labels.get(labels.LABEL_NAMESPACED_MODULE_TYPE)
-                == data_product_type_fqn_label_value
-                or table_labels.get(labels.LABEL_MODULE_TYPE) == canonical_module_type_label_value
+
+            table_namespaced_type = table_labels.get(labels.LABEL_NAMESPACED_MODULE_TYPE)
+            table_module_id = table_labels.get(labels.LABEL_MODULE_ID)
+
+            if table_namespaced_type is not None:
+                if table_namespaced_type != data_product_type_fqn_label_value:
+                    continue
+                if (
+                    expected_module_id_label_value is not None
+                    and table_module_id != expected_module_id_label_value
+                ):
+                    continue
+                filtered_tables.append(table_info.id)
+            elif (
+                canonical_module_type_label_value
+                and table_labels.get(labels.LABEL_MODULE_TYPE) == canonical_module_type_label_value
             ):
+                if (
+                    expected_module_id_label_value is not None
+                    and table_module_id is not None
+                    and table_module_id != expected_module_id_label_value
+                ):
+                    continue
                 filtered_tables.append(table_info.id)
 
         return filtered_tables

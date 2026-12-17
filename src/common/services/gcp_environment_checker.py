@@ -15,6 +15,7 @@
 import dataclasses
 import enum
 import logging
+import pathlib
 import sys
 from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any
@@ -22,6 +23,7 @@ from typing import Any
 from google.api_core.exceptions import Forbidden, GoogleAPICallError
 from google.auth.exceptions import GoogleAuthError
 
+from common.builders.foundation_table_filter import resolve_active_foundation_table_items
 from common.builders.security_resolver import (
     domain_rule_matches_module,
     get_global_security,
@@ -38,10 +40,12 @@ from common.errors import CortexConfigError, CortexGcpError
 from common.schemas.config_schema import GlobalConfig
 from common.schemas.enums import MaterializationType
 from common.schemas.table_settings_schema import (
-    extract_foundation_table_items,
     iter_enabled_product_table_items,
 )
-from common.schemas.workspace_schema import ResolvedWorkspace
+from common.schemas.workspace_schema import (
+    ResolvedWorkspace,
+    resolve_product_table_materialization,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -1023,17 +1027,16 @@ class GcpEnvironmentChecker:
         plan: _SecurityPreflightPlan,
         module_id: str,
         items: Sequence[tuple[str, Any]],
-        table_materializations: Any,
         tgt_proj: str | None,
+        p_node: Any,
     ) -> bool:
         """Records active Tier 3 security for non-VIEW product tables; returns non-VIEW flag."""
         has_materialized_table = False
         for pub_name, p_item in items:
             t_sec = p_item.security
-            resolved_mt = table_materializations.get(pub_name) if table_materializations else None
             is_view = (
-                resolved_mt == MaterializationType.VIEW.value
-                or p_item.materialization_type == MaterializationType.VIEW
+                resolve_product_table_materialization(p_node, pub_name, p_item)
+                == MaterializationType.VIEW.value
             )
             if is_view:
                 continue
@@ -1071,44 +1074,32 @@ class GcpEnvironmentChecker:
 
         plan = _SecurityPreflightPlan(enabled=True)
         active_module_targets: list[tuple[str, str, str | None]] = []
+        warned_legacy_assertion_dirs: set[pathlib.Path] = set()
 
         for f_node in self.workspace.foundations:
             if not f_node.enabled or f_node.external:
                 continue
             tgt_proj = f_node.target_dataset.project_id if f_node.target_dataset else None
-            has_targets = f_node.required_tables is None or bool(f_node.required_tables)
-            if f_node.table_settings is not None:
-                active_ver = f_node.active_variant
-                f_items = [
-                    f_item
-                    for f_item in extract_foundation_table_items(
-                        f_node.table_settings, version=active_ver
-                    )
-                    if getattr(f_item, "enabled", True) is not False
-                ]
-                has_targets = has_targets or any(
-                    getattr(f_item, "deploy_always", False) for f_item in f_items
+            active_items = resolve_active_foundation_table_items(
+                f_node,
+                workspace=self.workspace,
+                warned_legacy_dirs=warned_legacy_assertion_dirs,
+            )
+            has_targets = (
+                bool(active_items) or f_node.required_tables is None or bool(f_node.required_tables)
+            )
+            for f_item in active_items:
+                t_sec = f_item.target.security if getattr(f_item, "target", None) else None
+                if t_sec is None or not t_sec.enabled:
+                    continue
+                table_name = getattr(f_item, "resolved_target_table_name", f_node.module_id).lower()
+                self._collect_tier3_item_security(
+                    plan=plan,
+                    module_id=f_node.module_id,
+                    t_sec=t_sec,
+                    table_name=table_name,
+                    tgt_proj=tgt_proj,
                 )
-                for f_item in f_items:
-                    t_sec = f_item.target.security if getattr(f_item, "target", None) else None
-                    if t_sec is None or not t_sec.enabled:
-                        continue
-                    table_name = getattr(
-                        f_item, "resolved_target_table_name", f_node.module_id
-                    ).lower()
-                    if (
-                        f_node.required_tables is not None
-                        and table_name not in f_node.required_tables
-                        and not getattr(f_item, "deploy_always", False)
-                    ):
-                        continue
-                    self._collect_tier3_item_security(
-                        plan=plan,
-                        module_id=f_node.module_id,
-                        t_sec=t_sec,
-                        table_name=table_name,
-                        tgt_proj=tgt_proj,
-                    )
             if has_targets:
                 active_module_targets.append((f_node.module_id, f_node.module_path, tgt_proj))
 
@@ -1132,8 +1123,8 @@ class GcpEnvironmentChecker:
                 plan=plan,
                 module_id=p_node.module_id,
                 items=p_items,
-                table_materializations=p_node.table_materializations,
                 tgt_proj=tgt_proj,
+                p_node=p_node,
             )
             if p_node.table_materializations:
                 has_mat = has_mat or any(

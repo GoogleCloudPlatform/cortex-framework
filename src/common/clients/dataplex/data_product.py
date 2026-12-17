@@ -14,12 +14,14 @@
 
 import concurrent.futures
 import logging
+from collections.abc import Sequence
 from typing import Final
 
 from google.api_core import exceptions as api_exceptions
 from google.api_core import retry
 from google.api_core.future import polling as future_polling
 from google.cloud import dataplex_v1 as dataplex
+from google.protobuf import field_mask_pb2
 
 from common.clients.dataplex import model as dp_client_model
 from common.clients.model import exception as exceptions
@@ -37,6 +39,12 @@ class DataProductClient:
         label_utils.LEGACY_CORTEX_FRAMEWORK_CREATED_LABEL
     )
     _THREAD_POOL_SIZE: Final[int] = 10
+    _MANAGED_UPDATE_FIELDS: Final[tuple[str, ...]] = (
+        "display_name",
+        "description",
+        "owner_emails",
+        "labels",
+    )
 
     _dataplex_write_retry = retry.Retry(
         predicate=retry.if_exception_type(
@@ -51,7 +59,7 @@ class DataProductClient:
     )
 
     _dataplex_lro_polling = retry.Retry(
-        predicate=future_polling.DEFAULT_POLLING._predicate,
+        predicate=future_polling.POLLING_PREDICATE,
         initial=5.0,
         maximum=60.0,
         multiplier=1.5,
@@ -213,8 +221,7 @@ class DataProductClient:
                 for data_asset in data_assets
             ]
 
-            for future in concurrent.futures.as_completed(futures):
-                created_data_assets.append(future.result())
+            created_data_assets = self._collect_futures(futures)
 
         return dp_client_model.DataProduct(
             data_product_info=self._map_data_product_to_info(created_data_product),
@@ -265,6 +272,7 @@ class DataProductClient:
 
         request = dataplex.UpdateDataProductRequest(
             data_product=data_product,
+            update_mask=field_mask_pb2.FieldMask(paths=list(self._MANAGED_UPDATE_FIELDS)),
         )
 
         updated_data_product: dataplex.DataProduct | None = None
@@ -297,12 +305,14 @@ class DataProductClient:
         data_assets_to_delete: list[dp_client_model.DataAssetInfo] = []
         data_assets_to_keep: list[dp_client_model.DataAssetInfo] = []
 
-        if not bigquery_asset_links:
+        if not bigquery_asset_links or (
+            not bigquery_asset_links.dataset_ids and not bigquery_asset_links.table_infos
+        ):
             data_assets_to_delete.extend(existing_data_product.data_assets)
         else:
-            existing_data_assets_linked_resource_dict: dict[str, dp_client_model.DataAssetInfo] = {
-                asset.linked_resource: asset for asset in existing_data_product.data_assets
-            }
+            existing_assets_by_resource: dict[str, list[dp_client_model.DataAssetInfo]] = {}
+            for asset in existing_data_product.data_assets:
+                existing_assets_by_resource.setdefault(asset.linked_resource, []).append(asset)
 
             req_data_assets_linked_resource_dict: dict[str, dataplex.DataAsset] = {
                 asset.resource: asset
@@ -310,15 +320,13 @@ class DataProductClient:
             }
 
             linked_resources_to_keep: set[str] = set()
-            for req_linked_resource in req_data_assets_linked_resource_dict:
-                if req_linked_resource in existing_data_assets_linked_resource_dict:
-                    linked_resources_to_keep.add(req_linked_resource)
-
-            for data_asset in existing_data_assets_linked_resource_dict.values():
-                if data_asset.linked_resource in linked_resources_to_keep:
-                    data_assets_to_keep.append(data_asset)
+            for linked_resource, assets in existing_assets_by_resource.items():
+                if linked_resource in req_data_assets_linked_resource_dict:
+                    linked_resources_to_keep.add(linked_resource)
+                    data_assets_to_keep.append(assets[0])
+                    data_assets_to_delete.extend(assets[1:])
                 else:
-                    data_assets_to_delete.append(data_asset)
+                    data_assets_to_delete.extend(assets)
 
             data_assets_to_create.extend(
                 [
@@ -339,6 +347,11 @@ class DataProductClient:
             for data_asset in data_assets_to_create
         ]
 
+        created_assets = self._collect_futures(create_futures)
+        updated_data_assets.extend(
+            self._map_data_asset_to_info(created_asset) for created_asset in created_assets
+        )
+
         delete_futures = [
             self._executor.submit(
                 self._delete_data_asset_blocking,
@@ -348,12 +361,7 @@ class DataProductClient:
             if data_asset.resource_name
         ]
 
-        for future in concurrent.futures.as_completed(create_futures):
-            created_asset = future.result()
-            updated_data_assets.append(self._map_data_asset_to_info(created_asset))
-
-        for del_future in concurrent.futures.as_completed(delete_futures):
-            del_future.result()
+        self._collect_futures(delete_futures)
 
         return dp_client_model.DataProduct(
             data_product_info=self._map_data_product_to_info(updated_data_product),
@@ -382,6 +390,22 @@ class DataProductClient:
             or labels.get(self.LEGACY_CORTEX_FRAMEWORK_CREATED_LABEL) == "true"
         )
 
+    @staticmethod
+    def _collect_futures[T](
+        futures: Sequence[concurrent.futures.Future[T]],
+    ) -> list[T]:
+        """Collects future results, cancelling pending siblings and draining running futures."""
+        results: list[T] = []
+        try:
+            for future in concurrent.futures.as_completed(futures):
+                results.append(future.result())
+        except Exception:
+            uncancellable = [future for future in futures if not future.cancel()]
+            if uncancellable:
+                concurrent.futures.wait(uncancellable)
+            raise
+        return results
+
     def _create_data_asset_blocking(
         self, parent: str, data_asset: dataplex.DataAsset
     ) -> dataplex.DataAsset:
@@ -398,6 +422,19 @@ class DataProductClient:
                 polling=self._dataplex_lro_polling,
             )
         except api_exceptions.AlreadyExists as e:
+            existing_asset = self._find_existing_data_asset(
+                parent=parent,
+                linked_resource=data_asset.resource,
+            )
+            if existing_asset is not None:
+                logger.info(
+                    "Data asset for resource %s already exists under %s (%s); "
+                    "treating creation as idempotent.",
+                    data_asset.resource,
+                    parent,
+                    existing_asset.name,
+                )
+                return existing_asset
             logger.exception(
                 "Failed to create data asset in the knowledge catalog, "
                 "a data asset with the same id already exists."
@@ -423,6 +460,35 @@ class DataProductClient:
                 "Failed to create data asset in the knowledge catalog."
             ) from e
 
+    def _find_existing_data_asset(
+        self,
+        *,
+        parent: str,
+        linked_resource: str,
+    ) -> dataplex.DataAsset | None:
+        """Returns the existing data asset under ``parent`` matching ``linked_resource``, if any."""
+        try:
+            existing_assets = self._client.list_data_assets(
+                request=dataplex.ListDataAssetsRequest(parent=parent)
+            )
+            for asset in existing_assets:
+                if linked_resource and asset.resource == linked_resource:
+                    return asset
+        except api_exceptions.ResourceExhausted as e:
+            logger.exception("Dataplex resource quota exceeded while listing data assets.")
+            raise exceptions.ResourceQuotaExceededError(
+                "Dataplex resource quota exceeded while listing data assets."
+            ) from e
+        except api_exceptions.GoogleAPICallError as e:
+            logger.exception(
+                "Failed to list data assets under %s while resolving AlreadyExists.",
+                parent,
+            )
+            raise exceptions.FailedOperationError(
+                f"Failed to list data assets under {parent}."
+            ) from e
+        return None
+
     def _delete_data_asset_blocking(self, name: str) -> None:
         try:
             operation = self._client.delete_data_asset(
@@ -435,15 +501,13 @@ class DataProductClient:
                 retry=self._dataplex_write_retry,
                 polling=self._dataplex_lro_polling,
             )
-        except api_exceptions.NotFound as e:
-            logger.exception(
-                "Failed to delete data asset in the knowledge catalog, "
-                "a data asset with the same id does not exist."
+        except api_exceptions.NotFound:
+            logger.info(
+                "Data asset %s no longer exists in the knowledge catalog; "
+                "treating deletion as idempotent.",
+                name,
             )
-            raise exceptions.NotFoundError(
-                "Failed to delete data asset in the knowledge catalog, "
-                "a data asset with the same id does not exist."
-            ) from e
+            return
         except api_exceptions.ResourceExhausted as e:
             logger.exception("Dataplex resource quota exceeded during data asset deletion.")
             raise exceptions.ResourceQuotaExceededError(

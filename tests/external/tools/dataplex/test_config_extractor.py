@@ -28,6 +28,7 @@ import yaml
 import common.services.dataplex.model as service_model
 from common.builders.generic_product_builder import GenericProductBuilder
 from common.clients.bq.bigquery import BigQueryManager
+from common.clients.model.exception import FailedOperationError
 from common.schemas.config_schema import (
     DataProductModuleConfig,
     DatasetConfig,
@@ -172,6 +173,7 @@ def test_config_extractor_success(
             project_id="cortex-test-proj",
             dataset_id="cortex_data_products",
             data_product_type_fqn="cortex.sap.products.purchasing_organizations",
+            module_id="sap_purchasing_organizations",
         )
 
 
@@ -370,3 +372,64 @@ def test_config_extractor_missing_data_target_caught_at_resolution(
     ws, errors = ConfigLoader.load_and_resolve(config_path)
     assert ws is None
     assert any("unknown_target" in err for err in errors)
+
+
+def test_config_extractor_isolates_client_error_per_product(
+    tmp_path: pathlib.Path,
+    mock_bigquery_client: mock.MagicMock,
+) -> None:
+    """A BigQuery ClientError for one product is isolated and recorded in extraction_failures."""
+    ws = _make_resolved_workspace(
+        tmp_path,
+        [
+            {
+                "moduleId": "sap_failing_product",
+                "modulePath": "cortex.sap.products.purchasing_organizations",
+                "manifest": {
+                    "category": ModuleCategory.FOUNDATIONAL_PRODUCT.value,
+                    "displayName": "Failing Product",
+                },
+            },
+            {
+                "moduleId": "sap_healthy_product",
+                "modulePath": "cortex.sap.products.sales_documents",
+                "manifest": {
+                    "category": ModuleCategory.FOUNDATIONAL_PRODUCT.value,
+                    "displayName": "Healthy Product",
+                },
+            },
+        ],
+    )
+
+    def _resolve_tables(
+        *,
+        project_id: str,
+        dataset_id: str,
+        data_product_type_fqn: str,
+        module_id: str | None = None,
+    ) -> list[str]:
+        del project_id, dataset_id, data_product_type_fqn
+        if module_id == "sap_failing_product":
+            raise FailedOperationError("BigQuery dataset unavailable")
+        return ["sales_orders_tbl"]
+
+    with patch(
+        "common.services.dataplex.config_extractor.bq_table_extractor.DataProductTableResolver"
+    ) as mock_resolver_cls:
+        mock_resolver_cls.return_value.resolve_data_product_tables.side_effect = _resolve_tables
+        extractor = DataProductHandler(ws, mock_bigquery_client)
+        products = extractor.extract_deployed_data_products()
+
+        assert [p.id for p in products] == ["sap_healthy_product"]
+        assert products[0].bigquery_table_ids == ("sales_orders_tbl",)
+        assert extractor.extraction_failures == ("sap_failing_product",)
+
+        # Failures reset cleanly on a subsequent healthy extraction run.
+        mock_resolver_cls.return_value.resolve_data_product_tables.side_effect = None
+        mock_resolver_cls.return_value.resolve_data_product_tables.return_value = ["recovered_tbl"]
+        recovered_products = extractor.extract_deployed_data_products()
+        assert [p.id for p in recovered_products] == [
+            "sap_failing_product",
+            "sap_healthy_product",
+        ]
+        assert extractor.extraction_failures == ()

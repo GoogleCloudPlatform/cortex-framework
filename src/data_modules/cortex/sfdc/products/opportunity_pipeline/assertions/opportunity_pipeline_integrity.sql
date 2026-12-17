@@ -84,7 +84,7 @@ WHERE
             0
           )
         )
-      ) > ${tolerance}
+      ) > CAST(${tolerance} AS NUMERIC)
     )
   )
   OR EXISTS (

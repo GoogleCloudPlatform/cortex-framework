@@ -25,13 +25,18 @@ README.md documentation for canonical 5-section structure, Section 2 erDiagram
 placement, and clean Markdown table-to-heading separation.
 """
 
+import os
 import pathlib
 import re
+from collections.abc import Sequence
 
 import pytest
 import yaml
 
+from common.schemas.enums import ModuleCategory
+from common.services.module_catalog import SKIP_DIRS, ModuleCatalog
 from common.utils.file_utils import SafeLoader
+from common.utils.id_utils import BUILTIN_CORTEX_NAMESPACES
 
 CANONICAL_README_SECTIONS = [
     "## 1. Overview & Business Value",
@@ -416,3 +421,294 @@ def test_validate_readme_structure_ignores_fenced_code_blocks(tmp_path: pathlib.
         encoding="utf-8",
     )
     assert validate_readme_structure("cortex/sap/sample", readme) == []
+
+
+def _has_reachable_manifest(root_dir: pathlib.Path) -> bool:
+    """Returns True if ``root_dir`` or any unskipped descendant contains a ``manifest.yaml``."""
+    for _, dirnames, filenames in os.walk(root_dir):
+        if "manifest.yaml" in filenames:
+            return True
+        dirnames[:] = sorted(
+            d for d in dirnames if d not in SKIP_DIRS and not d.startswith((".", "_"))
+        )
+    return False
+
+
+def _format_namespace_rel_path(
+    ns_name: str,
+    ns_root_resolved: pathlib.Path,
+    path: pathlib.Path,
+) -> str:
+    """Formats ``path`` under ``ns_root_resolved`` as ``<ns_name>/<relative_posix_path>``."""
+    rel = path.relative_to(ns_root_resolved).as_posix()
+    return f"{ns_name}/{rel}"
+
+
+def validate_unique_product_display_names(
+    data_modules_dir: pathlib.Path,
+    *,
+    namespaces: Sequence[str] | None = None,
+) -> list[str]:
+    """Validates product manifest displayName uniqueness across namespaces under a root.
+
+    Uses ``ModuleCatalog`` (with ``fallback_roots={}``) for layout-agnostic discovery so
+    manifests at any nesting depth (0, 1, or 2+ organizational segments) are validated
+    identically to Cortex V7 runtime discovery. Orphan missing-``manifest.yaml`` detection
+    is scoped to ``products/`` subtrees (pruning ``SKIP_DIRS`` and hidden/underscore dirs).
+    When ``namespaces`` is provided, only those namespaces are checked and any missing
+    namespace directory fails closed; when ``None``, all non-hidden top-level namespace
+    directories under ``data_modules_dir`` are checked.
+    """
+    if not data_modules_dir.is_dir():
+        return [f"Missing data modules directory: {data_modules_dir}"]
+
+    errors: list[str] = []
+    namespace_dirs: list[pathlib.Path] = []
+    if namespaces is None:
+        namespace_dirs = sorted(
+            d
+            for d in data_modules_dir.iterdir()
+            if d.is_dir() and not d.name.startswith((".", "_"))
+        )
+        if not namespace_dirs:
+            return [f"No namespace directories found under {data_modules_dir}."]
+    else:
+        if not namespaces:
+            return [f"No namespaces specified for {data_modules_dir}."]
+        for ns_name in sorted(set(namespaces)):
+            candidate = data_modules_dir / ns_name
+            if not candidate.is_dir():
+                errors.append(f"Missing expected namespace directory: {ns_name}")
+            else:
+                namespace_dirs.append(candidate)
+        if not namespace_dirs:
+            return errors
+
+    ns_roots_resolved = {ns_dir.name: ns_dir.resolve() for ns_dir in namespace_dirs}
+    catalog = ModuleCatalog(
+        [(ns_name, ns_root) for ns_name, ns_root in ns_roots_resolved.items()],
+        fallback_roots={},
+    )
+
+    errors.extend(
+        f"[{mod_path}] Invalid manifest: {exc}"
+        for mod_path, exc in sorted(catalog.manifest_errors.items())
+    )
+
+    for ns_name, ns_root_resolved in ns_roots_resolved.items():
+        for current_root, dirnames, filenames in os.walk(ns_root_resolved):
+            if "manifest.yaml" in filenames:
+                dirnames.clear()
+                continue
+            dirnames[:] = sorted(
+                d for d in dirnames if d not in SKIP_DIRS and not d.startswith((".", "_"))
+            )
+            root_path = pathlib.Path(current_root)
+            if "products" in root_path.relative_to(ns_root_resolved).parts:
+                remaining_dirs: list[str] = []
+                for dir_name in dirnames:
+                    candidate_dir = root_path / dir_name
+                    if _has_reachable_manifest(candidate_dir):
+                        remaining_dirs.append(dir_name)
+                    else:
+                        rel_path = _format_namespace_rel_path(
+                            ns_name, ns_root_resolved, candidate_dir / "manifest.yaml"
+                        )
+                        errors.append(f"[{rel_path}] Missing manifest.yaml")
+                dirnames[:] = remaining_dirs
+
+    product_blueprints = [
+        bp
+        for _, bp in sorted(catalog.blueprints.items())
+        if bp.manifest.category != ModuleCategory.FOUNDATION
+    ]
+    if not product_blueprints and not errors:
+        return [f"No product manifests found under {data_modules_dir}."]
+
+    seen: dict[str, str] = {}
+    for bp in product_blueprints:
+        rel_path = _format_namespace_rel_path(
+            bp.namespace,
+            ns_roots_resolved[bp.namespace],
+            bp.module_dir / "manifest.yaml",
+        )
+        display_name = bp.manifest.display_name
+        if not isinstance(display_name, str) or not display_name.strip():
+            errors.append(f"[{rel_path}] Missing or empty 'displayName'.")
+            continue
+
+        key = " ".join(display_name.split()).casefold()
+        if key in seen:
+            errors.append(f"Duplicate displayName {display_name!r} in {seen[key]} and {rel_path}.")
+        else:
+            seen[key] = rel_path
+
+    return errors
+
+
+def test_shipped_data_product_display_names_are_unique(repo_root: pathlib.Path) -> None:
+    """Validates all shipped data product manifest displayName values are globally unique."""
+    data_modules_dir = repo_root / "src" / "data_modules"
+    errors = validate_unique_product_display_names(
+        data_modules_dir,
+        namespaces=sorted(BUILTIN_CORTEX_NAMESPACES),
+    )
+    if errors:
+        pytest.fail("\n".join(["Duplicate or invalid shipped displayName errors:"] + errors))
+
+
+def test_validate_unique_product_display_names_is_layout_agnostic_and_fail_closed(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Verifies cross-namespace discovery, arbitrary nesting, and fail-closed errors."""
+    data_modules_dir = tmp_path / "data_modules"
+    assert validate_unique_product_display_names(data_modules_dir) == [
+        f"Missing data modules directory: {data_modules_dir}"
+    ]
+    data_modules_dir.mkdir()
+    assert validate_unique_product_display_names(data_modules_dir) == [
+        f"No namespace directories found under {data_modules_dir}."
+    ]
+    assert validate_unique_product_display_names(data_modules_dir, namespaces=()) == [
+        f"No namespaces specified for {data_modules_dir}."
+    ]
+    assert validate_unique_product_display_names(data_modules_dir, namespaces=("cortex",)) == [
+        "Missing expected namespace directory: cortex"
+    ]
+
+    def _write_manifest(
+        base_dir: pathlib.Path,
+        rel_dir: str,
+        display_name: str | None,
+        *,
+        category: str = "consumption_product",
+    ) -> None:
+        product_dir = base_dir / rel_dir
+        product_dir.mkdir(parents=True, exist_ok=True)
+        name_line = f"displayName: {display_name}\n" if display_name is not None else ""
+        (product_dir / "manifest.yaml").write_text(
+            f"{name_line}description: Test module\ncategory: {category}\nbuilder: flat_product\n",
+            encoding="utf-8",
+        )
+
+    # Foundations alone do not satisfy product presence (fail-closed)
+    _write_manifest(
+        data_modules_dir,
+        "cortex/sap/foundations/sap",
+        "SAP Data Foundation",
+        category="foundation",
+    )
+    assert validate_unique_product_display_names(data_modules_dir) == [
+        f"No product manifests found under {data_modules_dir}."
+    ]
+
+    # Arbitrary nesting depths (0, 1, 2+ segments, grouped subdirs, and non-'products' folder)
+    _write_manifest(
+        data_modules_dir,
+        "cortex_samples/sap/products/supplier_spend",
+        "SAP Supplier Spend Analysis",
+    )
+    _write_manifest(
+        data_modules_dir,
+        "cortex_samples/sap_bdc/products/supplier_spend",
+        "SAP BDC Supplier Spend Analysis",
+    )
+    _write_manifest(data_modules_dir, "custom_ns/products/flat_product", "Custom Flat Product")
+    _write_manifest(
+        data_modules_dir, "custom_ns/products/finance/grouped_product", "Custom Grouped Product"
+    )
+    _write_manifest(
+        data_modules_dir, "custom_ns/erp/finance/products/deep_product", "Custom Deep Product"
+    )
+    _write_manifest(
+        data_modules_dir, "custom_ns/erp/analytics/non_products_folder", "Custom Analytics Product"
+    )
+    # Symlinked namespace pointing outside data_modules_dir must resolve provenance cleanly
+    external_ns = tmp_path / "external_symlink_ns"
+    _write_manifest(external_ns, "products/symlinked_product", "Symlinked Product")
+    (data_modules_dir / "symlink_ns").symlink_to(external_ns, target_is_directory=True)
+
+    # Foundation sharing a displayName with another foundation is excluded from product uniqueness
+    _write_manifest(
+        data_modules_dir,
+        "custom_ns/foundations/erp",
+        "SAP Data Foundation",
+        category="foundation",
+    )
+    (data_modules_dir / "cortex_samples" / "sap" / "products" / ".hidden").mkdir(
+        parents=True, exist_ok=True
+    )
+    (data_modules_dir / "cortex_samples" / "sap_bdc" / "products" / "__pycache__").mkdir(
+        parents=True, exist_ok=True
+    )
+
+    assert validate_unique_product_display_names(data_modules_dir) == []
+
+    # Customer fork namespace omitting optional displayName is ignored when scoping namespaces
+    _write_manifest(data_modules_dir, "customer_fork_ns/products/local_only", None)
+    assert (
+        validate_unique_product_display_names(
+            data_modules_dir,
+            namespaces=("cortex", "cortex_samples", "custom_ns", "symlink_ns"),
+        )
+        == []
+    )
+
+    # Cross-namespace, cross-depth duplicate (including symlinked namespace) + whitespace folding
+    _write_manifest(
+        data_modules_dir, "cortex_samples/sap/products/sales_performance", "SAP Sales Performance"
+    )
+    _write_manifest(
+        data_modules_dir, "custom_ns/erp/finance/products/sales_dup", "sap   sales performance"
+    )
+    _write_manifest(external_ns, "products/symlink_dup", "Custom Flat Product")
+
+    # Missing displayName, invalid manifest, top-level orphan, nested grouped orphan,
+    # and orphan masked only by a misplaced manifest inside SKIP_DIRS / hidden dirs
+    _write_manifest(data_modules_dir, "custom_ns/products/missing_name", None)
+    bad_dir = data_modules_dir / "custom_ns" / "products" / "bad_manifest"
+    bad_dir.mkdir(parents=True, exist_ok=True)
+    (bad_dir / "manifest.yaml").write_text("category: not_a_valid_category\n", encoding="utf-8")
+    (data_modules_dir / "custom_ns" / "products" / "no_manifest_product" / "empty_child").mkdir(
+        parents=True, exist_ok=True
+    )
+    (data_modules_dir / "custom_ns" / "products" / "finance" / "orphan_grouped_product").mkdir(
+        parents=True, exist_ok=True
+    )
+    _write_manifest(
+        data_modules_dir,
+        "custom_ns/products/masked_by_definitions/definitions",
+        "Ignored Misplaced Manifest",
+    )
+    (external_ns / "products" / "symlink_orphan").mkdir(parents=True, exist_ok=True)
+
+    errors = validate_unique_product_display_names(data_modules_dir)
+    joined = "\n".join(errors)
+    assert (
+        "Duplicate displayName 'sap   sales performance' in "
+        "cortex_samples/sap/products/sales_performance/manifest.yaml and "
+        "custom_ns/erp/finance/products/sales_dup/manifest.yaml." in joined
+    )
+    assert (
+        "Duplicate displayName 'Custom Flat Product' in "
+        "custom_ns/products/flat_product/manifest.yaml and "
+        "symlink_ns/products/symlink_dup/manifest.yaml." in joined
+    )
+    assert (
+        "[custom_ns/products/missing_name/manifest.yaml] Missing or empty 'displayName'." in joined
+    )
+    assert (
+        "[customer_fork_ns/products/local_only/manifest.yaml] Missing or empty 'displayName'."
+        in joined
+    )
+    assert "[custom_ns.products.bad_manifest] Invalid manifest:" in joined
+    assert "[custom_ns/products/no_manifest_product/manifest.yaml] Missing manifest.yaml" in joined
+    assert "empty_child" not in joined
+    assert (
+        "[custom_ns/products/finance/orphan_grouped_product/manifest.yaml] Missing manifest.yaml"
+        in joined
+    )
+    assert (
+        "[custom_ns/products/masked_by_definitions/manifest.yaml] Missing manifest.yaml" in joined
+    )
+    assert "[symlink_ns/products/symlink_orphan/manifest.yaml] Missing manifest.yaml" in joined

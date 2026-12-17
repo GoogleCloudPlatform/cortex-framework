@@ -133,6 +133,6 @@ WHERE
           ),
           cc.DecimalPlaces
         )
-      ) > ${tolerance}
+      ) > CAST(${tolerance} AS NUMERIC)
     )
   )

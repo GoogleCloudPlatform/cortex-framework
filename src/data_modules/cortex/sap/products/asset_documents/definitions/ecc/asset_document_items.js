@@ -37,7 +37,9 @@ const publishConfig = publish_config.getPublishConfig(
     "asset_subnumber_anln2",
     "fiscal_year_gjahr",
     "sequence_number_lnran",
-    "depreciation_area_afabe"
+    "depreciation_area_afabe",
+    "acquisition_year_zujhr",
+    "acquisition_code_zucod"
   ]
 );
 

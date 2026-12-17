@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-displayName: Supplier & Plant Weather Risk Insights
+displayName: SAP BDC Supplier & Plant Weather Risk Insights
 description: Supply chain consumption data product for SAP Business Data Cloud (SAP BDC) and Google WeatherNext 3. Materializes the core SAP inbound delivery and vendor OTIF foundation table at the delivery item grain (Inbound Delivery Insights) alongside the 2,704-city Public Domain global and U.S. city coordinate reference directory (World City Directory), and provides a facility-to-facility weather risk consumption view geocoding physical supplier/supplying-plant dispatch origins (4-step SAP Origin Waterfall) and receiving SAP plants with SAP-native historical cycle times (Supplier & Plant Weather Risk Insights).
 category: consumption_product
 dependencies:

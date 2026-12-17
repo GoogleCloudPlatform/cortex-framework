@@ -258,8 +258,323 @@ const ALLOWED_SENTINEL_CLEANUP_OPTION_KEYS = new Set([
 
 const ALLOWED_CHILD_LOOKUP_KEYS = new Set(["tableSql", "keyPairs", "nonEmptyColumns"]);
 
-const PARTITION_EXPR_COL_RE =
-  /^(?:DATE|DATETIME|TIMESTAMP|DATE_TRUNC|DATETIME_TRUNC|TIMESTAMP_TRUNC|RANGE_BUCKET)\s*\(\s*(?:CAST\s*\(\s*)?`?([A-Za-z_][A-Za-z0-9_]*)`?/i;
+const PARTITION_WRAPPER_RE =
+  /^(?:DATE|DATETIME|TIMESTAMP|DATE_TRUNC|DATETIME_TRUNC|TIMESTAMP_TRUNC|RANGE_BUCKET|CAST|TIMESTAMP_SECONDS|TIMESTAMP_MILLIS|TIMESTAMP_MICROS|UNIX_SECONDS|UNIX_MILLIS|UNIX_MICROS|UNIX_DATE)$/i;
+const SQL_LITERAL_KEYWORDS = new Set([
+  "NULL", "TRUE", "FALSE", "CURRENT_DATE", "CURRENT_DATETIME", "CURRENT_TIMESTAMP",
+]);
+
+const NULL_SENTINEL_TIMESTAMP = "1900-01-01 00:00:00+00";
+const NULL_SENTINEL_EPOCH_MICROS = BigInt(Date.UTC(1900, 0, 1, 0, 0, 0)) * 1000n;
+const WATERMARK_OVERRIDE_VAR = "cortex_watermark_override";
+const LOOKBACK_MINUTES_VAR = "cortex_lookback_minutes";
+// Shared with Python LookbackMinutes (10 years = 365.25 * 10 * 24 * 60 minutes).
+const MAX_LOOKBACK_MINUTES = 5259600;
+const STRICT_ISO_TIMESTAMP_RE =
+  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(Z|z|[+-]\d{2}(?::\d{2})?)$/;
+const INCREMENTAL_CONTEXT_SYMBOL = Symbol("cortex.incremental.context");
+
+function unwrapPartitionExpr(expr) {
+  const openIdx = expr.indexOf("(");
+  if (openIdx === -1) {
+    return "";
+  }
+  const fnName = expr.slice(0, openIdx).trim();
+  if (fnName !== "" && !PARTITION_WRAPPER_RE.test(fnName)) {
+    return "";
+  }
+  const isCast = /^CAST$/i.test(fnName);
+  let depth = 0;
+  let splitIdx = -1;
+  let inQuote = "";
+  for (let i = openIdx; i < expr.length; i += 1) {
+    const ch = expr[i];
+    if (inQuote) {
+      if (ch === "\\" && inQuote !== "`") {
+        i += 1;
+      } else if (ch === inQuote) {
+        inQuote = "";
+      }
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === "`") {
+      inQuote = ch;
+    } else if (ch === "(") {
+      depth += 1;
+    } else if (ch === ")") {
+      depth -= 1;
+      if (depth === 0) {
+        if (i !== expr.length - 1 || (isCast && splitIdx === -1)) {
+          return "";
+        }
+        return expr.slice(openIdx + 1, splitIdx === -1 ? i : splitIdx).trim();
+      }
+    } else if (depth === 1 && splitIdx === -1 && fnName !== "") {
+      if (!isCast && ch === ",") {
+        splitIdx = i;
+      } else if (isCast && !/[A-Za-z0-9_$]/.test(expr[i - 1]) && /^AS\b/i.test(expr.slice(i))) {
+        splitIdx = i;
+      }
+    }
+  }
+  return "";
+}
+
+/**
+ * Extracts the underlying partition column SQL identifier (or `_PARTITIONDATE` / `_PARTITIONTIME`
+ * pseudo-column) from a BigQuery `PARTITION BY` expression, unwrapping nested supported wrapper
+ * functions such as `DATE_TRUNC(DATE(ts), MONTH)` or `DATE(TIMESTAMP_SECONDS(ts))`.
+ *
+ * @param {string} rawExpr Raw BigQuery `PARTITION BY` expression.
+ * @returns {string} Backticked column identifier, `_PARTITIONDATE`/`_PARTITIONTIME`, or `""`.
+ */
+function extractPartitionColumnFromExpression(rawExpr) {
+  if (typeof rawExpr !== "string") {
+    return "";
+  }
+  let expr = rawExpr.trim();
+  for (let depth = 0; expr && depth < 16; depth += 1) {
+    const isBackticked = expr.startsWith("`") && expr.endsWith("`");
+    const unquoted = isBackticked ? expr.slice(1, -1) : expr;
+    if (VALID_SQL_IDENTIFIER_RE.test(unquoted)) {
+      const upper = unquoted.toUpperCase();
+      if (upper === "_PARTITIONDATE" || upper === "_PARTITIONTIME") {
+        return upper;
+      }
+      return !isBackticked && SQL_LITERAL_KEYWORDS.has(upper) ? "" : `\`${unquoted}\``;
+    }
+    expr = unwrapPartitionExpr(expr);
+  }
+  return "";
+}
+
+/**
+ * Extracts the partition column SQL identifier (or ingestion pseudo-column) for partition-safe DML
+ * and self-table watermark queries.
+ *
+ * @param {?Object} bigqueryConfig Dataform `config.bigquery` object.
+ * @param {?Object} partitionDetails Optional `config.partitionDetails` or `config.partition`.
+ * @returns {string} Backticked column identifier, `_PARTITIONDATE`/`_PARTITIONTIME`, or `""`.
+ */
+function extractPartitionFilterColumn(bigqueryConfig, partitionDetails) {
+  const bq = bigqueryConfig && typeof bigqueryConfig === "object" ? bigqueryConfig : {};
+  const rawExpr = typeof bq.partitionBy === "string" ? bq.partitionBy.trim() : "";
+  if (rawExpr) {
+    const parsed = extractPartitionColumnFromExpression(rawExpr);
+    if (parsed) {
+      return parsed;
+    }
+  }
+  const pd = partitionDetails && typeof partitionDetails === "object" ? partitionDetails : null;
+  if (pd) {
+    const rawCol = pd.column || pd.field;
+    if (typeof rawCol === "string" && VALID_SQL_IDENTIFIER_RE.test(rawCol.trim())) {
+      return `\`${rawCol.trim()}\``;
+    }
+    const rawType = String(pd.partitionType || pd.partition_type || pd.type || "").toLowerCase();
+    if (rawType === "ingestion_time") {
+      return "_PARTITIONTIME";
+    }
+  }
+  return "";
+}
+
+/**
+ * Returns true when `requirePartitionFilter` is strictly enabled (`=== true`) on either
+ * `bigqueryConfig` or `partitionDetails`.
+ *
+ * @param {?Object} bigqueryConfig Dataform `config.bigquery` object.
+ * @param {?Object} partitionDetails Optional `config.partitionDetails` or `config.partition`.
+ * @returns {boolean}
+ */
+function hasRequirePartitionFilter(bigqueryConfig, partitionDetails) {
+  const bq = bigqueryConfig && typeof bigqueryConfig === "object" ? bigqueryConfig : null;
+  const pd = partitionDetails && typeof partitionDetails === "object" ? partitionDetails : null;
+  return Boolean(
+    (bq && bq.requirePartitionFilter === true) ||
+      (pd && (pd.requirePartitionFilter === true || pd.require_partition_filter === true))
+  );
+}
+
+function resolveRequiredPartitionColumn(callerLabel, bigqueryConfig, partitionDetails) {
+  if (!hasRequirePartitionFilter(bigqueryConfig, partitionDetails)) {
+    return "";
+  }
+  const partCol = extractPartitionFilterColumn(bigqueryConfig, partitionDetails);
+  if (!partCol) {
+    const rawExpr =
+      bigqueryConfig && typeof bigqueryConfig.partitionBy === "string"
+        ? bigqueryConfig.partitionBy.trim()
+        : "";
+    throw new Error(
+      `${callerLabel}: requirePartitionFilter is enabled, ` +
+        "but no partition column could be resolved" +
+        (rawExpr ? ` from bigquery.partitionBy=${JSON.stringify(rawExpr)}` : "") +
+        "."
+    );
+  }
+  return partCol;
+}
+
+/**
+ * Builds an all-partitions `WHERE` predicate (`(<col> IS NOT NULL OR <col> IS NULL)`) for
+ * self-table scans and `MERGE ON` clauses when `requirePartitionFilter === true`. Fails fast
+ * at compile time if `requirePartitionFilter` is enabled but no partition column can be resolved.
+ *
+ * @param {?Object} bigqueryConfig Dataform `config.bigquery` object.
+ * @param {?Object} partitionDetails Optional `config.partitionDetails` or `config.partition`.
+ * @param {string=} tableAlias Optional table alias prefix (e.g., `"T"`).
+ * @returns {?string} Parenthesized all-partitions predicate, or `null` when not required.
+ */
+function buildAllPartitionsWherePredicate(bigqueryConfig, partitionDetails, tableAlias = "") {
+  const partCol = resolveRequiredPartitionColumn(
+    "sql_helper.buildAllPartitionsWherePredicate",
+    bigqueryConfig,
+    partitionDetails
+  );
+  if (!partCol) {
+    return null;
+  }
+  const qualCol = tableAlias ? `${tableAlias}.${partCol}` : partCol;
+  return `(${qualCol} IS NOT NULL OR ${qualCol} IS NULL)`;
+}
+
+function ownOption(options, key) {
+  return options && Object.prototype.hasOwnProperty.call(options, key) ? options[key] : undefined;
+}
+
+function getProjectVar(name) {
+  const vars =
+    typeof dataform !== "undefined" && dataform && dataform.projectConfig
+      ? dataform.projectConfig.vars
+      : null;
+  if (!vars || typeof vars !== "object" || !Object.prototype.hasOwnProperty.call(vars, name)) {
+    return undefined;
+  }
+  return vars[name] === "" ? undefined : vars[name];
+}
+
+/**
+ * Parses and validates an unquoted `INTERVAL <n> MINUTE` lookback argument at compile time,
+ * accepting an integer number or digit string in `[0, MAX_LOOKBACK_MINUTES]` (up to 10 years).
+ *
+ * @param {string} callerLabel Caller name prefix for error messages.
+ * @param {string} label Option or variable label for error messages.
+ * @param {*} value Raw lookback value.
+ * @returns {string} Canonical integer string within `0..MAX_LOOKBACK_MINUTES`.
+ */
+function parseLookbackMinutes(callerLabel, label, value) {
+  let parsed;
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
+    parsed = value;
+  } else if (typeof value === "string" && /^\s*\d+\s*$/.test(value)) {
+    const normalized = value.trim().replace(/^0+(?=\d)/, "");
+    const num = Number(normalized);
+    if (Number.isSafeInteger(num) && String(num) === normalized) {
+      parsed = num;
+    }
+  }
+  if (parsed === undefined || parsed > MAX_LOOKBACK_MINUTES) {
+    throw new Error(
+      `${callerLabel}: ${label} must be an integer between 0 and ${MAX_LOOKBACK_MINUTES}, got ${JSON.stringify(value)}.`
+    );
+  }
+  return String(parsed);
+}
+
+/**
+ * Validates `vars.cortex_watermark_override` at compile time: strict ISO-8601/RFC 3339 with
+ * explicit `Z` or `±HH[:MM]` offset (`±14:00`), real calendar date, `> 1900-01-01 00:00:00+00`,
+ * and `<= nowMs`.
+ *
+ * @param {string} callerLabel Caller name prefix for error messages.
+ * @param {string} label Variable label for error messages.
+ * @param {*} value Raw timestamp string.
+ * @param {number=} nowMs Reference wall-clock epoch milliseconds (defaults to `Date.now()`).
+ * @returns {string} Validated timestamp literal safe for `TIMESTAMP('...')`.
+ */
+function parseWatermarkOverride(callerLabel, label, value, nowMs = Date.now()) {
+  const fail = (reason) => {
+    throw new Error(`${callerLabel}: ${label} ${reason}, got ${JSON.stringify(value)}.`);
+  };
+  if (typeof value !== "string" || value.trim() === "") {
+    fail("must be a non-empty string");
+  }
+  const trimmed = value.trim();
+  const match = trimmed.match(STRICT_ISO_TIMESTAMP_RE);
+  if (!match) {
+    fail("must be an ISO-8601/RFC 3339 timestamp with explicit timezone (e.g. '2025-01-01T00:00:00Z')");
+  }
+  const [, yr, mo, dy, hr, mi, sc, frac = "", tz] = match;
+  const [year, month, day, hour, minute, second] = [yr, mo, dy, hr, mi, sc].map(Number);
+  const utcDate = new Date(0);
+  utcDate.setUTCFullYear(year, month - 1, day);
+  utcDate.setUTCHours(hour, minute, second, 0);
+  if (
+    month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59 ||
+    utcDate.getUTCFullYear() !== year || utcDate.getUTCMonth() !== month - 1 || utcDate.getUTCDate() !== day
+  ) {
+    fail("is not a valid calendar timestamp");
+  }
+  let offsetMinutes = 0;
+  if (tz !== "Z" && tz !== "z") {
+    const [offHours, offMins = 0] = tz.slice(1).split(":").map(Number);
+    const absOffset = offHours * 60 + offMins;
+    if (offMins > 59 || absOffset > 14 * 60) {
+      fail("timezone offset must be within -14:00..+14:00");
+    }
+    offsetMinutes = (tz[0] === "-" ? -1 : 1) * absOffset;
+  }
+  const utcMicros =
+    (BigInt(utcDate.getTime()) - BigInt(offsetMinutes) * 60000n) * 1000n +
+    BigInt(frac.padEnd(6, "0"));
+  if (utcMicros <= NULL_SENTINEL_EPOCH_MICROS) {
+    fail(
+      `must be after ${NULL_SENTINEL_TIMESTAMP}; use --full-refresh ` +
+        "(or --vars='cortex_full_refresh=<table>' for governed RLS/CLS incremental models) " +
+        "to reload rows with NULL source timestamps"
+    );
+  }
+  if (utcMicros > BigInt(nowMs) * 1000n) {
+    fail("must not be in the future");
+  }
+  return tz === "z" ? `${trimmed.slice(0, -1)}Z` : trimmed;
+}
+
+/**
+ * Attaches frozen read-only incremental action metadata to a gated Dataform context using a
+ * private non-enumerable symbol.
+ *
+ * @param {!Object} ctx Dataform context proxy.
+ * @param {?Object} metadata Metadata object (e.g., `{ selfPartitionFilter }`).
+ * @returns {!Object} The same context object.
+ */
+function attachIncrementalContext(ctx, metadata) {
+  if (!ctx || typeof ctx !== "object" || !metadata || typeof metadata !== "object") {
+    return ctx;
+  }
+  Object.defineProperty(ctx, INCREMENTAL_CONTEXT_SYMBOL, {
+    value: Object.freeze({ ...metadata }),
+    enumerable: false,
+    configurable: false,
+    writable: false,
+  });
+  return ctx;
+}
+
+/**
+ * Reads frozen incremental action metadata previously attached by `publisher.js`.
+ *
+ * @param {?Object} ctx Dataform context object.
+ * @returns {?Object} Frozen metadata object, or `null` when absent.
+ */
+function getIncrementalContext(ctx) {
+  if (!ctx || typeof ctx !== "object") {
+    return null;
+  }
+  const meta = ctx[INCREMENTAL_CONTEXT_SYMBOL];
+  return meta && typeof meta === "object" ? meta : null;
+}
 
 /**
  * Resolves a partition column SQL accessor matching `publish_config.getPublishConfig` precedence
@@ -287,24 +602,9 @@ function resolveSentinelPartitionAccessor(partitionDetails, bigqueryConfig) {
   if (bigqueryConfig && typeof bigqueryConfig.partitionBy === "string") {
     const rawExpr = bigqueryConfig.partitionBy.trim();
     if (rawExpr !== "") {
-      const upperExpr = rawExpr.toUpperCase();
-      if (upperExpr === "_PARTITIONDATE" || upperExpr === "_PARTITIONTIME") {
-        return (alias) => `${alias}.${upperExpr}`;
-      }
-      const bareMatch = rawExpr.match(/^`?([A-Za-z_][A-Za-z0-9_]*)`?$/);
-      if (bareMatch) {
-        const col = validateSqlIdentifiers([bareMatch[1]], "options.bigqueryConfig.partitionBy")[0];
-        return (alias) => `${alias}.\`${col}\``;
-      }
-      const fnMatch = rawExpr.match(PARTITION_EXPR_COL_RE);
-      if (fnMatch) {
-        const token = fnMatch[1];
-        const upperToken = token.toUpperCase();
-        if (upperToken === "_PARTITIONDATE" || upperToken === "_PARTITIONTIME") {
-          return (alias) => `${alias}.${upperToken}`;
-        }
-        const col = validateSqlIdentifiers([token], "options.bigqueryConfig.partitionBy")[0];
-        return (alias) => `${alias}.\`${col}\``;
+      const partCol = extractPartitionColumnFromExpression(rawExpr);
+      if (partCol) {
+        return (alias) => `${alias}.${partCol}`;
       }
       throw new Error(
         `Unable to extract partition column identifier from options.bigqueryConfig.partitionBy: ${rawExpr}`
@@ -607,15 +907,196 @@ function buildHierarchySentinelCleanupPostOp(selfTableSql, baseKeyCols, levelKey
   ].join("\n");
 }
 
+const PARTITION_FILTER_MODE_VAR = "cortex_partition_filter_mode";
+const VALID_PARTITION_FILTER_MODES = new Set(["auto", "disabled", "force_enabled"]);
+
+function hasActiveWatermarkOverrideVar() {
+  const watermark = getProjectVar(WATERMARK_OVERRIDE_VAR);
+  if (watermark === undefined || watermark === null) {
+    return false;
+  }
+  if (typeof watermark === "string" && watermark.trim() === "") {
+    return false;
+  }
+  parseWatermarkOverride(
+    "sql_helper.isPartitionFilterDisabled",
+    `'vars.${WATERMARK_OVERRIDE_VAR}'`,
+    watermark
+  );
+  return true;
+}
+
+function hasActiveLookbackOverrideVar() {
+  const raw = getProjectVar(LOOKBACK_MINUTES_VAR);
+  if (raw === undefined || raw === null) {
+    return false;
+  }
+  return (
+    Number(
+      parseLookbackMinutes(
+        "sql_helper.isPartitionFilterDisabled",
+        `'vars.${LOOKBACK_MINUTES_VAR}'`,
+        raw
+      )
+    ) > 0
+  );
+}
+
+/**
+ * Resolves the 3-state partition filter mode from `vars.cortex_partition_filter_mode`:
+ * - `"auto"` (default when unset or empty): suppresses `updatePartitionFilter` automatically
+ *   when a runtime replay variable (`vars.cortex_watermark_override` or
+ *   `vars.cortex_lookback_minutes` > 0) is active. Declarative steady-state `lookbackMinutes`
+ *   and SFDC's default 10-minute lookback do not auto-suppress `updatePartitionFilter`.
+ * - `"disabled"`: always suppresses `updatePartitionFilter` (for targeted backfills).
+ * - `"force_enabled"`: keeps `updatePartitionFilter` active even during runtime replays.
+ *
+ * @returns {"auto"|"disabled"|"force_enabled"}
+ * @throws {Error} On unrecognized values.
+ */
+function resolvePartitionFilterMode() {
+  const raw = getProjectVar(PARTITION_FILTER_MODE_VAR);
+  if (raw === undefined || raw === null) {
+    return "auto";
+  }
+  if (typeof raw === "string") {
+    const normalized = raw.trim().toLowerCase();
+    if (normalized === "") {
+      return "auto";
+    }
+    if (VALID_PARTITION_FILTER_MODES.has(normalized)) {
+      return normalized;
+    }
+  }
+  throw new Error(
+    `Invalid value for vars.${PARTITION_FILTER_MODE_VAR}: expected 'auto', 'disabled', or ` +
+      `'force_enabled', got ${JSON.stringify(raw)}.`
+  );
+}
+
+/**
+ * Returns `true` when `updatePartitionFilter` should be suppressed at compile time based on
+ * `vars.cortex_partition_filter_mode` (`auto` | `disabled` | `force_enabled`) and active
+ * runtime replay variables (`vars.cortex_watermark_override` or `vars.cortex_lookback_minutes` > 0).
+ *
+ * @returns {boolean}
+ * @throws {Error} On unrecognized `vars.cortex_partition_filter_mode` or invalid
+ *   `vars.cortex_watermark_override` / `vars.cortex_lookback_minutes` values.
+ */
+function isPartitionFilterDisabled() {
+  const mode = resolvePartitionFilterMode();
+  if (mode === "disabled") {
+    return true;
+  }
+  if (mode === "force_enabled") {
+    return false;
+  }
+  return hasActiveWatermarkOverrideVar() || hasActiveLookbackOverrideVar();
+}
+
+/**
+ * Builds a BigQuery-valid all-partitions `bigquery.updatePartitionFilter` expression suitable for
+ * Dataform's `AND T.${updatePartitionFilter}` expansion when a table has `requirePartitionFilter: true`
+ * and no active rolling `updatePartitionFilter`. Fails fast at compile time when
+ * `requirePartitionFilter === true` has no resolvable partition column.
+ *
+ * @param {?Object} bigqueryConfig Dataform `config.bigquery` object.
+ * @param {?Object} partitionDetails Optional `config.partitionDetails` or `config.partition`.
+ * @returns {string} All-partitions updatePartitionFilter expression, or `""` when not required.
+ */
+function buildDataformAllPartitionsUpdateFilter(bigqueryConfig, partitionDetails) {
+  const partCol = resolveRequiredPartitionColumn(
+    "sql_helper.buildDataformAllPartitionsUpdateFilter",
+    bigqueryConfig,
+    partitionDetails
+  );
+  if (!partCol) {
+    return "";
+  }
+  return `${partCol} IS NOT DISTINCT FROM T.${partCol} AND (T.${partCol} IS NOT NULL OR T.${partCol} IS NULL)`;
+}
+
+/**
+ * Resolves runtime `vars.cortex_watermark_override` and `lookbackMinutes` across Dataform
+ * runtime variables, caller config options, optional publisher context defaults, and
+ * caller-supplied default lookback (`vars` > caller `config` > `tableConfig` context > default).
+ *
+ * @param {?Object} config Caller options object.
+ * @param {{ callerLabel?: string, defaultLookbackMinutes?: (string|number), ctx?: ?Object }=} [options]
+ *   Resolution metadata.
+ * @returns {{ watermark: ?string, lookbackMinutes: string }}
+ */
+function resolveIncrementalOverrides(config, options = {}) {
+  const {
+    callerLabel = "sql_helper.resolveIncrementalOverrides",
+    defaultLookbackMinutes = "0",
+    ctx = null,
+  } = options || {};
+  const cfgLookback =
+    ownOption(config, "lookbackMinutes") !== undefined
+      ? ownOption(config, "lookbackMinutes")
+      : ownOption(config, "lookback_minutes");
+
+  const varWatermark = getProjectVar(WATERMARK_OVERRIDE_VAR);
+  const varLookback = getProjectVar(LOOKBACK_MINUTES_VAR);
+  const incMeta = getIncrementalContext(ctx);
+  const ctxLookback =
+    incMeta && incMeta.tableLookbackMinutes !== undefined && incMeta.tableLookbackMinutes !== null
+      ? incMeta.tableLookbackMinutes
+      : undefined;
+
+  const watermark =
+    varWatermark === undefined
+      ? null
+      : parseWatermarkOverride(callerLabel, `'vars.${WATERMARK_OVERRIDE_VAR}'`, varWatermark);
+  const optLookback =
+    cfgLookback === undefined
+      ? null
+      : parseLookbackMinutes(callerLabel, "'lookbackMinutes'", cfgLookback);
+  const resolvedCtxLookback =
+    ctxLookback === undefined
+      ? null
+      : parseLookbackMinutes(callerLabel, "'tableConfig.lookbackMinutes'", ctxLookback);
+  const resolvedVarLookback =
+    varLookback === undefined
+      ? null
+      : parseLookbackMinutes(callerLabel, `'vars.${LOOKBACK_MINUTES_VAR}'`, varLookback);
+
+  return {
+    watermark,
+    lookbackMinutes:
+      resolvedVarLookback ?? optLookback ?? resolvedCtxLookback ?? String(defaultLookbackMinutes),
+  };
+}
+
 module.exports = {
+  LOOKBACK_MINUTES_VAR,
+  MAX_LOOKBACK_MINUTES,
+  NULL_SENTINEL_TIMESTAMP,
+  PARTITION_FILTER_MODE_VAR,
+  WATERMARK_OVERRIDE_VAR,
+  attachIncrementalContext,
+  buildAllPartitionsWherePredicate,
+  buildDataformAllPartitionsUpdateFilter,
   buildDynamicWhere,
   buildHierarchySentinelCleanupPostOp,
   buildSentinelCleanupPostOp,
   escapeSqlStringLiteral,
+  extractPartitionColumnFromExpression,
+  extractPartitionFilterColumn,
   formatFilterArray,
+  getIncrementalContext,
   getPartitionExpression,
+  getProjectVar,
+  hasRequirePartitionFilter,
+  isPartitionFilterDisabled,
+  ownOption,
+  parseLookbackMinutes,
   parseValidityFromTimestamp,
   parseValidityToTimestamp,
-  resolveFiniteNumber
+  parseWatermarkOverride,
+  resolveFiniteNumber,
+  resolveIncrementalOverrides,
+  resolvePartitionFilterMode,
 };
 

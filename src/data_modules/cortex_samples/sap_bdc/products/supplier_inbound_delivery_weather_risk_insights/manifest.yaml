@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-displayName: Supplier Inbound Delivery Weather Risk Insights
+displayName: SAP BDC Supplier Inbound Delivery Weather Risk Insights
 description: Multimodal ocean and port-to-plant route weather risk extension data product for SAP Business Data Cloud (SAP BDC), Dun & Bradstreet (D&B) Global Shipping Insights, and Google WeatherNext 3. Builds on top of the Supplier & Plant Weather Risk Insights base product (inbound_delivery_insights, world_city_directory) and materializes the global 3,320-port U.S. NGA World Port Index (Publication 150) reference directory (world_port_index_directory) to enrich SAP inbound deliveries with 4-tier D&B Bill of Lading carrier/vessel telemetry, UN/LOCODE ports of loading and discharge, empirical ocean transit and port dwell benchmarks, NGA World Port Index harbor physical restrictions, and 3-node (Origin Port, Destination Port, Receiving Plant) Google WeatherNext 3 72-hour ensemble forecasts.
 category: consumption_product
 dependencies:

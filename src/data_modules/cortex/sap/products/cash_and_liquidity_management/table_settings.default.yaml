@@ -14,7 +14,7 @@
 
 ecc:
   cash_forecast_summaries:
-    materializationType: incremental
+    materializationType: table
     bigQueryLabels:
     - key: line_of_business
       value: finance

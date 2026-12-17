@@ -43,3 +43,14 @@ class MetadataProvider(abc.ABC):
             Tuple of (columns, primary_keys, column_types_or_descriptions).
         """
         pass
+
+    def get_key_field_metadata(
+        self,
+        table: str,
+        **kwargs: Any,
+    ) -> dict[str, dict[str, Any]] | None:
+        """Returns optional source-system metadata per key column (e.g., native type/length).
+
+        Returns ``None`` when the provider does not supply source-system key metadata.
+        """
+        return None
